@@ -6,8 +6,8 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "booksbury",
-    "userInterfaceStyle": "light",
-    "backgroundColor": "#FBF8F2",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#FFFFFF",
     "ios": {
       "bundleIdentifier": "com.booksbury.app",
       "supportsTablet": false
@@ -15,7 +15,7 @@
     "android": {
       "package": "com.booksbury.app",
       "adaptiveIcon": {
-        "backgroundColor": "#FBF8F2",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/images/adaptive-icon.png"
       },
       "predictiveBackGestureEnabled": false
@@ -29,7 +29,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FBF8F2",
+          "backgroundColor": "#FFFFFF",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 96
         }
@@ -42,7 +42,15 @@
           "recordAudioAndroid": false
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Booksbury uses your photos to add a picture to a flashcard.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

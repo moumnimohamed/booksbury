@@ -6,26 +6,23 @@ import { useTheme } from '@/theme';
 import { AppText } from './AppText';
 
 type ScreenHeaderProps = {
-  /** Shown on the left for top-level screens, centered when `left` is set. */
+  /** Large serif title on the left for tab screens, small centered label otherwise. */
   title?: string;
-  /** Replaces the title on the left (logo) or sits beside a centered title (back button). */
+  /** Usually a back button. When set, the title is centered between `left` and `right`. */
   left?: ReactNode;
   right?: ReactNode;
-  centered?: boolean;
+  /** Replaces the centered title, for example with a button. */
+  center?: ReactNode;
 };
 
 /**
- * Header row shared by every screen. Two layouts exist in Figma:
- * title on the left with actions on the right (Home, Explore), and a centered
- * title between a back button and an action (Book info).
+ * Header row. Tab screens show a large title with an optional action on the
+ * right. Pushed screens show 48pt round buttons around a small centered title,
+ * as on the Figma Details and Text frames.
  */
-export function ScreenHeader({ title, left, right, centered = false }: ScreenHeaderProps) {
+export function ScreenHeader({ title, left, right, center }: ScreenHeaderProps) {
   const { dimensions, spacing } = useTheme();
-  const titleNode = title ? (
-    <AppText variant="title" numberOfLines={1} accessibilityRole="header">
-      {title}
-    </AppText>
-  ) : null;
+  const centered = left !== undefined;
 
   return (
     <View
@@ -36,17 +33,26 @@ export function ScreenHeader({ title, left, right, centered = false }: ScreenHea
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
+        gap: spacing.md,
       }}>
       {centered ? (
         <>
-          <View style={{ width: dimensions.icon.md }}>{left}</View>
-          <View style={{ flex: 1, alignItems: 'center', paddingHorizontal: spacing.md }}>{titleNode}</View>
-          <View style={{ width: dimensions.icon.md, alignItems: 'flex-end' }}>{right}</View>
+          <View style={{ width: dimensions.roundButton }}>{left}</View>
+          <View style={{ flex: 1, alignItems: 'center' }}>
+            {center ?? (title ? (
+              <AppText variant="label" numberOfLines={1} accessibilityRole="header">
+                {title}
+              </AppText>
+            ) : null)}
+          </View>
+          <View style={{ width: dimensions.roundButton, alignItems: 'flex-end' }}>{right}</View>
         </>
       ) : (
         <>
-          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>{left ?? titleNode}</View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.lg }}>{right}</View>
+          <AppText variant="title" numberOfLines={1} accessibilityRole="header" style={{ flex: 1 }}>
+            {title}
+          </AppText>
+          {right}
         </>
       )}
     </View>

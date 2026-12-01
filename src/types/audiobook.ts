@@ -1,7 +1,6 @@
 /**
- * Where the audio of a book comes from. This is deliberately independent from
- * YouTube: metadata and chapters come from the video, the audio comes from a
- * source the user is allowed to play.
+ * Where the audio of a book comes from. Audio downloaded from YouTube is a
+ * `file` source like any picked file, so the player does not depend on YouTube.
  */
 export type AudioSource =
   | {
@@ -15,6 +14,16 @@ export type AudioSource =
       kind: 'remote';
       url: string;
     };
+
+/** Painted artwork generated for a book. The video thumbnail stays as a fallback. */
+export type BookCover = {
+  /** Address the image was generated at. */
+  url: string;
+  /** File name inside the app's covers directory, or `null` when it is not stored locally. */
+  fileName: string | null;
+  /** Seed of the generation. Another seed gives another painting. */
+  seed: number;
+};
 
 export type Chapter = {
   id: string;
@@ -34,6 +43,8 @@ export type Audiobook = {
   author: string;
   description: string;
   thumbnailUrl: string | null;
+  /** Generated cover. Absent or `null` means the thumbnail is shown. */
+  cover?: BookCover | null;
   /** Total length in seconds. `0` until it is known. */
   durationSec: number;
   /** ISO date of the video publication, when the API provides it. */

@@ -5,7 +5,7 @@ import { useTheme, type ColorToken } from '@/theme';
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
 
-type ButtonVariant = 'primary' | 'accent' | 'outline' | 'danger';
+type ButtonVariant = 'primary' | 'accent' | 'secondary' | 'ghost' | 'danger';
 type ButtonSize = 'regular' | 'compact';
 
 type ButtonProps = {
@@ -21,14 +21,15 @@ type ButtonProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-const palette: Record<ButtonVariant, { background: ColorToken | null; text: ColorToken; border: ColorToken | null }> = {
-  primary: { background: 'primary', text: 'textOnPrimary', border: null },
-  accent: { background: 'accent', text: 'textOnAccent', border: null },
-  outline: { background: null, text: 'textPrimary', border: 'border' },
-  danger: { background: null, text: 'error', border: 'error' },
+const palette: Record<ButtonVariant, { background: ColorToken | null; text: ColorToken }> = {
+  primary: { background: 'primary', text: 'textOnPrimary' },
+  accent: { background: 'accent', text: 'textOnAccent' },
+  secondary: { background: 'surface', text: 'textPrimary' },
+  ghost: { background: null, text: 'textPrimary' },
+  danger: { background: null, text: 'error' },
 };
 
-/** Figma buttons: 46pt high (book screen) and 74 by 28pt compact (cards). */
+/** Pill button of the Figma kit (the "Next" button of the onboarding). */
 export function Button({
   label,
   onPress,
@@ -55,15 +56,12 @@ export function Button({
       style={({ pressed }) => [
         {
           height: compact ? dimensions.button.compactHeight : dimensions.button.height,
-          minWidth: compact ? dimensions.button.compactWidth : undefined,
-          paddingHorizontal: compact ? spacing.md : spacing.lg,
-          borderRadius: radius.xs,
+          paddingHorizontal: compact ? spacing.lg : spacing.xl,
+          borderRadius: radius.pill,
           backgroundColor: tone.background ? colors[tone.background] : undefined,
-          borderWidth: tone.border ? dimensions.borderWidth : 0,
-          borderColor: tone.border ? colors[tone.border] : undefined,
           alignItems: 'center',
           justifyContent: 'center',
-          opacity: inactive ? 0.5 : pressed ? 0.8 : 1,
+          opacity: inactive ? 0.45 : pressed ? 0.8 : 1,
         },
         fill && { flex: 1 },
         style,
@@ -73,7 +71,7 @@ export function Button({
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
           {icon ? <Icon name={icon} size={dimensions.icon.sm} color={tone.text} /> : null}
-          <AppText variant="body" color={tone.text} numberOfLines={1}>
+          <AppText variant="label" color={tone.text} numberOfLines={1}>
             {label}
           </AppText>
         </View>

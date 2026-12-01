@@ -1,30 +1,38 @@
-import { lightColors, type ThemeColors } from './colors';
+import { darkColors, whiteColors, type ThemeColors } from './colors';
 import { dimensions } from './dimensions';
 import { radius } from './radius';
-import { shadows } from './shadows';
+import { createShadows, type Shadows } from './shadows';
 import { spacing } from './spacing';
 import { typography } from './typography';
 
-export type ColorSchemeName = 'light';
+/** The color sets the app can be shown in. */
+export type ColorSchemeName = 'white' | 'dark';
 
 export type Theme = {
   scheme: ColorSchemeName;
+  /** Light text on dark backgrounds: drives the status bar and a few contrast choices. */
+  isDark: boolean;
   colors: ThemeColors;
   typography: typeof typography;
   spacing: typeof spacing;
   radius: typeof radius;
-  shadows: typeof shadows;
+  shadows: Shadows;
   dimensions: typeof dimensions;
 };
 
-const baseTheme = { typography, spacing, radius, shadows, dimensions };
+const baseTheme = { typography, spacing, radius, dimensions };
 
-/**
- * Figma only defines a light appearance. A dark scheme can be added here by
- * supplying a second color set. Nothing else in the app needs to change.
- */
+const make = (scheme: ColorSchemeName, colors: ThemeColors, isDark: boolean): Theme => ({
+  scheme,
+  isDark,
+  colors,
+  shadows: createShadows(colors),
+  ...baseTheme,
+});
+
 export const themes: Record<ColorSchemeName, Theme> = {
-  light: { scheme: 'light', colors: lightColors, ...baseTheme },
+  white: make('white', whiteColors, false),
+  dark: make('dark', darkColors, true),
 };
 
-export const defaultTheme = themes.light;
+export const defaultTheme = themes.white;

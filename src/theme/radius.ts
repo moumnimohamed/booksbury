@@ -1,15 +1,15 @@
-/** Corner radii used in the Figma screens. */
+/** Corner radii of the Figma kit. */
 export const radius = {
   none: 0,
-  /** Buttons. */
   xs: 4,
-  /** Thumbnails and covers inside cards. */
+  /** Book covers. */
   sm: 8,
-  /** Cards and chips. */
-  md: 10,
-  /** Hero image, stat boxes, glass buttons. */
-  lg: 12,
-  pill: 100,
+  md: 12,
+  /** Cards and sheets. */
+  lg: 20,
+  /** Floating bars. */
+  xl: 32,
+  pill: 999,
 } as const;
 
 export type Radius = typeof radius;

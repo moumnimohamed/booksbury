@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
-import { useTheme } from '@/theme';
+import { useTheme, type ColorToken } from '@/theme';
 
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
@@ -13,37 +13,44 @@ type EmptyStateProps = {
   /** Shows a spinner instead of the icon. */
   loading?: boolean;
   tone?: 'neutral' | 'error';
-  /** Buttons shown under the message. */
+  /** Drawn on a reading page, whose color does not follow the app theme. */
+  onPage?: 'light' | 'dark';
+  /** One action, shown under the message. */
   children?: ReactNode;
 };
 
-/** Used for the empty, loading and error states of every list. */
-export function EmptyState({ title, message, icon, loading = false, tone = 'neutral', children }: EmptyStateProps) {
+/** Quiet empty, loading and error state: an icon, one line and at most one action. */
+export function EmptyState({ title, message, icon, loading = false, tone = 'neutral', onPage, children }: EmptyStateProps) {
   const { colors, dimensions, radius, spacing } = useTheme();
+  const titleColor: ColorToken = onPage === 'dark' ? 'readerDarkText' : onPage === 'light' ? 'readerInk' : 'textPrimary';
+  const messageColor: ColorToken = onPage === 'dark' ? 'readerMutedOnDark' : onPage === 'light' ? 'readerMuted' : 'textSecondary';
   return (
-    <View
-      style={{
-        padding: spacing.xl,
-        borderRadius: radius.lg,
-        borderWidth: dimensions.borderWidth,
-        borderColor: tone === 'error' ? colors.error : colors.border,
-        alignItems: 'center',
-        gap: spacing.sm,
-      }}>
+    <View style={{ paddingVertical: spacing.xxl, paddingHorizontal: spacing.xl, alignItems: 'center', gap: spacing.sm }}>
       {loading ? (
-        <ActivityIndicator color={colors.accent} />
+        <ActivityIndicator color={colors[titleColor]} />
       ) : icon ? (
-        <Icon name={icon} size={dimensions.icon.lg} color={tone === 'error' ? 'error' : 'accent'} />
+        <View
+          style={{
+            width: dimensions.roundButton + spacing.md,
+            height: dimensions.roundButton + spacing.md,
+            borderRadius: radius.pill,
+            backgroundColor: colors.surface,
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginBottom: spacing.xs,
+          }}>
+          <Icon name={icon} color={tone === 'error' ? 'error' : 'icon'} />
+        </View>
       ) : null}
-      <AppText variant="heading" align="center">
+      <AppText variant="heading" align="center" color={titleColor}>
         {title}
       </AppText>
       {message ? (
-        <AppText variant="body" color="textSecondary" align="center">
+        <AppText variant="body" color={messageColor} align="center">
           {message}
         </AppText>
       ) : null}
-      {children ? <View style={{ marginTop: spacing.sm, gap: spacing.md, alignSelf: 'stretch' }}>{children}</View> : null}
+      {children ? <View style={{ marginTop: spacing.md, gap: spacing.sm, alignItems: 'center' }}>{children}</View> : null}
     </View>
   );
 }

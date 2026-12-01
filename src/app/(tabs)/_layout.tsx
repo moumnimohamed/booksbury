@@ -1,10 +1,15 @@
+import { Redirect } from 'expo-router';
 import { TabList, TabSlot, TabTrigger, Tabs } from 'expo-router/ui';
 
 import { TabBar, TabBarItem } from '@/components/navigation/TabBar';
 import { MiniPlayer } from '@/components/player/MiniPlayer';
+import { useSettingsStore } from '@/store/settingsStore';
 
-/** The four tabs of the Figma tab bar, with the mini player docked above it. */
+/** The four tabs of the Figma kit, with the mini player floating above the tab bar. */
 export default function TabsLayout() {
+  const onboarded = useSettingsStore((state) => state.onboarded);
+  if (!onboarded) return <Redirect href="/onboarding" />;
+
   return (
     <Tabs>
       <TabSlot />
@@ -12,16 +17,16 @@ export default function TabsLayout() {
       <TabList asChild>
         <TabBar>
           <TabTrigger name="home" href="/" asChild>
-            <TabBarItem icon="home" activeIcon="home-active" label="Home" />
+            <TabBarItem icon="grid" activeIcon="grid-active" label="Home" />
           </TabTrigger>
-          <TabTrigger name="explore" href="/explore" asChild>
-            <TabBarItem icon="more" activeIcon="more-active" label="Explore" />
+          <TabTrigger name="search" href="/search" asChild>
+            <TabBarItem icon="search" activeIcon="search-active" label="Search" />
           </TabTrigger>
           <TabTrigger name="library" href="/library" asChild>
-            <TabBarItem icon="save" label="Library" />
+            <TabBarItem icon="bookmark" activeIcon="bookmark-active" label="Library" />
           </TabTrigger>
-          <TabTrigger name="settings" href="/settings" asChild>
-            <TabBarItem icon="profile" label="Settings" />
+          <TabTrigger name="profile" href="/profile" asChild>
+            <TabBarItem icon="user" activeIcon="user-active" label="Profile" />
           </TabTrigger>
         </TabBar>
       </TabList>

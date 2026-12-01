@@ -61,6 +61,7 @@ class PlayerService {
   private wasPlaying = false;
   private lastPersistAt = 0;
   private lockScreenChapter = -1;
+  private lockScreenActive = false;
   private notificationsRequested = false;
 
   /** Configures the audio session. Safe to call more than once. */
@@ -131,6 +132,7 @@ class PlayerService {
       chapterIndex: findChapterIndex(book.chapters, startAt),
       rate,
       isBuffering: true,
+      seekCount: state.seekCount + 1,
     });
 
     const uri = book.audioSource ? audioSourceService.resolveUri(book.audioSource) : null;
@@ -205,6 +207,7 @@ class PlayerService {
     usePlayerStore.setState({
       positionSec: target,
       chapterIndex: findChapterIndex(book.chapters, target),
+      seekCount: state.seekCount + 1,
     });
 
     if (this.player && this.loadHandled) {
@@ -355,6 +358,12 @@ class PlayerService {
       this.updateLockScreen(book, chapterIndex);
     }
 
+    // Playback started by a headset button, the notification or the system
+    // (after a call) never goes through play(). Make sure the media session
+    // and its foreground service are active, or the OS may stop the audio
+    // once the screen is locked.
+    if (status.playing && !this.lockScreenActive) this.activateLockScreen();
+
     const stopped = this.wasPlaying && !status.playing;
     this.wasPlaying = status.playing;
 
@@ -403,6 +412,7 @@ class PlayerService {
       seekForwardIntervalSeconds: skipForwardSec,
     });
     this.lockScreenChapter = chapterIndex;
+    this.lockScreenActive = true;
   }
 
   private updateLockScreen(book: Audiobook, chapterIndex: number): void {
@@ -455,6 +465,7 @@ class PlayerService {
     this.pendingPlay = false;
     this.wasPlaying = false;
     this.lockScreenChapter = -1;
+    this.lockScreenActive = false;
   }
 
   private handleAppState = (next: AppStateStatus): void => {

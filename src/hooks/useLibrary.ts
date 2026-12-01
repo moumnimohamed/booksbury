@@ -24,16 +24,3 @@ export function usePlayerBook(): Audiobook | undefined {
   return useBook(bookId);
 }
 
-/** The book to feature: the last one listened to, otherwise the newest. */
-export function useFeaturedBook(): Audiobook | undefined {
-  const lastListenedId = useProgressStore((state) => {
-    let latest: PlaybackProgress | undefined;
-    for (const entry of Object.values(state.progress)) {
-      if (!latest || entry.updatedAt > latest.updatedAt) latest = entry;
-    }
-    return latest?.bookId ?? null;
-  });
-  return useLibraryStore(
-    (state) => (lastListenedId ? state.books[lastListenedId] : undefined) ?? state.books[state.order[0] ?? ''],
-  );
-}

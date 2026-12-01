@@ -18,11 +18,11 @@ type BookListItemProps = {
   /** Listening progress, shown as a thin bar when started. */
   positionSec?: number;
   durationSec?: number;
-  /** Optional control on the right, for example an "Add" button. */
+  /** Optional control on the right. */
   trailing?: ReactNode;
 };
 
-/** Row of the "Popular Books" list on the Home screen (Figma node 931:1684). */
+/** Library row: a small tall cover, the title in serif, the author and a progress line. */
 export function BookListItem({
   title,
   author,
@@ -33,7 +33,7 @@ export function BookListItem({
   durationSec = 0,
   trailing,
 }: BookListItemProps) {
-  const { dimensions, spacing } = useTheme();
+  const { dimensions, radius, spacing } = useTheme();
   const ratio = progressRatio(positionSec, durationSec);
 
   return (
@@ -46,21 +46,26 @@ export function BookListItem({
           flex: 1,
           flexDirection: 'row',
           alignItems: 'center',
-          gap: spacing.component,
+          gap: spacing.lg,
           opacity: pressed ? 0.7 : 1,
         })}>
-        <Cover uri={thumbnailUrl} width={dimensions.thumbnail} height={dimensions.thumbnail} />
+        <Cover
+          uri={thumbnailUrl}
+          width={dimensions.thumbnail}
+          aspectRatio={dimensions.bookCard.coverAspectRatio}
+          borderRadius={radius.xs}
+        />
         <View style={{ flex: 1, gap: spacing.xxs }}>
           <AppText variant="subheading" numberOfLines={1}>
             {title}
           </AppText>
-          <AppText variant="caption" color="textSecondary" numberOfLines={1}>
+          <AppText variant="body" numberOfLines={1}>
             {author}
           </AppText>
-          <AppText variant="micro" color="textSecondary" numberOfLines={1}>
+          <AppText variant="caption" color="textSecondary" numberOfLines={1}>
             {meta}
           </AppText>
-          {ratio > 0 ? <ProgressBar value={ratio} style={{ marginTop: spacing.xxs }} /> : null}
+          {ratio > 0 ? <ProgressBar value={ratio} style={{ marginTop: spacing.xs }} /> : null}
         </View>
       </Pressable>
       {trailing}

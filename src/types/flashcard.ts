@@ -1,0 +1,26 @@
+import type { BookCover } from './audiobook';
+
+/**
+ * A card to review later: a passage saved from a book's text, or a word or
+ * sentence added by hand from the Library (then `bookId` and `bookTitle` are
+ * empty and the times are 0).
+ */
+export type Flashcard = {
+  id: string;
+  bookId: string;
+  /** Kept on the card so it still reads well after the book is deleted. */
+  bookTitle: string;
+  text: string;
+  startSec: number;
+  endSec: number;
+  /** Painting generated for the passage, `null` until one is requested. */
+  image: BookCover | null;
+  /** Epoch milliseconds. */
+  createdAt: number;
+  /** Result of the last study session. Absent until the card was studied once. */
+  status?: 'learning' | 'known';
+  /** Epoch milliseconds of the last study swipe. */
+  reviewedAt?: number;
+  /** Translations of `text`, by language code, saved so they work offline. */
+  translations?: Record<string, string>;
+};

@@ -1,8 +1,9 @@
 import { create } from 'zustand';
 
 import { audioSourceService } from '@/services/audio/audioSourceService';
+import { coverService } from '@/services/cover/coverService';
 import { libraryRepository } from '@/services/storage/libraryRepository';
-import type { Audiobook, AudioSource, Chapter } from '@/types/audiobook';
+import type { Audiobook, AudioSource, BookCover, Chapter } from '@/types/audiobook';
 import { applyDuration } from '@/utils/chapterParser';
 
 type LibraryState = {
@@ -19,6 +20,7 @@ type LibraryActions = {
   toggleSaved: (id: string) => Promise<void>;
   setAudioSource: (id: string, source: AudioSource | null) => Promise<void>;
   setChapters: (id: string, description: string, chapters: Chapter[]) => Promise<void>;
+  setCover: (id: string, cover: BookCover | null) => Promise<void>;
   /** Called by the player once the real length of the audio is known. */
   setDuration: (id: string, durationSec: number) => Promise<void>;
   clear: () => void;
@@ -64,6 +66,7 @@ export const useLibraryStore = create<LibraryState & LibraryActions>()((set, get
         return { order, books };
       });
       audioSourceService.discard(book.audioSource);
+      coverService.discard(book.cover);
       await libraryRepository.deleteBook(id, order);
     },
 
@@ -81,6 +84,12 @@ export const useLibraryStore = create<LibraryState & LibraryActions>()((set, get
     },
 
     setChapters: (id, description, chapters) => patch(id, { description, chapters }),
+
+    setCover: async (id, cover) => {
+      const previous = get().books[id]?.cover;
+      await patch(id, { cover });
+      if (previous && previous.fileName !== cover?.fileName) coverService.discard(previous);
+    },
 
     setDuration: async (id, durationSec) => {
       const book = get().books[id];

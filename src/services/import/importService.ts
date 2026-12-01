@@ -8,12 +8,12 @@ export const bookIdForVideo = (videoId: string): string => `yt_${videoId}`;
 
 export const importService = {
   /** Validates a link and fetches the metadata of the video behind it. */
-  async fetchVideo(input: string, apiKey: string | null, signal?: AbortSignal): Promise<VideoMetadata> {
+  async fetchVideo(input: string, signal?: AbortSignal): Promise<VideoMetadata> {
     const videoId = extractVideoId(input);
     if (!videoId) {
       throw new YouTubeError('invalid-url', 'This does not look like a YouTube video link.');
     }
-    return youtubeService.getVideo(videoId, apiKey, signal);
+    return youtubeService.getVideo(videoId, signal);
   },
 
   /**

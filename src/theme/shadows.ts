@@ -1,19 +1,20 @@
 import type { ViewStyle } from 'react-native';
 
-import { lightColors } from './colors';
+import type { ThemeColors } from './colors';
 
 /**
- * Shadows from Figma, expressed with the cross-platform `boxShadow` style
- * (supported on iOS, Android and web by the New Architecture).
+ * Shadows written with the cross-platform `boxShadow` style (iOS, Android and
+ * web on the New Architecture). Built from the active color set.
  */
-export const shadows = {
-  none: {},
-  /** Tab bar and other bars docked to the bottom edge. */
-  bar: { boxShadow: `0px -4px 14px 0px ${lightColors.shadow}` },
-  /** Chips. */
-  chip: { boxShadow: `0px 8px 20px 0px ${lightColors.shadowSoft}` },
-  /** Floating surfaces such as the mini player. */
-  floating: { boxShadow: `0px 8px 20px 0px ${lightColors.shadow}` },
-} as const satisfies Record<string, ViewStyle>;
+export const createShadows = (colors: ThemeColors) =>
+  ({
+    none: {},
+    /** Book covers. */
+    cover: { boxShadow: `0px 10px 18px 0px ${colors.shadow}` },
+    /** Small raised elements. */
+    chip: { boxShadow: `0px 4px 12px 0px ${colors.shadowSoft}` },
+    /** Floating bars (tab bar, mini player, transport). */
+    floating: { boxShadow: `0px 12px 28px 0px ${colors.shadow}` },
+  }) as const satisfies Record<string, ViewStyle>;
 
-export type Shadows = typeof shadows;
+export type Shadows = ReturnType<typeof createShadows>;

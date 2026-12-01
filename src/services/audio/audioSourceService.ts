@@ -1,20 +1,31 @@
+import { fetch as streamingFetch } from 'expo/fetch';
 import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 
+import { youtubeService } from '@/services/youtube/youtubeService';
 import type { AudioSource } from '@/types/audiobook';
 import { isYouTubeHost } from '@/utils/youtubeUrl';
 
 /**
- * The audio layer of the app. It knows nothing about YouTube metadata.
- *
- * Two kinds of sources are accepted, both supplied by the user:
+ * The audio layer of the app. Three kinds of sources are accepted:
+ *  - the audio track of the YouTube video, downloaded into the app's documents,
  *  - an audio file picked from the device, copied into the app's documents,
- *  - a direct link to an audio file the user has the right to play.
+ *  - a direct link to an audio file.
  *
- * YouTube stream extraction is intentionally not implemented: it breaks
- * YouTube's terms of service and relies on undocumented, unstable endpoints.
+ * Downloaded YouTube audio is stored as a regular file source, so the player
+ * does not need to know where it came from.
  */
 const AUDIO_DIRECTORY = 'audio';
+
+/**
+ * YouTube refuses ranges much larger than this on some clients, and a single
+ * unranged request gets throttled. 10 MB keeps the request count low (about
+ * 14 for a 2.5 hour book) while staying accepted.
+ */
+const CHUNK_BYTES = 10 * 1024 * 1024;
+const CHUNK_ATTEMPTS = 3;
+
+export type DownloadProgress = { receivedBytes: number; totalBytes: number };
 
 export class AudioSourceError extends Error {
   constructor(message: string) {
@@ -37,6 +48,27 @@ function storedFile(fileName: string): File {
 }
 
 const sanitize = (value: string): string => value.replace(/[^A-Za-z0-9_-]/g, '_');
+
+const isAbort = (error: unknown): boolean => error instanceof Error && error.name === 'AbortError';
+
+async function fetchChunk(url: string, start: number, end: number, signal?: AbortSignal): Promise<Uint8Array> {
+  let lastError: unknown = null;
+  for (let attempt = 1; attempt <= CHUNK_ATTEMPTS; attempt += 1) {
+    try {
+      const response = await streamingFetch(`${url}&range=${start}-${end}`, { signal });
+      if (!response.ok) throw new AudioSourceError(`YouTube answered with ${response.status} during the download.`);
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.byteLength !== end - start + 1) throw new AudioSourceError('YouTube sent an incomplete part of the audio.');
+      return bytes;
+    } catch (error) {
+      if (isAbort(error) || signal?.aborted) throw error;
+      lastError = error;
+    }
+  }
+  throw lastError instanceof AudioSourceError
+    ? lastError
+    : new AudioSourceError('The download was interrupted. Check your connection and try again.');
+}
 
 export const audioSourceService = {
   /**
@@ -61,6 +93,41 @@ export const audioSourceService = {
     return { kind: 'file', fileName, displayName: source.name || fileName };
   },
 
+  /**
+   * Downloads the audio track of a YouTube video into the app, in ranged
+   * chunks. A partial file is deleted when the download fails or is cancelled.
+   */
+  async downloadFromYouTube(
+    book: { id: string; videoId: string; title: string },
+    onProgress?: (progress: DownloadProgress) => void,
+    signal?: AbortSignal,
+  ): Promise<AudioSource> {
+    if (!supportsLocalFiles) {
+      throw new AudioSourceError('Downloading audio is not available on this platform.');
+    }
+    const stream = await youtubeService.getAudioStream(book.videoId, signal);
+    const totalBytes = stream.sizeBytes;
+    const fileName = `${sanitize(book.id)}_${Date.now()}.m4a`;
+    const file = new File(audioDirectory(), fileName);
+    file.create();
+    const handle = file.open();
+    try {
+      onProgress?.({ receivedBytes: 0, totalBytes });
+      for (let start = 0; start < totalBytes; start += CHUNK_BYTES) {
+        const end = Math.min(start + CHUNK_BYTES, totalBytes) - 1;
+        const bytes = await fetchChunk(stream.url, start, end, signal);
+        await handle.writeBytes(bytes);
+        onProgress?.({ receivedBytes: end + 1, totalBytes });
+      }
+    } catch (error) {
+      handle.close();
+      if (file.exists) file.delete();
+      throw error;
+    }
+    handle.close();
+    return { kind: 'file', fileName, displayName: `${book.title}.m4a` };
+  },
+
   /** Validates a direct audio link typed by the user. */
   fromUrl(input: string): AudioSource {
     let url: URL;
@@ -73,9 +140,8 @@ export const audioSourceService = {
       throw new AudioSourceError('Only http and https links can be played.');
     }
     if (isYouTubeHost(url.hostname)) {
-      throw new AudioSourceError(
-        'YouTube links cannot be used as an audio source. Use an audio file or a direct audio link you are allowed to play.',
-      );
+      // A YouTube page is not an audio file. Its audio is downloaded instead.
+      throw new AudioSourceError('YouTube links are not audio files. Use "Download From YouTube" instead.');
     }
     return { kind: 'remote', url: url.toString() };
   },

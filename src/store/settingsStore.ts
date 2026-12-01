@@ -3,31 +3,87 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { storageKey } from '@/services/storage/keyValueStore';
+import { deviceLanguage } from '@/services/translation/translationService';
 import type { PlaybackRate, SkipInterval } from '@/types/audiobook';
 
+/** Whisper models offered for on-device speech-to-text. */
+export const WHISPER_MODELS = ['tiny', 'base'] as const;
+export type WhisperModelName = (typeof WHISPER_MODELS)[number];
+
+/** Text settings of the reader, like the "Aa" panel of e-book apps. */
+export const READER_FONTS = ['sans', 'serif', 'legible'] as const;
+export const READER_SPACINGS = ['compact', 'normal', 'relaxed'] as const;
+export const READER_MARGINS = ['narrow', 'normal', 'wide'] as const;
+export const READER_ALIGNS = ['left', 'justify'] as const;
+export const READER_PAGES = ['auto', 'white', 'beige', 'dark'] as const;
+
+/** App themes offered in Profile. "system" follows the phone's light or dark mode. */
+export const APP_THEMES = ['system', 'white', 'dark'] as const;
+export type AppThemeName = (typeof APP_THEMES)[number];
+export const READER_FONT_SIZES = [14, 15, 16, 17, 18, 20, 22, 24, 26, 28] as const;
+
+export type ReaderPrefs = {
+  font: (typeof READER_FONTS)[number];
+  fontSize: (typeof READER_FONT_SIZES)[number];
+  spacing: (typeof READER_SPACINGS)[number];
+  margins: (typeof READER_MARGINS)[number];
+  align: (typeof READER_ALIGNS)[number];
+  page: (typeof READER_PAGES)[number];
+};
+
+export const DEFAULT_READER_PREFS: ReaderPrefs = {
+  font: 'sans',
+  fontSize: 17,
+  spacing: 'normal',
+  margins: 'normal',
+  align: 'left',
+  page: 'auto',
+};
+
 type SettingsState = {
-  /** YouTube Data API key supplied by the user. Stays on the device. */
-  youtubeApiKey: string | null;
   playbackRate: PlaybackRate;
   skipBackSec: SkipInterval;
   skipForwardSec: SkipInterval;
+  /** Genre keys picked during onboarding, shown first on Home. */
+  favoriteGenres: string[];
+  /** `true` once the onboarding was completed or skipped. */
+  onboarded: boolean;
+  /** Model used to turn audio without captions into text. */
+  whisperModel: WhisperModelName;
+  reader: ReaderPrefs;
+  appTheme: AppThemeName;
+  /** Language flashcards are translated to when tapped. */
+  translateTo: string;
   hydrated: boolean;
 };
 
 type SettingsActions = {
-  setYoutubeApiKey: (key: string | null) => void;
   setPlaybackRate: (rate: PlaybackRate) => void;
   setSkipBackSec: (seconds: SkipInterval) => void;
   setSkipForwardSec: (seconds: SkipInterval) => void;
+  setFavoriteGenres: (keys: string[]) => void;
+  completeOnboarding: (keys: string[]) => void;
+  setWhisperModel: (model: WhisperModelName) => void;
+  setReader: (changes: Partial<ReaderPrefs>) => void;
+  resetReader: () => void;
+  setAppTheme: (theme: AppThemeName) => void;
+  setTranslateTo: (code: string) => void;
   reset: () => void;
 };
 
 const defaults = {
-  youtubeApiKey: null,
   playbackRate: 1,
-  skipBackSec: 15,
-  skipForwardSec: 30,
+  skipBackSec: 10,
+  skipForwardSec: 10,
+  favoriteGenres: [],
+  onboarded: false,
+  whisperModel: 'base',
+  reader: DEFAULT_READER_PREFS,
+  appTheme: 'white',
+  translateTo: deviceLanguage(),
 } satisfies Omit<SettingsState, 'hydrated'>;
+
+type Persisted = Omit<SettingsState, 'hydrated'>;
 
 /** User preferences, persisted with AsyncStorage. */
 export const useSettingsStore = create<SettingsState & SettingsActions>()(
@@ -35,24 +91,63 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()(
     (set) => ({
       ...defaults,
       hydrated: false,
-      setYoutubeApiKey: (key) => {
-        const trimmed = key?.trim() ?? '';
-        set({ youtubeApiKey: trimmed.length > 0 ? trimmed : null });
-      },
       setPlaybackRate: (playbackRate) => set({ playbackRate }),
       setSkipBackSec: (skipBackSec) => set({ skipBackSec }),
       setSkipForwardSec: (skipForwardSec) => set({ skipForwardSec }),
-      reset: () => set({ ...defaults }),
+      setFavoriteGenres: (favoriteGenres) => set({ favoriteGenres }),
+      completeOnboarding: (favoriteGenres) => set({ favoriteGenres, onboarded: true }),
+      setWhisperModel: (whisperModel) => set({ whisperModel }),
+      setReader: (changes) => set((state) => ({ reader: { ...state.reader, ...changes } })),
+      resetReader: () => set({ reader: DEFAULT_READER_PREFS }),
+      setAppTheme: (appTheme) => set({ appTheme }),
+      setTranslateTo: (translateTo) => set({ translateTo }),
+      // Keeps the onboarding answer and the theme: deleting data should not change how the app looks.
+      reset: () => set((state) => ({ ...defaults, onboarded: state.onboarded, appTheme: state.appTheme })),
     }),
     {
       name: storageKey('settings'),
-      version: 1,
+      // Version 2 dropped the YouTube Data API key. Version 3 added genres,
+      // onboarding and the Whisper model, which take their defaults. Version 4
+      // dropped painted covers. Version 5 added app themes: the reader page that
+      // was "cream" by default now follows the theme. Version 6 removed the cream
+      // theme and page: the app becomes white and a cream page becomes beige.
+      version: 6,
+      migrate: (persisted, version) => {
+        const { youtubeApiKey: _key, paintedCovers: _covers, ...rest } = (persisted ?? {}) as Record<string, unknown>;
+        const reader = rest.reader as Partial<ReaderPrefs> | undefined;
+        const savedPage = reader?.page as string | undefined;
+        if (version < 5 && savedPage === 'cream') rest.reader = { ...reader, page: 'auto' };
+        else if (savedPage === 'cream') rest.reader = { ...reader, page: 'beige' };
+        if (rest.appTheme === 'cream') rest.appTheme = 'white';
+        // People who used the app before onboarding existed skip it.
+        return (version < 3 ? { ...rest, onboarded: true } : rest) as Partial<Persisted>;
+      },
+      // Settings saved before the reader settings existed get the defaults for them.
+      merge: (persisted, current) => {
+        const saved = (persisted ?? {}) as Partial<Persisted>;
+        return { ...current, ...saved, reader: { ...DEFAULT_READER_PREFS, ...saved.reader } };
+      },
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ youtubeApiKey, playbackRate, skipBackSec, skipForwardSec }) => ({
-        youtubeApiKey,
+      partialize: ({
         playbackRate,
         skipBackSec,
         skipForwardSec,
+        favoriteGenres,
+        onboarded,
+        whisperModel,
+        reader,
+        appTheme,
+        translateTo,
+      }): Persisted => ({
+        playbackRate,
+        skipBackSec,
+        skipForwardSec,
+        favoriteGenres,
+        onboarded,
+        whisperModel,
+        reader,
+        appTheme,
+        translateTo,
       }),
       onRehydrateStorage: () => () => {
         useSettingsStore.setState({ hydrated: true });
@@ -60,3 +155,14 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()(
     },
   ),
 );
+
+/** Resolves once the persisted settings have been read. */
+export function settingsReady(): Promise<void> {
+  if (useSettingsStore.persist.hasHydrated()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const unsubscribe = useSettingsStore.persist.onFinishHydration(() => {
+      unsubscribe();
+      resolve();
+    });
+  });
+}

@@ -1,162 +1,209 @@
-import { YouTubeError, type VideoMetadata } from '@/types/youtube';
-import { parseIsoDuration } from '@/utils/time';
-import { buildWatchUrl } from '@/utils/youtubeUrl';
+import { YTNodes, type Innertube } from 'youtubei.js/react-native';
+
+import { YouTubeError, type Transcript, type VideoMetadata } from '@/types/youtube';
+import { parseCaptions } from '@/utils/captionParser';
+
+import { getInnertube, METADATA_CLIENT, STREAM_CLIENT } from './innertube';
 
 /**
- * YouTube metadata through documented endpoints only:
- *  - YouTube Data API v3 (needs the user's API key): full metadata, search.
- *  - oEmbed (no key): title, channel and thumbnail only.
- *
- * Nothing here touches audio or video streams.
+ * Everything the app reads from YouTube: metadata, search, audio streams and
+ * captions. It goes through youtubei.js, so no API key is involved.
  */
-const DATA_API = 'https://www.googleapis.com/youtube/v3';
-const OEMBED = 'https://www.youtube.com/oembed';
-const SEARCH_PAGE_SIZE = 20;
+type BasicInfo = Awaited<ReturnType<Innertube['getBasicInfo']>>;
+type Format = NonNullable<BasicInfo['streaming_data']>['adaptive_formats'][number];
+type CaptionTrack = NonNullable<NonNullable<BasicInfo['captions']>['caption_tracks']>[number];
 
-type Thumbnail = { url: string };
-type Thumbnails = Partial<Record<'maxres' | 'standard' | 'high' | 'medium' | 'default', Thumbnail>>;
-
-type VideoItem = {
-  id: string;
-  snippet?: {
-    title?: string;
-    description?: string;
-    channelTitle?: string;
-    publishedAt?: string;
-    thumbnails?: Thumbnails;
-  };
-  contentDetails?: { duration?: string };
+/** A downloadable audio stream. The URL expires after a few hours. */
+export type AudioStream = {
+  url: string;
+  sizeBytes: number;
+  mimeType: string;
+  bitrate: number;
 };
-
-type VideosResponse = { items?: VideoItem[] };
-type SearchResponse = { items?: { id?: { videoId?: string } }[] };
-type ApiErrorResponse = { error?: { message?: string; errors?: { reason?: string }[] } };
-type OEmbedResponse = { title?: string; author_name?: string; thumbnail_url?: string };
 
 const searchCache = new Map<string, VideoMetadata[]>();
 
-function pickThumbnail(thumbnails: Thumbnails | undefined): string | null {
-  if (!thumbnails) return null;
-  const best =
-    thumbnails.maxres ?? thumbnails.standard ?? thumbnails.high ?? thumbnails.medium ?? thumbnails.default;
-  return best?.url ?? null;
+function throwIfAborted(signal?: AbortSignal): void {
+  if (!signal?.aborted) return;
+  const error = new Error('The request was cancelled.');
+  error.name = 'AbortError';
+  throw error;
 }
 
-function toMetadata(item: VideoItem): VideoMetadata {
-  return {
-    videoId: item.id,
-    title: item.snippet?.title ?? 'Untitled',
-    author: item.snippet?.channelTitle ?? 'Unknown channel',
-    description: item.snippet?.description ?? '',
-    thumbnailUrl: pickThumbnail(item.snippet?.thumbnails),
-    durationSec: parseIsoDuration(item.contentDetails?.duration ?? ''),
-    publishedAt: item.snippet?.publishedAt ?? null,
-    source: 'data-api',
-  };
+function toYouTubeError(error: unknown): YouTubeError {
+  if (error instanceof YouTubeError) return error;
+  const message = error instanceof Error ? error.message : '';
+  if (/network request failed|failed to fetch|network error/i.test(message)) {
+    return new YouTubeError('network', 'Could not reach YouTube. Check your connection.');
+  }
+  if (/video is unavailable/i.test(message)) {
+    return new YouTubeError('not-found', 'No video was found for this link, or it was removed.');
+  }
+  return new YouTubeError('unknown', message || 'YouTube answered in an unexpected way.');
 }
 
-async function request(url: string, signal?: AbortSignal): Promise<Response> {
+/** Runs a request on the shared client and turns its failures into `YouTubeError`s. */
+async function call<T>(task: (youtube: Innertube) => Promise<T>, signal?: AbortSignal): Promise<T> {
+  throwIfAborted(signal);
   try {
-    return await fetch(url, { signal });
+    const result = await task(await getInnertube());
+    throwIfAborted(signal);
+    return result;
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') throw error;
-    throw new YouTubeError('network', 'Could not reach YouTube. Check your connection.');
+    throw toYouTubeError(error);
   }
 }
 
-async function dataApi<T>(path: string, params: Record<string, string>, signal?: AbortSignal): Promise<T> {
-  const query = new URLSearchParams(params).toString();
-  const response = await request(`${DATA_API}/${path}?${query}`, signal);
-  if (response.ok) return (await response.json()) as T;
-
-  const body = (await response.json().catch(() => ({}))) as ApiErrorResponse;
-  const reason = body.error?.errors?.[0]?.reason ?? '';
-  if (reason.toLowerCase().includes('quota') || reason === 'rateLimitExceeded') {
-    throw new YouTubeError('quota', 'The daily quota of this API key is used up. Try again tomorrow.');
+function assertPlayable(info: BasicInfo): void {
+  const status = info.playability_status?.status;
+  if (!status || status === 'OK') return;
+  const reason = info.playability_status?.reason;
+  if (status === 'ERROR') {
+    throw new YouTubeError('not-found', reason || 'No video was found for this link.');
   }
-  if (response.status === 400 || response.status === 403) {
-    throw new YouTubeError('invalid-key', 'YouTube rejected the API key. Check it in Settings.');
+  if (status === 'LOGIN_REQUIRED') {
+    throw new YouTubeError('private', reason || 'This video is private or age restricted.');
   }
-  throw new YouTubeError('unknown', body.error?.message ?? `YouTube answered with ${response.status}.`);
+  throw new YouTubeError('unavailable', reason || 'This video cannot be played.');
 }
 
-async function fetchWithDataApi(videoIds: string[], apiKey: string, signal?: AbortSignal): Promise<VideoMetadata[]> {
-  if (videoIds.length === 0) return [];
-  const data = await dataApi<VideosResponse>(
-    'videos',
-    { part: 'snippet,contentDetails', id: videoIds.join(','), key: apiKey },
-    signal,
-  );
-  return (data.items ?? []).map(toMetadata);
-}
+const streamInfo = (youtube: Innertube, videoId: string): Promise<BasicInfo> =>
+  youtube.getBasicInfo(videoId, { client: STREAM_CLIENT });
 
-async function fetchWithOEmbed(videoId: string, signal?: AbortSignal): Promise<VideoMetadata> {
-  const query = new URLSearchParams({ url: buildWatchUrl(videoId), format: 'json' }).toString();
-  const response = await request(`${OEMBED}?${query}`, signal);
-  if (response.status === 401 || response.status === 403) {
-    throw new YouTubeError('private', 'This video is private or cannot be embedded.');
-  }
-  if (response.status === 400 || response.status === 404) {
-    throw new YouTubeError('not-found', 'No video was found for this link.');
-  }
-  if (!response.ok) {
-    throw new YouTubeError('unknown', `YouTube answered with ${response.status}.`);
-  }
-  const data = (await response.json()) as OEmbedResponse;
+function toMetadata(videoId: string, info: BasicInfo, publishedAt: string | null): VideoMetadata {
+  const basic = info.basic_info;
   return {
     videoId,
-    title: data.title ?? 'Untitled',
-    author: data.author_name ?? 'Unknown channel',
-    description: '',
-    thumbnailUrl: data.thumbnail_url ?? null,
-    durationSec: 0,
-    publishedAt: null,
-    source: 'oembed',
+    title: basic.title ?? 'Untitled',
+    author: basic.author ?? 'Unknown channel',
+    description: basic.short_description ?? '',
+    // youtubei.js sorts thumbnails from the largest to the smallest.
+    thumbnailUrl: basic.thumbnail?.[0]?.url ?? null,
+    durationSec: basic.duration ?? 0,
+    publishedAt,
   };
+}
+
+function searchResultToMetadata(video: YTNodes.Video): VideoMetadata {
+  return {
+    videoId: video.video_id,
+    title: video.title.toString() || 'Untitled',
+    author: video.author?.name ?? 'Unknown channel',
+    description: video.description,
+    thumbnailUrl: video.best_thumbnail?.url ?? null,
+    durationSec: video.duration.seconds ?? 0,
+    // Search results only carry relative dates like "1 year ago".
+    publishedAt: null,
+  };
+}
+
+/**
+ * AAC in an MP4 container (itag 140 or 139), because Opus in WebM does not
+ * play on iOS. Videos dubbed in several languages list one stream per
+ * language, and some also list a volume-normalised (DRC) copy.
+ */
+function pickAudioFormat(formats: Format[]): Format | null {
+  const candidates = formats.filter(
+    (format) =>
+      format.has_audio &&
+      !format.has_video &&
+      format.mime_type.startsWith('audio/mp4') &&
+      !format.is_drc &&
+      (format.content_length ?? 0) > 0,
+  );
+  const isMainTrack = (format: Format): boolean =>
+    format.audio_track ? format.audio_track.audio_is_default : format.is_original !== false;
+  const main = candidates.filter(isMainTrack);
+  const pool = main.length > 0 ? main : candidates;
+  return pool.sort((a, b) => b.bitrate - a.bitrate)[0] ?? null;
+}
+
+/**
+ * Captions written by a person beat speech recognition. The language of the
+ * speech recognition track is the spoken one, so it decides between several
+ * written tracks.
+ */
+function pickCaptionTrack(tracks: CaptionTrack[]): CaptionTrack | null {
+  const recognised = tracks.find((track) => track.kind === 'asr');
+  const written = tracks.filter((track) => track.kind !== 'asr');
+  const spoken = recognised?.language_code.split('-')[0];
+  const sameLanguage = spoken ? written.find((track) => track.language_code.split('-')[0] === spoken) : undefined;
+  return sameLanguage ?? recognised ?? written[0] ?? null;
 }
 
 export const youtubeService = {
-  /**
-   * Metadata of one video. With an API key the description and duration are
-   * included. Without one, only what oEmbed exposes is returned.
-   */
-  async getVideo(videoId: string, apiKey: string | null, signal?: AbortSignal): Promise<VideoMetadata> {
-    if (!apiKey) return fetchWithOEmbed(videoId, signal);
-    const [video] = await fetchWithDataApi([videoId], apiKey, signal);
-    if (!video) throw new YouTubeError('not-found', 'No video was found for this link.');
-    return video;
+  /** Title, channel, full description, duration and thumbnail of one video. */
+  getVideo(videoId: string, signal?: AbortSignal): Promise<VideoMetadata> {
+    return call(async (youtube) => {
+      const [info, web] = await Promise.all([
+        streamInfo(youtube, videoId),
+        // Only for the publish date, which the stream client leaves out.
+        youtube.getBasicInfo(videoId, { client: METADATA_CLIENT }).catch(() => null),
+      ]);
+      assertPlayable(info);
+      return toMetadata(videoId, info, web?.basic_info.publish_date ?? null);
+    }, signal);
   },
 
-  /** Searches long videos. Results are cached for the session to spare quota. */
-  async search(query: string, apiKey: string | null, signal?: AbortSignal): Promise<VideoMetadata[]> {
-    if (!apiKey) {
-      throw new YouTubeError('missing-key', 'Add a YouTube Data API key in Settings to search YouTube.');
-    }
+  /** Searches long videos. Results are cached for the session. */
+  search(query: string, signal?: AbortSignal): Promise<VideoMetadata[]> {
     const cacheKey = query.trim().toLowerCase();
     const cached = searchCache.get(cacheKey);
-    if (cached) return cached;
+    if (cached) return Promise.resolve(cached);
 
-    const found = await dataApi<SearchResponse>(
-      'search',
-      {
-        part: 'snippet',
-        type: 'video',
-        videoDuration: 'long',
-        maxResults: String(SEARCH_PAGE_SIZE),
-        q: query,
-        key: apiKey,
-      },
-      signal,
-    );
-    const ids = (found.items ?? [])
-      .map((item) => item.id?.videoId)
-      .filter((id): id is string => typeof id === 'string');
-    const videos = await fetchWithDataApi(ids, apiKey, signal);
-    // Keep the relevance order returned by the search endpoint.
-    const byId = new Map(videos.map((video) => [video.videoId, video]));
-    const ordered = ids.map((id) => byId.get(id)).filter((video): video is VideoMetadata => !!video);
-    searchCache.set(cacheKey, ordered);
-    return ordered;
+    return call(async (youtube) => {
+      const results = await youtube.search(query, { type: 'video', duration: 'over_twenty_mins' });
+      const videos = results.videos.filterType(YTNodes.Video).map(searchResultToMetadata);
+      searchCache.set(cacheKey, videos);
+      return videos;
+    }, signal);
+  },
+
+  /** The best AAC audio stream of a video, with a URL ready to download. */
+  getAudioStream(videoId: string, signal?: AbortSignal): Promise<AudioStream> {
+    return call(async (youtube) => {
+      const info = await streamInfo(youtube, videoId);
+      assertPlayable(info);
+      const format = pickAudioFormat(info.streaming_data?.adaptive_formats ?? []);
+      if (!format?.content_length) {
+        throw new YouTubeError('no-audio', 'YouTube did not offer a downloadable audio stream for this video.');
+      }
+      const url = await format.decipher(youtube.session.player);
+      if (!url) throw new YouTubeError('no-audio', 'The audio stream address could not be decoded.');
+      return { url, sizeBytes: format.content_length, mimeType: format.mime_type, bitrate: format.bitrate };
+    }, signal);
+  },
+
+  /** The text of a video, from its captions (written or auto-generated). */
+  getTranscript(videoId: string, signal?: AbortSignal): Promise<Transcript> {
+    return call(async (youtube) => {
+      const info = await streamInfo(youtube, videoId);
+      assertPlayable(info);
+      const track = pickCaptionTrack(info.captions?.caption_tracks ?? []);
+      if (!track) {
+        throw new YouTubeError('no-captions', 'This video has no captions, so there is no text to extract.');
+      }
+      const response = await fetch(`${track.base_url}&fmt=json3`, { signal });
+      if (response.status === 429) {
+        throw new YouTubeError('rate-limited', 'YouTube is limiting caption requests. Try again in a few minutes.');
+      }
+      if (!response.ok) {
+        throw new YouTubeError('unknown', `YouTube answered with ${response.status} for the captions.`);
+      }
+      const segments = parseCaptions(await response.text());
+      if (segments.length === 0) {
+        throw new YouTubeError('no-captions', 'The captions of this video came back empty.');
+      }
+      return {
+        videoId,
+        languageCode: track.language_code,
+        languageName: track.name.toString() || track.language_code,
+        autoGenerated: track.kind === 'asr',
+        segments,
+        extractedAt: Date.now(),
+      };
+    }, signal);
   },
 
   clearCache(): void {
