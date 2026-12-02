@@ -1,64 +1,41 @@
 import type { TabListProps, TabTriggerSlotProps } from 'expo-router/ui';
-import { Pressable, View } from 'react-native';
+import type { LucideIcon } from 'lucide-react-native';
 
-import { Icon, type IconName } from '@/components/ui/Icon';
+import { HStack } from '@/components/ui/hstack';
+import { Icon } from '@/components/ui/icon';
+import { Pressable } from '@/components/ui/pressable';
+import { layout } from '@/constants/layout';
 import { useTabBarBottom } from '@/hooks/useBottomSpace';
-import { useTheme } from '@/theme';
 
 /** Floating dark pill holding the four tabs (Figma Home, "Footer / Nav"). */
 export function TabBar({ children, style, ...rest }: TabListProps) {
-  const { colors, dimensions, radius, shadows, spacing } = useTheme();
   const bottom = useTabBarBottom();
   return (
-    <View
+    <HStack
       {...rest}
-      style={[
-        style,
-        {
-          position: 'absolute',
-          left: dimensions.tabBar.sideInset,
-          right: dimensions.tabBar.sideInset,
-          bottom,
-          height: dimensions.tabBar.height,
-          borderRadius: radius.pill,
-          backgroundColor: colors.bar,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-around',
-          paddingHorizontal: spacing.sm,
-        },
-        shadows.floating,
-      ]}>
+      className="absolute items-center justify-around rounded-full bg-bar px-2 shadow-xl"
+      style={[style, { left: layout.tabBarSide, right: layout.tabBarSide, bottom, height: layout.tabBarHeight }]}>
       {children}
-    </View>
+    </HStack>
   );
 }
 
 type TabBarItemProps = Omit<TabTriggerSlotProps, 'ref'> & {
-  icon: IconName;
-  /** Filled icon drawn when the tab is selected. */
-  activeIcon: IconName;
+  icon: LucideIcon;
   label: string;
 };
 
-/** One tab: a light outline icon, filled in coral when selected. */
-export function TabBarItem({ icon, activeIcon, label, isFocused = false, ...rest }: TabBarItemProps) {
-  const { dimensions } = useTheme();
+/** One tab: a light outline icon, coral when selected. */
+export function TabBarItem({ icon, label, isFocused = false, ...rest }: TabBarItemProps) {
   return (
     <Pressable
       {...rest}
-      hitSlop={dimensions.hitSlop}
+      hitSlop={10}
       accessibilityRole="tab"
       accessibilityLabel={label}
       accessibilityState={{ selected: isFocused }}
-      style={({ pressed }) => ({
-        width: dimensions.roundButton + 16,
-        height: dimensions.roundButton,
-        alignItems: 'center',
-        justifyContent: 'center',
-        opacity: pressed ? 0.7 : 1,
-      })}>
-      <Icon name={isFocused ? activeIcon : icon} color={isFocused ? 'accent' : 'iconOnBar'} />
+      className="h-12 w-16 items-center justify-center data-[active=true]:opacity-70">
+      <Icon as={icon} size="xl" className={isFocused ? 'text-brand' : 'text-bar-foreground'} />
     </Pressable>
   );
 }

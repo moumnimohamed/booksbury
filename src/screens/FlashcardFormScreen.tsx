@@ -1,21 +1,25 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams } from 'expo-router';
+import { Image as ImageIcon, ImagePlus, Sparkles, X } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 
 import { Cover } from '@/components/audiobook/Cover';
-import { AppText } from '@/components/ui/AppText';
-import { Button } from '@/components/ui/Button';
-import { Icon } from '@/components/ui/Icon';
-import { RoundIconButton } from '@/components/ui/RoundIconButton';
-import { Screen } from '@/components/ui/Screen';
-import { ScreenHeader } from '@/components/ui/ScreenHeader';
-import { TextField } from '@/components/ui/TextField';
+import { Box } from '@/components/ui/box';
+import { Button, ButtonIcon, ButtonSpinner, ButtonText } from '@/components/ui/button';
+import { Center } from '@/components/ui/center';
+import { HStack } from '@/components/ui/hstack';
+import { Icon } from '@/components/ui/icon';
+import { SafeAreaView } from '@/components/ui/safe-area-view';
+import { ScrollView } from '@/components/ui/scroll-view';
+import { Spinner } from '@/components/ui/spinner';
+import { Text } from '@/components/ui/text';
+import { Textarea, TextareaInput } from '@/components/ui/textarea';
+import { VStack } from '@/components/ui/vstack';
+import { useThemeColor } from '@/hooks/useThemeColor';
 import { coverService } from '@/services/cover/coverService';
 import { languageName, translationService } from '@/services/translation/translationService';
 import { useFlashcardStore } from '@/store/flashcardStore';
 import { useSettingsStore } from '@/store/settingsStore';
-import { useTheme } from '@/theme';
 import type { BookCover } from '@/types/audiobook';
 
 import { useGoBack } from './book/useGoBack';
@@ -30,7 +34,7 @@ const messageOf = (error: unknown, fallback: string): string =>
  */
 export function FlashcardFormScreen() {
   const goBack = useGoBack();
-  const { colors, radius, spacing } = useTheme();
+  const muted = useThemeColor('muted-foreground');
   const { id } = useLocalSearchParams<{ id?: string }>();
   const existing = useFlashcardStore((state) => (id ? state.cards.find((card) => card.id === id) : undefined));
   const create = useFlashcardStore((state) => state.create);
@@ -68,12 +72,7 @@ export function FlashcardFormScreen() {
     setError(null);
     setBusy('photo');
     try {
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        allowsEditing: true,
-        aspect: [1, 1],
-        quality: 0.8,
-      });
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8 });
       if (!result.canceled && result.assets[0]) replaceImage(coverService.saveImage(result.assets[0].uri, 'card'));
     } catch (caught) {
       setError(messageOf(caught, 'The photo could not be added.'));
@@ -116,104 +115,95 @@ export function FlashcardFormScreen() {
     goBack();
   };
 
-  const autoButton = (
-    <Pressable
-      onPress={() => void autoTranslate()}
-      disabled={!text.trim() || busy !== null}
-      hitSlop={8}
-      accessibilityRole="button"
-      accessibilityLabel={`Translate to ${languageName(translateTo)}`}
-      style={({ pressed }) => ({ opacity: !text.trim() ? 0.4 : pressed ? 0.6 : 1 })}>
-      {busy === 'translate' ? (
-        <ActivityIndicator size="small" color={colors.accent} />
-      ) : (
-        <AppText variant="label" color="accent">
-          Auto
-        </AppText>
-      )}
-    </Pressable>
-  );
+  const hasText = text.trim().length > 0;
 
   return (
-    <Screen bottomInset>
-      <ScreenHeader
-        title={existing ? 'Edit flashcard' : 'New flashcard'}
-        left={<RoundIconButton icon="close" label="Close" tone="plain" onPress={goBack} />}
-      />
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: spacing.screen, paddingBottom: spacing.xl, gap: spacing.lg }}>
+    <SafeAreaView className="flex-1 bg-background">
+      <HStack className="items-center gap-3 px-4 pb-4 pt-2">
+        <Button size="icon" variant="secondary" className="h-12 w-12 rounded-full" onPress={goBack} accessibilityLabel="Close">
+          <ButtonIcon as={X} className="h-6 w-6" />
+        </Button>
+        <Text className="flex-1 text-center font-label" accessibilityRole="header">
+          {existing ? 'Edit flashcard' : 'New flashcard'}
+        </Text>
+        <Box className="w-12" />
+      </HStack>
+
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="gap-4 px-4 pb-6">
         {/* Photo: picked from the phone or generated from the text. */}
-        <View style={{ gap: spacing.sm }}>
+        <VStack className="gap-2">
           {image ? (
-            <View>
-              <Cover uri={coverService.imageUri(image)} aspectRatio={16 / 10} borderRadius={radius.lg} />
-              <View style={{ position: 'absolute', top: spacing.sm, right: spacing.sm }}>
-                <RoundIconButton icon="close" label="Remove photo" tone="light" size={36} onPress={() => replaceImage(null)} />
-              </View>
-            </View>
+            <Box>
+              <Cover uri={coverService.imageUri(image)} aspectRatio={16 / 10} rounded="rounded-2xl" />
+              <Button
+                size="icon"
+                variant="outline"
+                className="absolute right-2 top-2 h-9 w-9 rounded-full"
+                onPress={() => replaceImage(null)}
+                accessibilityLabel="Remove photo">
+                <ButtonIcon as={X} />
+              </Button>
+            </Box>
           ) : (
-            <View
-              style={{
-                aspectRatio: 16 / 10,
-                borderRadius: radius.lg,
-                borderWidth: 1.5,
-                borderStyle: 'dashed',
-                borderColor: colors.border,
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: spacing.xs,
-              }}>
+            <Center className="gap-1 rounded-2xl border-[1.5px] border-dashed border-border" style={{ aspectRatio: 16 / 10 }}>
               {busy === 'photo' || busy === 'generate' ? (
-                <ActivityIndicator color={colors.textSecondary} />
+                <Spinner color={muted} />
               ) : (
                 <>
-                  <Icon name="image" color="textSecondary" />
-                  <AppText variant="caption" color="textSecondary">
+                  <Icon as={ImageIcon} size="xl" className="text-muted-foreground" />
+                  <Text size="sm" className="text-muted-foreground">
                     No photo
-                  </AppText>
+                  </Text>
                 </>
               )}
-            </View>
+            </Center>
           )}
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            <Button label="Choose photo" icon="image" variant="secondary" size="compact" fill disabled={busy !== null} onPress={() => void pickPhoto()} />
+          <HStack className="gap-2">
+            <Button variant="secondary" className="flex-1 rounded-full" isDisabled={busy !== null} onPress={() => void pickPhoto()}>
+              <ButtonIcon as={ImagePlus} />
+              <ButtonText>Choose photo</ButtonText>
+            </Button>
             <Button
-              label="Generate"
-              icon="add"
               variant="secondary"
-              size="compact"
-              fill
-              loading={busy === 'generate'}
-              disabled={!text.trim() || (busy !== null && busy !== 'generate')}
-              onPress={() => void generatePhoto()}
-            />
-          </View>
-        </View>
+              className="flex-1 rounded-full"
+              isDisabled={!hasText || (busy !== null && busy !== 'generate')}
+              onPress={() => void generatePhoto()}>
+              {busy === 'generate' ? <ButtonSpinner /> : <ButtonIcon as={Sparkles} />}
+              <ButtonText>Generate</ButtonText>
+            </Button>
+          </HStack>
+        </VStack>
 
-        <TextField
-          label="Word or sentence"
-          value={text}
-          onChangeText={setText}
-          lines={3}
-          placeholder="Call me Ishmael."
-          autoFocus={!existing}
-        />
-        <TextField
-          label={`Translation (${languageName(translateTo)})`}
-          value={translation}
-          onChangeText={setTranslation}
-          lines={2}
-          placeholder="Optional"
-          trailing={autoButton}
-        />
+        <VStack className="gap-1">
+          <Text size="sm" className="text-muted-foreground">
+            Word or sentence
+          </Text>
+          <Textarea className="h-28 rounded-2xl border-0 bg-secondary">
+            <TextareaInput value={text} onChangeText={setText} placeholder="Call me Ishmael." autoFocus={!existing} accessibilityLabel="Word or sentence" />
+          </Textarea>
+        </VStack>
 
-        {error ? (
-          <AppText variant="caption" color="error" align="center">
-            {error}
-          </AppText>
-        ) : null}
+        <VStack className="gap-1">
+          <HStack className="items-center justify-between">
+            <Text size="sm" className="text-muted-foreground">
+              Translation ({languageName(translateTo)})
+            </Text>
+            <Button variant="link" size="sm" isDisabled={!hasText || busy !== null} onPress={() => void autoTranslate()} accessibilityLabel={`Translate to ${languageName(translateTo)}`}>
+              {busy === 'translate' ? <ButtonSpinner /> : null}
+              <ButtonText className="text-brand">Auto</ButtonText>
+            </Button>
+          </HStack>
+          <Textarea className="h-20 rounded-2xl border-0 bg-secondary">
+            <TextareaInput value={translation} onChangeText={setTranslation} placeholder="Optional" accessibilityLabel="Translation" />
+          </Textarea>
+        </VStack>
 
-        <Button label={existing ? 'Save' : 'Add flashcard'} disabled={!text.trim() || busy !== null} onPress={save} />
+        {error ? <Text size="sm" className="text-center text-destructive">{error}</Text> : null}
+
+        <Button size="lg" className="h-12 rounded-full" isDisabled={!hasText || busy !== null} onPress={save}>
+          <ButtonText>{existing ? 'Save' : 'Add flashcard'}</ButtonText>
+        </Button>
       </ScrollView>
-    </Screen>
+    </SafeAreaView>
   );
 }

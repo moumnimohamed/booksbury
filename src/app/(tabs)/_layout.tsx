@@ -1,5 +1,6 @@
 import { Redirect } from 'expo-router';
 import { TabList, TabSlot, TabTrigger, Tabs } from 'expo-router/ui';
+import { Bookmark, LayoutGrid, Search, User } from 'lucide-react-native';
 
 import { TabBar, TabBarItem } from '@/components/navigation/TabBar';
 import { MiniPlayer } from '@/components/player/MiniPlayer';
@@ -17,16 +18,16 @@ export default function TabsLayout() {
       <TabList asChild>
         <TabBar>
           <TabTrigger name="home" href="/" asChild>
-            <TabBarItem icon="grid" activeIcon="grid-active" label="Home" />
+            <TabBarItem icon={LayoutGrid} label="Home" />
           </TabTrigger>
           <TabTrigger name="search" href="/search" asChild>
-            <TabBarItem icon="search" activeIcon="search-active" label="Search" />
+            <TabBarItem icon={Search} label="Search" />
           </TabTrigger>
           <TabTrigger name="library" href="/library" asChild>
-            <TabBarItem icon="bookmark" activeIcon="bookmark-active" label="Library" />
+            <TabBarItem icon={Bookmark} label="Library" />
           </TabTrigger>
           <TabTrigger name="profile" href="/profile" asChild>
-            <TabBarItem icon="user" activeIcon="user-active" label="Profile" />
+            <TabBarItem icon={User} label="Profile" />
           </TabTrigger>
         </TabBar>
       </TabList>

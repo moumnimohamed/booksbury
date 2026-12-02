@@ -1,9 +1,14 @@
+import type { LucideIcon } from 'lucide-react-native';
+import { List, Pause, Play, RotateCcw, RotateCw } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
 
-import { AppText } from '@/components/ui/AppText';
-import { Icon, type IconName } from '@/components/ui/Icon';
-import { useTheme } from '@/theme';
+import { Box } from '@/components/ui/box';
+import { HStack } from '@/components/ui/hstack';
+import { Icon } from '@/components/ui/icon';
+import { Pressable } from '@/components/ui/pressable';
+import { Spinner } from '@/components/ui/spinner';
+import { Text } from '@/components/ui/text';
+import { useThemeColor } from '@/hooks/useThemeColor';
 
 type TransportBarProps = {
   isPlaying: boolean;
@@ -14,47 +19,30 @@ type TransportBarProps = {
   onToggle: () => void;
   onSkipBack: () => void;
   onSkipForward: () => void;
-  /** Opens the chapter list. Hidden when the book has a single chapter. */
+  /** Opens the chapter list. The button is hidden without it. */
   onChapters?: () => void;
   onRate: () => void;
 };
 
-type BarButtonProps = {
-  label: string;
-  onPress: () => void;
-  children: ReactNode;
-};
-
-function BarButton({ label, onPress, children }: BarButtonProps) {
-  const { dimensions } = useTheme();
+function BarButton({ label, onPress, children }: { label: string; onPress: () => void; children: ReactNode }) {
   return (
     <Pressable
       onPress={onPress}
-      hitSlop={dimensions.hitSlop}
-      accessibilityRole="button"
+      hitSlop={10}
       accessibilityLabel={label}
-      style={({ pressed }) => ({
-        width: dimensions.roundButton,
-        height: dimensions.roundButton,
-        alignItems: 'center',
-        justifyContent: 'center',
-        opacity: pressed ? 0.6 : 1,
-      })}>
+      className="h-12 w-12 items-center justify-center data-[active=true]:opacity-60">
       {children}
     </Pressable>
   );
 }
 
 /** Circular arrow with the number of seconds drawn in its center. */
-function SkipGlyph({ icon, seconds }: { icon: IconName; seconds: number }) {
-  const { dimensions } = useTheme();
+function SkipGlyph({ icon, seconds }: { icon: LucideIcon; seconds: number }) {
   return (
-    <View style={{ width: dimensions.icon.lg, height: dimensions.icon.lg, alignItems: 'center', justifyContent: 'center' }}>
-      <Icon name={icon} size={dimensions.icon.lg} color="iconOnBar" style={{ position: 'absolute' }} />
-      <AppText variant="micro" color="textOnBar" style={{ marginTop: dimensions.icon.lg / 8, fontSize: 9 }}>
-        {seconds}
-      </AppText>
-    </View>
+    <Box className="h-8 w-8 items-center justify-center">
+      <Icon as={icon} className="absolute h-8 w-8 text-bar-foreground" />
+      <Text className="mt-1 text-[9px] text-bar-foreground">{seconds}</Text>
+    </Box>
   );
 }
 
@@ -74,65 +62,36 @@ export function TransportBar({
   onChapters,
   onRate,
 }: TransportBarProps) {
-  const { colors, dimensions, radius, shadows, spacing } = useTheme();
-  const { height, playButton } = dimensions.transport;
-
+  const brand = useThemeColor('brand');
   return (
-    <View
-      style={[
-        {
-          height,
-          borderRadius: radius.pill,
-          backgroundColor: colors.bar,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingHorizontal: spacing.md,
-        },
-        shadows.floating,
-      ]}>
+    <HStack className="h-[72px] items-center justify-between rounded-full bg-bar px-3 shadow-xl">
       {onChapters ? (
         <BarButton label="Chapters" onPress={onChapters}>
-          <Icon name="list" color="iconOnBarMuted" />
+          <Icon as={List} size="xl" className="text-bar-muted" />
         </BarButton>
       ) : (
-        <View style={{ width: dimensions.roundButton }} />
+        <Box className="w-12" />
       )}
       <BarButton label={`Back ${skipBackSec} seconds`} onPress={onSkipBack}>
-        <SkipGlyph icon="rotate-left" seconds={skipBackSec} />
+        <SkipGlyph icon={RotateCcw} seconds={skipBackSec} />
       </BarButton>
       <Pressable
         onPress={onToggle}
-        accessibilityRole="button"
         accessibilityLabel={isPlaying ? 'Pause' : 'Play'}
-        style={({ pressed }) => ({
-          width: playButton,
-          height: playButton,
-          borderRadius: radius.pill,
-          // Coral when paused, light with a coral pause sign while playing, as in Figma.
-          backgroundColor: isPlaying ? colors.textOnBar : colors.accent,
-          alignItems: 'center',
-          justifyContent: 'center',
-          opacity: pressed ? 0.85 : 1,
-        })}>
+        // Coral when paused, light with a coral pause sign while playing, as in Figma.
+        className={`h-14 w-14 items-center justify-center rounded-full data-[active=true]:opacity-85 ${isPlaying ? 'bg-bar-foreground' : 'bg-brand'}`}>
         {isBuffering ? (
-          <ActivityIndicator color={isPlaying ? colors.accent : colors.textOnAccent} />
+          <Spinner color={isPlaying ? brand : '#FFFFFF'} />
         ) : (
-          <Icon
-            name={isPlaying ? 'pause' : 'play'}
-            size={dimensions.icon.md}
-            color={isPlaying ? 'accent' : 'textOnAccent'}
-          />
+          <Icon as={isPlaying ? Pause : Play} size="xl" className={isPlaying ? 'text-brand' : 'text-brand-foreground'} />
         )}
       </Pressable>
       <BarButton label={`Forward ${skipForwardSec} seconds`} onPress={onSkipForward}>
-        <SkipGlyph icon="rotate-right" seconds={skipForwardSec} />
+        <SkipGlyph icon={RotateCw} seconds={skipForwardSec} />
       </BarButton>
       <BarButton label={`Speed ${rate}x. Change speed`} onPress={onRate}>
-        <AppText variant="label" color="iconOnBarMuted">
-          {rate}x
-        </AppText>
+        <Text className="font-label text-bar-muted">{rate}x</Text>
       </BarButton>
-    </View>
+    </HStack>
   );
 }

@@ -1,9 +1,12 @@
+import { Trash2 } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 
-import { Icon } from '@/components/ui/Icon';
-import { useTheme } from '@/theme';
+import { Box } from '@/components/ui/box';
+import { Icon } from '@/components/ui/icon';
+import { Pressable } from '@/components/ui/pressable';
+import { layout } from '@/constants/layout';
+import { useThemeColor } from '@/hooks/useThemeColor';
 
 type SwipeToDeleteProps = {
   children: ReactNode;
@@ -18,38 +21,26 @@ type SwipeToDeleteProps = {
 
 /** Wraps a list row: swiping it to the left reveals a round coral Delete button. */
 export function SwipeToDelete({ children, label, onDelete }: SwipeToDeleteProps) {
-  const { colors, dimensions, radius } = useTheme();
-
+  const background = useThemeColor('background');
   return (
     <Swipeable
       friction={2}
-      rightThreshold={dimensions.swipeAction / 2}
+      rightThreshold={layout.swipeAction / 2}
       overshootRight={false}
       // Opaque, so the action stays hidden behind the row until it is swiped.
-      childrenContainerStyle={{ backgroundColor: colors.background }}
+      childrenContainerStyle={{ backgroundColor: background }}
       renderRightActions={(_progress, _translation, row) => (
         <Pressable
           onPress={async () => {
             const deleted = await onDelete();
             if (!deleted) row.close();
           }}
-          accessibilityRole="button"
           accessibilityLabel={`Delete ${label}`}
-          style={{ width: dimensions.swipeAction, alignItems: 'center', justifyContent: 'center' }}>
-          {({ pressed }) => (
-            <View
-              style={{
-                width: dimensions.roundButton,
-                height: dimensions.roundButton,
-                borderRadius: radius.pill,
-                backgroundColor: colors.accent,
-                alignItems: 'center',
-                justifyContent: 'center',
-                opacity: pressed ? 0.8 : 1,
-              }}>
-              <Icon name="trash" size={dimensions.icon.sm} color="textOnAccent" />
-            </View>
-          )}
+          className="items-center justify-center"
+          style={{ width: layout.swipeAction }}>
+          <Box className="h-12 w-12 items-center justify-center rounded-full bg-brand">
+            <Icon as={Trash2} size="lg" className="text-brand-foreground" />
+          </Box>
         </Pressable>
       )}>
       {children}

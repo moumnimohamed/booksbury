@@ -1,22 +1,26 @@
+import { Check, Pause, Play, RotateCcw, Type, X } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { Cover } from '@/components/audiobook/Cover';
 import { SwipeCard, type SwipeCardHandle } from '@/components/flashcards/SwipeCard';
-import { AppText } from '@/components/ui/AppText';
-import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { Icon, type IconName } from '@/components/ui/Icon';
-import { ProgressBar } from '@/components/ui/ProgressBar';
-import { RoundIconButton } from '@/components/ui/RoundIconButton';
-import { Screen } from '@/components/ui/Screen';
+import { Box } from '@/components/ui/box';
+import { Button, ButtonIcon, ButtonText } from '@/components/ui/button';
+import { Center } from '@/components/ui/center';
+import { Heading } from '@/components/ui/heading';
+import { HStack } from '@/components/ui/hstack';
+import { Icon } from '@/components/ui/icon';
+import { Progress, ProgressFilledTrack } from '@/components/ui/progress';
+import { SafeAreaView } from '@/components/ui/safe-area-view';
+import { Spinner } from '@/components/ui/spinner';
+import { Text } from '@/components/ui/text';
+import { VStack } from '@/components/ui/vstack';
+import { fontFamilies } from '@/constants/readerColors';
 import { coverService } from '@/services/cover/coverService';
-import { useFlashcardStore } from '@/store/flashcardStore';
 import { languageName } from '@/services/translation/translationService';
+import { useFlashcardStore } from '@/store/flashcardStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useSpeechStore } from '@/store/speechStore';
 import { useTranscriptStore } from '@/store/transcriptStore';
-import { useTheme, type ColorToken } from '@/theme';
 import type { Flashcard } from '@/types/flashcard';
 import { studyOrder } from '@/utils/study';
 import { formatClock } from '@/utils/time';
@@ -27,32 +31,28 @@ type Swipe = { id: string; known: boolean; previous: Pick<Flashcard, 'status' | 
 
 /** Front: the passage, with its painting when there is one. */
 function CardFront({ card }: { card: Flashcard }) {
-  const { radius, spacing, typography } = useTheme();
   return (
-    <View style={{ flex: 1, gap: spacing.lg }}>
-      {card.image ? (
-        <Cover uri={coverService.imageUri(card.image)} aspectRatio={16 / 10} borderRadius={radius.md} />
-      ) : null}
-      <View style={{ flex: 1, justifyContent: 'center' }}>
-        <AppText
-          align="center"
+    <VStack className="flex-1 gap-4">
+      {card.image ? <Cover uri={coverService.imageUri(card.image)} aspectRatio={16 / 10} rounded="rounded-xl" /> : null}
+      <Center className="flex-1">
+        <Text
+          className="text-center"
           numberOfLines={card.image ? 7 : 12}
           adjustsFontSizeToFit
           minimumFontScale={0.6}
-          style={{ fontFamily: typography.families.readingSerif, fontSize: 22, lineHeight: 32 }}>
+          style={{ fontFamily: fontFamilies.reading, fontSize: 22, lineHeight: 32 }}>
           “{card.text}”
-        </AppText>
-      </View>
-      <AppText variant="caption" color="textSecondary" align="center">
+        </Text>
+      </Center>
+      <Text size="sm" className="text-center text-muted-foreground">
         Tap to flip
-      </AppText>
-    </View>
+      </Text>
+    </VStack>
   );
 }
 
-/** Back: where the passage comes from, and a way to hear it. */
+/** Back: the translation, where the passage comes from, and a way to hear it. */
 function CardBack({ card }: { card: Flashcard }) {
-  const { spacing } = useTheme();
   const speaking = useSpeechStore((state) => state.speakingId === card.id);
   const speak = useSpeechStore((state) => state.speak);
   const stop = useSpeechStore((state) => state.stop);
@@ -68,77 +68,41 @@ function CardBack({ card }: { card: Flashcard }) {
   }, [card.id, translateTo, translation, translate]);
 
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md }}>
-      <AppText variant="caption" color="textSecondary">
+    <Center className="flex-1 gap-3">
+      <Text size="sm" className="text-muted-foreground">
         {languageName(translateTo)}
-      </AppText>
+      </Text>
       {translation ? (
-        <AppText variant="title" align="center" numberOfLines={8} adjustsFontSizeToFit minimumFontScale={0.6}>
+        <Heading size="xl" className="text-center font-heading font-normal" numberOfLines={8} adjustsFontSizeToFit minimumFontScale={0.6}>
           {translation}
-        </AppText>
+        </Heading>
       ) : translating ? (
-        <ActivityIndicator />
+        <Spinner />
       ) : null}
       {card.bookTitle ? (
-        <AppText variant="caption" color="textSecondary" align="center" numberOfLines={1}>
+        <Text size="sm" className="text-center text-muted-foreground" numberOfLines={1}>
           {card.bookTitle} · {formatClock(card.startSec)}
-        </AppText>
+        </Text>
       ) : null}
       <Button
-        label={speaking ? 'Stop' : 'Listen'}
-        icon={speaking ? 'pause' : 'play'}
         variant="secondary"
-        size="compact"
-        onPress={() => (speaking ? stop() : translation ? speak(card.id, translation, translateTo) : speak(card.id, card.text, language))}
-      />
-    </View>
-  );
-}
-
-function RoundAction({
-  icon,
-  label,
-  color,
-  onPress,
-  disabled = false,
-}: {
-  icon: IconName;
-  label: string;
-  color: ColorToken;
-  onPress: () => void;
-  disabled?: boolean;
-}) {
-  const { colors, radius } = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={({ pressed }) => ({
-        width: 64,
-        height: 64,
-        borderRadius: radius.pill,
-        backgroundColor: colors.elevated,
-        borderWidth: 2,
-        borderColor: colors[color],
-        alignItems: 'center',
-        justifyContent: 'center',
-        opacity: disabled ? 0.35 : pressed ? 0.7 : 1,
-      })}>
-      <Icon name={icon} color={color} />
-    </Pressable>
+        size="sm"
+        className="rounded-full"
+        onPress={() => (speaking ? stop() : translation ? speak(card.id, translation, translateTo) : speak(card.id, card.text, language))}>
+        <ButtonIcon as={speaking ? Pause : Play} />
+        <ButtonText>{speaking ? 'Stop' : 'Listen'}</ButtonText>
+      </Button>
+    </Center>
   );
 }
 
 /**
  * Study the flashcards, Quizlet style: one card at a time, tap to flip,
  * swipe right when you know it and left when you are still learning it.
- * Cards still being learned come first. Opens as a full-screen modal.
+ * Cards still being learned come first. Opens as a full-screen page.
  */
 export function StudyScreen() {
   const goBack = useGoBack();
-  const { colors, radius, spacing } = useTheme();
   const cards = useFlashcardStore((state) => state.cards);
   const review = useFlashcardStore((state) => state.review);
   const restoreStatus = useFlashcardStore((state) => state.restoreStatus);
@@ -179,26 +143,34 @@ export function StudyScreen() {
   };
 
   const header = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.screen }}>
-      <RoundIconButton icon="close" label="Close" tone="plain" onPress={goBack} />
-      <View style={{ flex: 1, gap: spacing.xs }}>
-        <AppText variant="label" align="center">
-          {deck.length > 0 ? `${Math.min(index + 1, deck.length)} / ${deck.length}` : 'Study'}
-        </AppText>
-        <ProgressBar value={deck.length > 0 ? index / deck.length : 0} />
-      </View>
-      <View style={{ width: 48 }} />
-    </View>
+    <HStack className="items-center gap-3 px-4">
+      <Button size="icon" variant="secondary" className="h-12 w-12 rounded-full" onPress={goBack} accessibilityLabel="Close">
+        <ButtonIcon as={X} className="h-6 w-6" />
+      </Button>
+      <VStack className="flex-1 gap-1">
+        <Text className="text-center font-label">{deck.length > 0 ? `${Math.min(index + 1, deck.length)} / ${deck.length}` : 'Study'}</Text>
+        <Progress value={deck.length > 0 ? (index / deck.length) * 100 : 0} className="h-1 bg-border">
+          <ProgressFilledTrack className="bg-brand" />
+        </Progress>
+      </VStack>
+      <Box className="w-12" />
+    </HStack>
   );
 
   if (cards.length === 0) {
     return (
-      <Screen bottomInset>
+      <SafeAreaView className="flex-1 bg-background">
         {header}
-        <View style={{ flex: 1, justifyContent: 'center' }}>
-          <EmptyState icon="text" title="No flashcards yet" message="In the reader, long-press a line to save it." />
-        </View>
-      </Screen>
+        <Center className="flex-1 gap-2">
+          <Box className="mb-1 h-16 w-16 items-center justify-center rounded-full bg-muted">
+            <Icon as={Type} size="xl" />
+          </Box>
+          <Heading size="lg" className="font-heading font-normal">
+            No flashcards yet
+          </Heading>
+          <Text className="text-center text-muted-foreground">In the reader, long-press a line to save it.</Text>
+        </Center>
+      </SafeAreaView>
     );
   }
 
@@ -207,60 +179,48 @@ export function StudyScreen() {
     const learning = swipes.filter((swipe) => !swipe.known).map((swipe) => swipe.id);
     const known = swipes.length - learning.length;
     return (
-      <Screen bottomInset>
+      <SafeAreaView className="flex-1 bg-background">
         {header}
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: spacing.xl, gap: spacing.xl }}>
-          <AppText variant="display" align="center">
+        <Center className="flex-1 gap-6 px-6">
+          <Heading size="2xl" className="text-center font-heading font-normal">
             {learning.length === 0 ? 'You know them all' : 'Nice work'}
-          </AppText>
-          <View style={{ flexDirection: 'row', gap: spacing.md, alignSelf: 'stretch' }}>
-            <View style={{ flex: 1, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.surface, alignItems: 'center' }}>
-              <AppText variant="display" color="success">
+          </Heading>
+          <HStack className="gap-3 self-stretch">
+            <VStack className="flex-1 items-center rounded-2xl bg-secondary p-4">
+              <Heading size="2xl" className="font-heading font-normal text-success">
                 {known}
-              </AppText>
-              <AppText variant="body">Known</AppText>
-            </View>
-            <View style={{ flex: 1, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.surface, alignItems: 'center' }}>
-              <AppText variant="display" color="accent">
+              </Heading>
+              <Text>Known</Text>
+            </VStack>
+            <VStack className="flex-1 items-center rounded-2xl bg-secondary p-4">
+              <Heading size="2xl" className="font-heading font-normal text-brand">
                 {learning.length}
-              </AppText>
-              <AppText variant="body">Still learning</AppText>
-            </View>
-          </View>
-          <View style={{ alignSelf: 'stretch', gap: spacing.sm }}>
-            {learning.length > 0 ? (
-              <Button label={`Study the ${learning.length} again`} onPress={() => restart(learning)} />
-            ) : (
-              <Button label="Study all again" onPress={() => restart(studyOrder(cards))} />
-            )}
-            <Button label="Done" variant="ghost" onPress={goBack} />
-          </View>
-        </View>
-      </Screen>
+              </Heading>
+              <Text>Still learning</Text>
+            </VStack>
+          </HStack>
+          <VStack className="gap-2 self-stretch">
+            <Button size="lg" className="h-12 rounded-full" onPress={() => restart(learning.length > 0 ? learning : studyOrder(cards))}>
+              <ButtonText>{learning.length > 0 ? `Study the ${learning.length} again` : 'Study all again'}</ButtonText>
+            </Button>
+            <Button variant="ghost" className="rounded-full" onPress={goBack}>
+              <ButtonText>Done</ButtonText>
+            </Button>
+          </VStack>
+        </Center>
+      </SafeAreaView>
     );
   }
 
+  const swipeLeft = (): void => cardRef.current?.swipe(false);
+  const swipeRight = (): void => cardRef.current?.swipe(true);
+
   return (
-    <Screen bottomInset>
+    <SafeAreaView className="flex-1 bg-background">
       {header}
-      <View style={{ flex: 1, padding: spacing.xl, paddingTop: spacing.xxl }}>
+      <Box className="flex-1 p-6 pt-8">
         {/* The next card waits underneath, slightly smaller. */}
-        {next ? (
-          <View
-            pointerEvents="none"
-            style={{
-              position: 'absolute',
-              top: spacing.xxl + spacing.md,
-              right: spacing.xl,
-              bottom: spacing.xl - spacing.md,
-              left: spacing.xl,
-              borderRadius: radius.lg,
-              backgroundColor: colors.elevated,
-              opacity: 0.7,
-              transform: [{ scale: 0.94 }],
-            }}
-          />
-        ) : null}
+        {next ? <Box pointerEvents="none" className="absolute bottom-3 left-6 right-6 top-11 scale-95 rounded-2xl bg-elevated opacity-70" /> : null}
         <SwipeCard
           // A new key gives each card a fresh position and flip.
           key={`${current.id}-${index}`}
@@ -269,15 +229,27 @@ export function StudyScreen() {
           back={<CardBack card={current} />}
           onSwiped={onSwiped}
         />
-      </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: spacing.xxl, paddingBottom: spacing.lg }}>
-        <RoundAction icon="close" label="Still learning" color="accent" onPress={() => cardRef.current?.swipe(false)} />
-        <RoundAction icon="rotate-left" label="Undo" color="textSecondary" disabled={swipes.length === 0} onPress={undo} />
-        <RoundAction icon="tick" label="Know it" color="success" onPress={() => cardRef.current?.swipe(true)} />
-      </View>
-      <AppText variant="caption" color="textSecondary" align="center" style={{ paddingBottom: spacing.sm }}>
+      </Box>
+      <HStack className="items-center justify-center gap-8 pb-4">
+        <Button size="icon" variant="outline" className="h-16 w-16 rounded-full border-2 border-brand bg-elevated" onPress={swipeLeft} accessibilityLabel="Still learning">
+          <ButtonIcon as={X} className="h-6 w-6 text-brand" />
+        </Button>
+        <Button
+          size="icon"
+          variant="outline"
+          className="h-16 w-16 rounded-full border-2 border-muted-foreground bg-elevated"
+          isDisabled={swipes.length === 0}
+          onPress={undo}
+          accessibilityLabel="Undo">
+          <ButtonIcon as={RotateCcw} className="h-6 w-6 text-muted-foreground" />
+        </Button>
+        <Button size="icon" variant="outline" className="h-16 w-16 rounded-full border-2 border-success bg-elevated" onPress={swipeRight} accessibilityLabel="Know it">
+          <ButtonIcon as={Check} className="h-6 w-6 text-success" />
+        </Button>
+      </HStack>
+      <Text size="sm" className="pb-2 text-center text-muted-foreground">
         Swipe right if you know it, left to keep learning
-      </AppText>
-    </Screen>
+      </Text>
+    </SafeAreaView>
   );
 }

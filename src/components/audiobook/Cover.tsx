@@ -1,47 +1,29 @@
-import { Image } from 'expo-image';
-import { View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
+import { BookOpen } from 'lucide-react-native';
+import type { DimensionValue, StyleProp, ViewStyle } from 'react-native';
 
-import { Icon } from '@/components/ui/Icon';
-import { useTheme } from '@/theme';
+import { Box } from '@/components/ui/box';
+import { Icon } from '@/components/ui/icon';
+import { Image } from '@/components/ui/image';
 
 type CoverProps = {
   uri: string | null;
   width?: DimensionValue;
   height?: DimensionValue;
   aspectRatio?: number;
-  borderRadius?: number;
+  /** Tailwind radius class, `rounded-lg` by default. */
+  rounded?: string;
   style?: StyleProp<ViewStyle>;
 };
 
-/** Book artwork. The image is data (a video thumbnail), so it stays dynamic. */
-export function Cover({ uri, width = '100%', height, aspectRatio, borderRadius, style }: CoverProps) {
-  const { colors, radius } = useTheme();
+/** Book artwork from a URL (a video thumbnail or a flashcard photo), with a book icon while there is none. */
+export function Cover({ uri, width = '100%', height, aspectRatio, rounded = 'rounded-lg', style }: CoverProps) {
   return (
-    <View
-      style={[
-        {
-          width,
-          height,
-          aspectRatio,
-          borderRadius: borderRadius ?? radius.sm,
-          backgroundColor: colors.imagePlaceholder,
-          overflow: 'hidden',
-          alignItems: 'center',
-          justifyContent: 'center',
-        },
-        style,
-      ]}>
+    <Box className={`items-center justify-center overflow-hidden bg-muted ${rounded}`} style={[{ width, height, aspectRatio }, style]}>
       {uri ? (
-        <Image
-          source={{ uri }}
-          style={{ width: '100%', height: '100%' }}
-          contentFit="cover"
-          transition={150}
-          accessible={false}
-        />
+        <Image source={{ uri }} alt="" className="h-full w-full" resizeMode="cover" />
       ) : (
-        <Icon name="book" color="textSecondary" />
+        <Icon as={BookOpen} size="xl" className="text-muted-foreground" />
       )}
-    </View>
+    </Box>
   );
 }

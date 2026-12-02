@@ -1,11 +1,15 @@
 import { useRouter } from 'expo-router';
-import { ScrollView } from 'react-native';
+import { ChevronRight, List } from 'lucide-react-native';
 
 import { ChapterRow } from '@/components/audiobook/ChapterRow';
-import { AppText } from '@/components/ui/AppText';
-import { ListGroup, ListRow } from '@/components/ui/ListRow';
+import { Card } from '@/components/ui/card';
+import { Heading } from '@/components/ui/heading';
+import { HStack } from '@/components/ui/hstack';
+import { Icon } from '@/components/ui/icon';
+import { Pressable } from '@/components/ui/pressable';
+import { ScrollView } from '@/components/ui/scroll-view';
+import { Text } from '@/components/ui/text';
 import { useBookPlayer } from '@/hooks/useBookPlayer';
-import { useTheme } from '@/theme';
 import type { Audiobook } from '@/types/audiobook';
 
 type ChaptersSheetProps = {
@@ -13,18 +17,17 @@ type ChaptersSheetProps = {
   onClose: () => void;
 };
 
-/** The chapter list, shown in a bottom sheet. Picking a chapter plays it and closes the sheet. */
+/** The chapter list, shown in the book sheet. Picking a chapter plays it and closes the sheet. */
 export function ChaptersSheet({ book, onClose }: ChaptersSheetProps) {
   const router = useRouter();
-  const { spacing } = useTheme();
   const player = useBookPlayer(book);
 
   return (
     <>
-      <AppText variant="title" accessibilityRole="header" style={{ paddingHorizontal: spacing.screen, paddingTop: spacing.md, paddingBottom: spacing.sm }}>
+      <Heading size="xl" className="px-4 pb-2 pt-3 font-heading font-normal">
         Chapters
-      </AppText>
-      <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: spacing.screen, paddingBottom: spacing.xl }}>
+      </Heading>
+      <ScrollView className="grow-0" contentContainerClassName="px-4 pb-6">
         {book.chapters.map((chapter) => (
           <ChapterRow
             key={chapter.id}
@@ -39,16 +42,20 @@ export function ChaptersSheet({ book, onClose }: ChaptersSheetProps) {
           />
         ))}
         {/* A book without timestamps is one long chapter. Chapters can be added from its description. */}
-        <ListGroup>
-          <ListRow
-            icon="list"
-            title={book.chapters.length > 1 ? 'Edit chapters' : 'Add chapters from timestamps'}
+        <Card className="mt-2 rounded-2xl bg-secondary p-0">
+          <Pressable
             onPress={() => {
               onClose();
               router.push({ pathname: '/book/[id]/edit-chapters', params: { id: book.id } });
             }}
-          />
-        </ListGroup>
+            className="min-h-14 flex-row items-center gap-3 px-4 data-[active=true]:opacity-60">
+            <Icon as={List} size="lg" />
+            <Text className="flex-1">{book.chapters.length > 1 ? 'Edit chapters' : 'Add chapters from timestamps'}</Text>
+            <HStack>
+              <Icon as={ChevronRight} size="lg" className="text-muted-foreground" />
+            </HStack>
+          </Pressable>
+        </Card>
       </ScrollView>
     </>
   );

@@ -1,8 +1,11 @@
-import { ActivityIndicator, Pressable, View } from 'react-native';
-
-import { AppText } from '@/components/ui/AppText';
-import { ProgressBar } from '@/components/ui/ProgressBar';
-import { useTheme } from '@/theme';
+import { Box } from '@/components/ui/box';
+import { Heading } from '@/components/ui/heading';
+import { Pressable } from '@/components/ui/pressable';
+import { Progress, ProgressFilledTrack } from '@/components/ui/progress';
+import { Spinner } from '@/components/ui/spinner';
+import { Text } from '@/components/ui/text';
+import { VStack } from '@/components/ui/vstack';
+import { layout } from '@/constants/layout';
 
 import { Cover } from './Cover';
 
@@ -20,44 +23,36 @@ type BookCardProps = {
 
 /** Tall cover with the title and author under it (Figma Home, "Book" component). */
 export function BookCard({ title, author, coverUri, onPress, progress = 0, width, loading = false }: BookCardProps) {
-  const { colors, dimensions, radius, shadows, spacing } = useTheme();
-  const side = width ?? dimensions.bookCard.width;
+  const side = width ?? layout.bookCardWidth;
   return (
     <Pressable
       onPress={onPress}
       disabled={loading}
-      accessibilityRole="button"
       accessibilityLabel={`${title}, ${author}`}
       accessibilityState={{ busy: loading }}
-      style={({ pressed }) => ({ width: side, gap: spacing.md, opacity: pressed ? 0.8 : 1 })}>
-      <View style={[{ borderRadius: radius.sm }, shadows.cover]}>
-        <Cover uri={coverUri} aspectRatio={dimensions.bookCard.coverAspectRatio} borderRadius={radius.sm} />
+      className="gap-3 data-[active=true]:opacity-80"
+      style={{ width: side }}>
+      <Box className="rounded-lg shadow-md">
+        <Cover uri={coverUri} aspectRatio={layout.coverAspectRatio} />
         {loading ? (
-          <View
-            style={{
-              position: 'absolute',
-              top: 0,
-              right: 0,
-              bottom: 0,
-              left: 0,
-              borderRadius: radius.sm,
-              backgroundColor: colors.scrim,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-            <ActivityIndicator color={colors.textOnImage} />
-          </View>
+          <Box className="absolute inset-0 items-center justify-center rounded-lg bg-black/40">
+            <Spinner color="#FFFFFF" />
+          </Box>
         ) : null}
-      </View>
-      <View style={{ gap: spacing.xxs }}>
-        <AppText variant="subheading" numberOfLines={1}>
+      </Box>
+      <VStack className="gap-0.5">
+        <Heading size="sm" className="font-heading font-normal" numberOfLines={1}>
           {title}
-        </AppText>
-        <AppText variant="body" numberOfLines={1}>
+        </Heading>
+        <Text size="sm" numberOfLines={1}>
           {author}
-        </AppText>
-        {progress > 0 ? <ProgressBar value={progress} style={{ marginTop: spacing.xs }} /> : null}
-      </View>
+        </Text>
+        {progress > 0 ? (
+          <Progress value={progress * 100} className="mt-1 h-1 bg-border">
+            <ProgressFilledTrack className="bg-brand" />
+          </Progress>
+        ) : null}
+      </VStack>
     </Pressable>
   );
 }

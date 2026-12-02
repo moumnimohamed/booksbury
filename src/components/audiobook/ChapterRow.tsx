@@ -1,8 +1,9 @@
-import { Pressable, View } from 'react-native';
+import { Pause, Play } from 'lucide-react-native';
 
-import { AppText } from '@/components/ui/AppText';
-import { Icon } from '@/components/ui/Icon';
-import { useTheme } from '@/theme';
+import { Box } from '@/components/ui/box';
+import { Icon } from '@/components/ui/icon';
+import { Pressable } from '@/components/ui/pressable';
+import { Text } from '@/components/ui/text';
 import type { Chapter } from '@/types/audiobook';
 import { formatClock } from '@/utils/time';
 
@@ -17,37 +18,28 @@ type ChapterRowProps = {
 
 /** One chapter: its number, title and start time. The playing chapter is coral. */
 export function ChapterRow({ chapter, active, playing, onPress, disabled = false }: ChapterRowProps) {
-  const { dimensions, spacing } = useTheme();
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
-      accessibilityRole="button"
       accessibilityLabel={`Chapter ${chapter.index + 1}, ${chapter.title}`}
       accessibilityState={{ selected: active, disabled }}
-      style={({ pressed }) => ({
-        minHeight: dimensions.listRow.minHeight,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: spacing.lg,
-        paddingVertical: spacing.sm,
-        opacity: pressed ? 0.6 : 1,
-      })}>
-      <View style={{ width: dimensions.icon.md, alignItems: 'center' }}>
+      className="min-h-14 flex-row items-center gap-4 py-2 data-[active=true]:opacity-60">
+      <Box className="w-6 items-center">
         {active ? (
-          <Icon name={playing ? 'pause' : 'play'} size={dimensions.icon.sm - 4} color="accent" />
+          <Icon as={playing ? Pause : Play} size="sm" className="text-brand" />
         ) : (
-          <AppText variant="body" color="textSecondary">
+          <Text size="sm" className="text-muted-foreground">
             {chapter.index + 1}
-          </AppText>
+          </Text>
         )}
-      </View>
-      <AppText variant="bodyLarge" color={active ? 'accent' : 'textPrimary'} numberOfLines={2} style={{ flex: 1 }}>
+      </Box>
+      <Text className={`flex-1 ${active ? 'text-brand' : 'text-foreground'}`} numberOfLines={2}>
         {chapter.title}
-      </AppText>
-      <AppText variant="caption" color="textSecondary">
+      </Text>
+      <Text size="xs" className="text-muted-foreground">
         {formatClock(chapter.startSec)}
-      </AppText>
+      </Text>
     </Pressable>
   );
 }

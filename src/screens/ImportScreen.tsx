@@ -1,14 +1,17 @@
 import { useLocalSearchParams } from 'expo-router';
+import { Link, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { ScrollView, View } from 'react-native';
 
 import { Cover } from '@/components/audiobook/Cover';
-import { AppText } from '@/components/ui/AppText';
-import { Button } from '@/components/ui/Button';
-import { RoundIconButton } from '@/components/ui/RoundIconButton';
-import { Screen } from '@/components/ui/Screen';
-import { ScreenHeader } from '@/components/ui/ScreenHeader';
-import { TextField } from '@/components/ui/TextField';
+import { Box } from '@/components/ui/box';
+import { Button, ButtonIcon, ButtonSpinner, ButtonText } from '@/components/ui/button';
+import { Heading } from '@/components/ui/heading';
+import { HStack } from '@/components/ui/hstack';
+import { Input, InputField, InputIcon, InputSlot } from '@/components/ui/input';
+import { SafeAreaView } from '@/components/ui/safe-area-view';
+import { ScrollView } from '@/components/ui/scroll-view';
+import { Text } from '@/components/ui/text';
+import { VStack } from '@/components/ui/vstack';
 import { useAddVideo } from '@/hooks/useAddVideo';
 import { useAsyncTask } from '@/hooks/useAsyncTask';
 import { supportsLocalFiles } from '@/services/audio/audioSourceService';
@@ -16,7 +19,6 @@ import { bookIdForVideo, importService } from '@/services/import/importService';
 import { useAudioDownloadStore } from '@/store/audioDownloadStore';
 import { useLibraryStore } from '@/store/libraryStore';
 import { useTranscriptStore } from '@/store/transcriptStore';
-import { useTheme } from '@/theme';
 import type { VideoMetadata } from '@/types/youtube';
 import { parseChapters } from '@/utils/chapterParser';
 import { formatDuration } from '@/utils/time';
@@ -40,16 +42,13 @@ function AudioStatus({ bookId }: { bookId: string }) {
   if (error) text = error;
   else if (staged) text = 'Audio ready';
   else if (progress) {
-    text =
-      progress.totalBytes > 0
-        ? `Downloading audio, ${Math.round((progress.receivedBytes / progress.totalBytes) * 100)}%`
-        : 'Finding the audio';
+    text = progress.totalBytes > 0 ? `Downloading audio, ${Math.round((progress.receivedBytes / progress.totalBytes) * 100)}%` : 'Finding the audio';
   }
   if (!text) return null;
   return (
-    <AppText variant="caption" color={error ? 'error' : 'textSecondary'} align="center">
+    <Text size="sm" className={`text-center ${error ? 'text-destructive' : 'text-muted-foreground'}`}>
       {text}
-    </AppText>
+    </Text>
   );
 }
 
@@ -61,7 +60,6 @@ function AudioStatus({ bookId }: { bookId: string }) {
 export function ImportScreen() {
   const goBack = useGoBack();
   const params = useLocalSearchParams<{ url?: string }>();
-  const { spacing } = useTheme();
   const { state, run, reset } = useAsyncTask<VideoMetadata>();
   const { addVideo, isInLibrary } = useAddVideo();
   const [url, setUrl] = useState(params.url ?? '');
@@ -105,66 +103,74 @@ export function ImportScreen() {
   };
 
   return (
-    <Screen bottomInset>
-      <ScreenHeader title="Add a book" left={<RoundIconButton icon="close" label="Close" onPress={goBack} />} />
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: spacing.screen, paddingBottom: spacing.xl, gap: spacing.xl }}>
-        <TextField
-          icon="link"
-          value={url}
-          onChangeText={(value) => {
-            setUrl(value);
-            if (state.status !== 'idle') reset();
-          }}
-          placeholder="Paste a YouTube link"
-          accessibilityLabel="YouTube link"
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoFocus={!params.url}
-          keyboardType="url"
-          returnKeyType="go"
-          onSubmitEditing={() => void fetchVideo(url)}
-          error={state.status === 'error' ? state.error : null}
-        />
+    <SafeAreaView className="flex-1 bg-background">
+      <HStack className="items-center gap-3 px-4 pb-4 pt-2">
+        <Button size="icon" variant="secondary" className="h-12 w-12 rounded-full" onPress={goBack} accessibilityLabel="Close">
+          <ButtonIcon as={X} className="h-6 w-6" />
+        </Button>
+        <Text className="flex-1 text-center font-label" accessibilityRole="header">
+          Add a book
+        </Text>
+        <Box className="w-12" />
+      </HStack>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="gap-6 px-4 pb-6">
+        <VStack className="gap-1">
+          <Input className="h-12 rounded-full border-0 bg-secondary px-2" isInvalid={state.status === 'error'}>
+            <InputSlot className="pl-2">
+              <InputIcon as={Link} />
+            </InputSlot>
+            <InputField
+              value={url}
+              onChangeText={(value) => {
+                setUrl(value);
+                if (state.status !== 'idle') reset();
+              }}
+              placeholder="Paste a YouTube link"
+              accessibilityLabel="YouTube link"
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoFocus={!params.url}
+              keyboardType="url"
+              returnKeyType="go"
+              onSubmitEditing={() => void fetchVideo(url)}
+            />
+          </Input>
+          {state.status === 'error' ? (
+            <Text size="sm" className="px-4 text-destructive">
+              {state.error}
+            </Text>
+          ) : null}
+        </VStack>
 
         {video ? (
-          <View style={{ gap: spacing.xl }}>
+          <VStack className="gap-6">
             <Cover uri={video.thumbnailUrl} aspectRatio={16 / 9} />
-            <View style={{ gap: spacing.xs, alignItems: 'center' }}>
-              <AppText variant="title" align="center" numberOfLines={3}>
+            <VStack className="items-center gap-1">
+              <Heading size="xl" className="text-center font-heading font-normal" numberOfLines={3}>
                 {video.title}
-              </AppText>
-              <AppText variant="body" align="center">
-                {video.author}
-              </AppText>
-              <AppText variant="caption" color="textSecondary" align="center">
-                {[
-                  video.durationSec > 0 ? formatDuration(video.durationSec) : null,
-                  chapters.length > 1 ? `${chapters.length} chapters` : null,
-                ]
+              </Heading>
+              <Text className="text-center">{video.author}</Text>
+              <Text size="sm" className="text-center text-muted-foreground">
+                {[video.durationSec > 0 ? formatDuration(video.durationSec) : null, chapters.length > 1 ? `${chapters.length} chapters` : null]
                   .filter(Boolean)
                   .join(' · ')}
-              </AppText>
-            </View>
-            <View style={{ gap: spacing.sm }}>
-              <Button
-                label={alreadyAdded ? 'Open book' : 'Add to library'}
-                loading={saving}
-                onPress={() => void save()}
-              />
+              </Text>
+            </VStack>
+            <VStack className="gap-2">
+              <Button size="lg" className="h-12 rounded-full" isDisabled={saving} onPress={() => void save()}>
+                {saving ? <ButtonSpinner /> : null}
+                <ButtonText>{alreadyAdded ? 'Open book' : 'Add to library'}</ButtonText>
+              </Button>
               {pendingBookId ? <AudioStatus bookId={pendingBookId} /> : null}
-            </View>
-          </View>
+            </VStack>
+          </VStack>
         ) : (
-          <Button
-            label="Find video"
-            loading={state.status === 'loading'}
-            disabled={url.trim().length === 0}
-            onPress={() => void fetchVideo(url)}
-          />
+          <Button size="lg" className="h-12 rounded-full" isDisabled={url.trim().length === 0 || state.status === 'loading'} onPress={() => void fetchVideo(url)}>
+            {state.status === 'loading' ? <ButtonSpinner /> : null}
+            <ButtonText>Find video</ButtonText>
+          </Button>
         )}
       </ScrollView>
-    </Screen>
+    </SafeAreaView>
   );
 }

@@ -1,8 +1,11 @@
 import { memo, useMemo, useState } from 'react';
-import { View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
+import type { GestureResponderEvent, LayoutChangeEvent } from 'react-native';
 
-import { AppText } from '@/components/ui/AppText';
-import { useTheme, type ColorToken } from '@/theme';
+import { Box } from '@/components/ui/box';
+import { HStack } from '@/components/ui/hstack';
+import { Text } from '@/components/ui/text';
+import { layout } from '@/constants/layout';
+import { readerColors } from '@/constants/readerColors';
 import { formatClock, progressRatio } from '@/utils/time';
 import { barCount, waveformBars } from '@/utils/waveform';
 
@@ -19,31 +22,26 @@ type WaveformProps = {
   tone?: 'theme' | 'onLight' | 'onDark';
 };
 
-type BarsProps = {
-  heights: number[];
-  playedBars: number;
-  played: ColorToken;
-  unplayed: ColorToken;
-};
+type BarsProps = { heights: number[]; playedBars: number; tone: NonNullable<WaveformProps['tone']> };
 
 /** Only re-renders when the number of played bars changes. */
-const Bars = memo(function Bars({ heights, playedBars, played, unplayed }: BarsProps) {
-  const { colors, dimensions, radius } = useTheme();
-  const { barWidth, barGap, height } = dimensions.waveform;
+const Bars = memo(function Bars({ heights, playedBars, tone }: BarsProps) {
+  const unplayed = { theme: 'bg-primary', onLight: '', onDark: '' }[tone];
+  const unplayedColor = { theme: undefined, onLight: readerColors.ink, onDark: readerColors.mutedOnDark }[tone];
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: barGap, height }}>
+    <HStack className="items-center" style={{ gap: layout.waveformBarGap, height: layout.waveformHeight }}>
       {heights.map((value, index) => (
-        <View
+        <Box
           key={index}
+          className={`rounded-full ${index < playedBars ? 'bg-brand' : unplayed}`}
           style={{
-            width: barWidth,
-            height: Math.max(barWidth, value * height),
-            borderRadius: radius.pill,
-            backgroundColor: index < playedBars ? colors[played] : colors[unplayed],
+            width: layout.waveformBarWidth,
+            height: Math.max(layout.waveformBarWidth, value * layout.waveformHeight),
+            backgroundColor: index < playedBars ? undefined : unplayedColor,
           }}
         />
       ))}
-    </View>
+    </HStack>
   );
 });
 
@@ -52,14 +50,13 @@ const Bars = memo(function Bars({ heights, playedBars, played, unplayed }: BarsP
  * left, length on the right, played bars in coral. Tap or drag to seek.
  */
 export function Waveform({ seed, positionSec, durationSec, onSeek, tone = 'theme' }: WaveformProps) {
-  const { dimensions, spacing } = useTheme();
   const [width, setWidth] = useState(0);
   const [dragSec, setDragSec] = useState<number | null>(null);
   const known = durationSec > 0;
 
   const heights = useMemo(
-    () => waveformBars(seed, barCount(width, dimensions.waveform.barWidth, dimensions.waveform.barGap)),
-    [seed, width, dimensions.waveform.barWidth, dimensions.waveform.barGap],
+    () => waveformBars(seed, barCount(width, layout.waveformBarWidth, layout.waveformBarGap)),
+    [seed, width],
   );
 
   const shownSec = dragSec ?? positionSec;
@@ -70,25 +67,24 @@ export function Waveform({ seed, positionSec, durationSec, onSeek, tone = 'theme
     return ratio * durationSec;
   };
 
-  const timeColor: ColorToken = { theme: 'textSecondary', onLight: 'readerMuted', onDark: 'readerMutedOnDark' }[tone] as ColorToken;
-  const unplayedColor: ColorToken = { theme: 'primary', onLight: 'readerInk', onDark: 'readerMutedOnDark' }[tone] as ColorToken;
+  const timeClass = tone === 'theme' ? 'text-muted-foreground' : '';
+  const timeColor = { theme: undefined, onLight: readerColors.muted, onDark: readerColors.mutedOnDark }[tone];
 
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-      <AppText variant="caption" color={timeColor} style={{ minWidth: 44 }}>
+    <HStack className="items-center gap-3">
+      <Text size="sm" className={`min-w-11 ${timeClass}`} style={{ color: timeColor }}>
         {formatClock(shownSec)}
-      </AppText>
-      <View
-        style={{ flex: 1, height: dimensions.waveform.height, justifyContent: 'center' }}
+      </Text>
+      <Box
+        className="flex-1 justify-center"
+        style={{ height: layout.waveformHeight }}
         onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
         accessible
         accessibilityRole="adjustable"
         accessibilityLabel="Playback position"
         accessibilityValue={{ text: `${formatClock(shownSec)} of ${formatClock(durationSec)}` }}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-        onAccessibilityAction={(event) =>
-          onSeek(positionSec + (event.nativeEvent.actionName === 'increment' ? 30 : -30))
-        }
+        onAccessibilityAction={(event) => onSeek(positionSec + (event.nativeEvent.actionName === 'increment' ? 30 : -30))}
         onStartShouldSetResponder={() => known}
         onMoveShouldSetResponder={() => known}
         onResponderTerminationRequest={() => false}
@@ -100,18 +96,13 @@ export function Waveform({ seed, positionSec, durationSec, onSeek, tone = 'theme
         }}
         onResponderTerminate={() => setDragSec(null)}>
         {/* The bars ignore touches so locationX is always measured on this view. */}
-        <View pointerEvents="none">
-          <Bars
-            heights={heights}
-            playedBars={playedBars}
-            played="accent"
-            unplayed={unplayedColor}
-          />
-        </View>
-      </View>
-      <AppText variant="caption" color={timeColor} align="right" style={{ minWidth: 44 }}>
+        <Box pointerEvents="none">
+          <Bars heights={heights} playedBars={playedBars} tone={tone} />
+        </Box>
+      </Box>
+      <Text size="sm" className={`min-w-11 text-right ${timeClass}`} style={{ color: timeColor }}>
         {known ? formatClock(durationSec) : '--:--'}
-      </AppText>
-    </View>
+      </Text>
+    </HStack>
   );
 }

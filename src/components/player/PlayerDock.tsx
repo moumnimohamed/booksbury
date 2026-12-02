@@ -1,14 +1,14 @@
 import { useRouter } from 'expo-router';
-import { View } from 'react-native';
+import { Download } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppText } from '@/components/ui/AppText';
-import { Button } from '@/components/ui/Button';
-import { ProgressBar } from '@/components/ui/ProgressBar';
+import { Button, ButtonIcon, ButtonText } from '@/components/ui/button';
+import { Progress, ProgressFilledTrack } from '@/components/ui/progress';
+import { Text } from '@/components/ui/text';
+import { VStack } from '@/components/ui/vstack';
 import { useBookPlayer } from '@/hooks/useBookPlayer';
 import { supportsLocalFiles } from '@/services/audio/audioSourceService';
 import { useAudioDownloadStore } from '@/store/audioDownloadStore';
-import { useTheme } from '@/theme';
 import type { Audiobook } from '@/types/audiobook';
 import { chapterBounds } from '@/utils/chapterText';
 
@@ -20,7 +20,6 @@ const megabytes = (bytes: number): string => `${Math.round(bytes / (1024 * 1024)
 /** Shown instead of the controls while a book has no audio. */
 function MissingAudio({ book }: { book: Audiobook }) {
   const router = useRouter();
-  const { spacing } = useTheme();
   const download = useAudioDownloadStore((state) => state.active[book.id]);
   const error = useAudioDownloadStore((state) => state.errors[book.id]);
   const start = useAudioDownloadStore((state) => state.start);
@@ -28,34 +27,37 @@ function MissingAudio({ book }: { book: Audiobook }) {
   if (download) {
     const ratio = download.totalBytes > 0 ? download.receivedBytes / download.totalBytes : 0;
     return (
-      <View style={{ gap: spacing.sm }}>
-        <ProgressBar value={ratio} />
-        <AppText variant="caption" color="textSecondary" align="center">
+      <VStack className="gap-2">
+        <Progress value={ratio * 100} className="h-1 bg-border">
+          <ProgressFilledTrack className="bg-brand" />
+        </Progress>
+        <Text size="sm" className="text-center text-muted-foreground">
           {download.totalBytes > 0
             ? `Downloading audio, ${megabytes(download.receivedBytes)} of ${megabytes(download.totalBytes)}`
             : 'Finding the audio'}
-        </AppText>
-      </View>
+        </Text>
+      </VStack>
     );
   }
 
   const canDownload = supportsLocalFiles && !!book.videoId;
   return (
-    <View style={{ gap: spacing.sm }}>
+    <VStack className="gap-2">
       {error ? (
-        <AppText variant="caption" color="error" align="center">
+        <Text size="sm" className="text-center text-destructive">
           {error}
-        </AppText>
+        </Text>
       ) : null}
       {canDownload ? (
-        <Button label={error ? 'Try again' : 'Download audio'} icon="chevron-down" onPress={() => void start(book.id)} />
+        <Button size="lg" className="h-12 rounded-full" onPress={() => void start(book.id)}>
+          <ButtonIcon as={Download} />
+          <ButtonText>{error ? 'Try again' : 'Download audio'}</ButtonText>
+        </Button>
       ) : null}
-      <Button
-        label="Other audio options"
-        variant="ghost"
-        onPress={() => router.push({ pathname: '/book/[id]/audio', params: { id: book.id } })}
-      />
-    </View>
+      <Button variant="ghost" className="rounded-full" onPress={() => router.push({ pathname: '/book/[id]/audio', params: { id: book.id } })}>
+        <ButtonText>Other audio options</ButtonText>
+      </Button>
+    </VStack>
   );
 }
 
@@ -75,27 +77,24 @@ type PlayerDockProps = {
 /** Waveform and transport bar pinned to the bottom of the player and reader screens. */
 export function PlayerDock({ book, scope = 'book', page, onChapters }: PlayerDockProps) {
   const insets = useSafeAreaInsets();
-  const { spacing } = useTheme();
   const player = useBookPlayer(book);
 
   // In chapter scope the waveform runs from the chapter start to its end.
   const byChapter = scope === 'chapter' && book.chapters.length > 1;
-  const bounds = byChapter
-    ? chapterBounds(book.chapters, player.chapterIndex, player.durationSec)
-    : { startSec: 0, endSec: player.durationSec };
+  const bounds = byChapter ? chapterBounds(book.chapters, player.chapterIndex, player.durationSec) : { startSec: 0, endSec: player.durationSec };
   const waveStart = bounds.startSec;
   const waveLength = Math.max(0, bounds.endSec - bounds.startSec);
 
   return (
-    <View style={{ paddingHorizontal: spacing.screen, paddingBottom: Math.max(insets.bottom, spacing.lg), gap: spacing.lg }}>
+    <VStack className="gap-4 px-4" style={{ paddingBottom: Math.max(insets.bottom, 16) }}>
       {!player.hasAudio ? (
         <MissingAudio book={book} />
       ) : (
         <>
           {player.error ? (
-            <AppText variant="caption" color="error" align="center">
+            <Text size="sm" className="text-center text-destructive">
               {player.error}
-            </AppText>
+            </Text>
           ) : null}
           <Waveform
             seed={byChapter ? `${book.id}:${player.chapterIndex}` : book.id}
@@ -118,6 +117,6 @@ export function PlayerDock({ book, scope = 'book', page, onChapters }: PlayerDoc
           />
         </>
       )}
-    </View>
+    </VStack>
   );
 }

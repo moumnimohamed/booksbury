@@ -1,18 +1,27 @@
 import { useRouter } from 'expo-router';
+import { AlignLeft, Check, X } from 'lucide-react-native';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Platform, ScrollView, Text, TextInput, View, type LayoutChangeEvent, type TextStyle } from 'react-native';
+import { Platform, TextInput, type LayoutChangeEvent, type TextStyle } from 'react-native';
 
-import { AppText } from '@/components/ui/AppText';
-import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { ProgressBar } from '@/components/ui/ProgressBar';
+import { Box } from '@/components/ui/box';
+import { Button, ButtonIcon, ButtonText } from '@/components/ui/button';
+import { Center } from '@/components/ui/center';
+import { Heading } from '@/components/ui/heading';
+import { HStack } from '@/components/ui/hstack';
+import { Icon } from '@/components/ui/icon';
+import { Progress, ProgressFilledTrack } from '@/components/ui/progress';
+import { ScrollView } from '@/components/ui/scroll-view';
+import { Spinner } from '@/components/ui/spinner';
+import { Text } from '@/components/ui/text';
+import { VStack } from '@/components/ui/vstack';
+import { layout } from '@/constants/layout';
+import { readerColors } from '@/constants/readerColors';
 import { useBookProgress } from '@/hooks/useLibrary';
 import { useReaderStyle, type ReaderPage } from '@/hooks/useReaderStyle';
 import { playerService } from '@/services/audio/playerService';
 import { useFlashcardStore } from '@/store/flashcardStore';
 import { usePlayerStore } from '@/store/playerStore';
 import { useTranscriptStore } from '@/store/transcriptStore';
-import { useTheme } from '@/theme';
 import type { Audiobook } from '@/types/audiobook';
 import type { TranscriptSegment } from '@/types/youtube';
 import { chunkSegments, findSegmentIndex } from '@/utils/captionParser';
@@ -54,7 +63,8 @@ type BlockProps = {
 /**
  * One block of text. The lines are nested spans of a single text view, so a
  * block costs one native view however many lines it holds. Memoised: only the
- * blocks whose highlight changes re-render while the audio plays.
+ * blocks whose highlight changes re-render while the audio plays. Each span
+ * carries the page font and color, because the gluestack Text sets its own.
  */
 const Block = memo(function Block({
   index,
@@ -68,6 +78,7 @@ const Block = memo(function Block({
   textStyle,
   page,
 }: BlockProps) {
+  const span: TextStyle = { fontFamily: textStyle.fontFamily, fontSize: textStyle.fontSize, color: page.text };
   const lines = Array.from({ length: last - first + 1 }, (_, offset) => {
     const i = first + offset;
     return (
@@ -76,15 +87,14 @@ const Block = memo(function Block({
         suppressHighlighting
         onPress={() => onPressSegment(i)}
         onLongPress={() => onLongPressSegment(i)}
-        style={
-          i === active
-            ? // The line being spoken: black background, white text (inverted on the dark page).
-              { backgroundColor: page.highlightBackground, color: page.highlightText }
-            : undefined
-        }>
+        style={[
+          span,
+          // The line being spoken: black background, white text (inverted on the dark page).
+          i === active ? { backgroundColor: page.highlightBackground, color: page.highlightText } : null,
+        ]}>
         {segments[i].text}
         {/* The space stays outside the highlight, so lines do not run together. */}
-        {i === active ? <Text style={{ backgroundColor: page.background }}> </Text> : ' '}
+        <Text style={[span, i === active ? { backgroundColor: page.background } : null]}> </Text>
       </Text>
     );
   });
@@ -107,15 +117,15 @@ type SelectableBlockProps = {
 /**
  * The same block drawn as read-only system text, so the phone's own
  * selection works: blue highlight, drag handles and the Copy, Share and
- * Look Up menu. A text input is the only React Native view with that
- * selection on both iOS and Android. Edits are thrown away at once.
+ * Look Up menu. React Native's TextInput is the only view with that
+ * selection on both iOS and Android (gluestack has no selectable text).
+ * Edits are thrown away at once.
  */
 function SelectableBlock({ index, text, range, onSelect, onBlockLayout, textStyle }: SelectableBlockProps) {
-  const { colors } = useTheme();
   // Remounting puts the text back if "Cut" or "Paste" changed it.
   const [version, setVersion] = useState(0);
   return (
-    <View onLayout={(event: LayoutChangeEvent) => onBlockLayout(index, event.nativeEvent.layout.y)}>
+    <Box onLayout={(event: LayoutChangeEvent) => onBlockLayout(index, event.nativeEvent.layout.y)}>
       <TextInput
         key={version}
         value={text}
@@ -129,13 +139,13 @@ function SelectableBlock({ index, text, range, onSelect, onBlockLayout, textStyl
         selection={range}
         onSelectionChange={(event) => onSelect(event.nativeEvent.selection)}
         onChangeText={() => setVersion((value) => value + 1)}
-        selectionColor={Platform.OS === 'ios' ? colors.selectionHandle : colors.selectionHighlight}
-        selectionHandleColor={colors.selectionHandle}
+        selectionColor={Platform.OS === 'ios' ? readerColors.selectionHandle : readerColors.selectionHighlight}
+        selectionHandleColor={readerColors.selectionHandle}
         textAlignVertical="top"
         accessibilityLabel="Selectable text"
         style={[textStyle, { padding: 0, margin: 0, borderWidth: 0 }]}
       />
-    </View>
+    </Box>
   );
 }
 
@@ -153,7 +163,6 @@ type ChapterPageProps = {
  */
 function ChapterPage({ book, segments, first, last }: ChapterPageProps) {
   const router = useRouter();
-  const { colors, dimensions, radius, spacing } = useTheme();
   const { text: textStyle, page, margin } = useReaderStyle();
   const addFlashcard = useFlashcardStore((state) => state.add);
   const savedPosition = useBookProgress(book.id)?.positionSec ?? 0;
@@ -274,8 +283,7 @@ function ChapterPage({ book, segments, first, last }: ChapterPageProps) {
     [segments, selectedBlock],
   );
   const saveRange = selecting ? (isEmpty(selecting.range) ? selecting.kept : selecting.range) : null;
-  const picked =
-    saveRange && selectedBlock && selectedText ? linesInSelection(selectedText.starts, selectedBlock.first, saveRange) : null;
+  const picked = saveRange && selectedBlock && selectedText ? linesInSelection(selectedText.starts, selectedBlock.first, saveRange) : null;
 
   /** Saves exactly the selected words, timed from the lines they come from. */
   const saveFlashcard = (): void => {
@@ -295,13 +303,13 @@ function ChapterPage({ book, segments, first, last }: ChapterPageProps) {
   };
 
   return (
-    <View style={{ flex: 1 }}>
+    <Box className="flex-1">
       <ScrollView
         ref={scrollRef}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         onScrollBeginDrag={() => setFollow(false)}
-        contentContainerStyle={{ paddingHorizontal: margin, paddingBottom: dimensions.bottomFade, gap: spacing.lg }}>
+        contentContainerStyle={{ paddingHorizontal: margin, paddingBottom: layout.bottomFade, gap: 16 }}>
         {blocks.map((block, index) =>
           selecting?.block === index && selectedText ? (
             <SelectableBlock
@@ -310,11 +318,7 @@ function ChapterPage({ book, segments, first, last }: ChapterPageProps) {
               text={selectedText.text}
               range={selecting.range}
               onSelect={(range) =>
-                setSelecting((current) => ({
-                  block: index,
-                  range,
-                  kept: isEmpty(range) ? (current?.kept ?? null) : range,
-                }))
+                setSelecting((current) => ({ block: index, range, kept: isEmpty(range) ? (current?.kept ?? null) : range }))
               }
               onBlockLayout={onBlockLayout}
               textStyle={textStyle}
@@ -337,57 +341,47 @@ function ChapterPage({ book, segments, first, last }: ChapterPageProps) {
         )}
       </ScrollView>
 
-      {/* Fade into the background above the controls, as in the Figma Text frame. */}
-      <View
+      {/* Fade into the page above the controls, as in the Figma Text frame. */}
+      <Box
         pointerEvents="none"
-        style={{
-          position: 'absolute',
-          left: 0,
-          right: 0,
-          bottom: 0,
-          height: dimensions.bottomFade,
-          backgroundImage: `linear-gradient(to bottom, ${page.background}00 0%, ${page.background} 85%)`,
-        }}
+        className="absolute bottom-0 left-0 right-0"
+        style={{ height: layout.bottomFade, backgroundImage: `linear-gradient(to bottom, ${page.background}00 0%, ${page.background} 85%)` }}
       />
 
-      <View
-        pointerEvents="box-none"
-        style={{ position: 'absolute', left: spacing.screen, right: spacing.screen, bottom: spacing.sm, alignItems: 'center' }}>
+      <Box pointerEvents="box-none" className="absolute bottom-2 left-4 right-4 items-center">
         {selecting ? (
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: spacing.sm,
-              padding: spacing.xs,
-              borderRadius: radius.pill,
-              backgroundColor: colors.bar,
-            }}>
-            <Button label="Save flashcard" size="compact" variant="accent" disabled={!picked} onPress={saveFlashcard} />
-            <Button label="Done" size="compact" variant="secondary" onPress={() => setSelecting(null)} />
-          </View>
+          <HStack className="items-center gap-2 rounded-full bg-bar p-1">
+            <Button size="sm" className="rounded-full bg-brand" isDisabled={!picked} onPress={saveFlashcard}>
+              <ButtonText className="text-brand-foreground">Save flashcard</ButtonText>
+            </Button>
+            <Button size="sm" variant="secondary" className="rounded-full" onPress={() => setSelecting(null)}>
+              <ButtonText>Done</ButtonText>
+            </Button>
+          </HStack>
         ) : notice ? (
           <Button
-            label={notice}
-            size="compact"
-            icon="tick"
+            size="sm"
+            className="rounded-full"
             onPress={() => {
               setNotice(null);
               router.navigate({ pathname: '/library', params: { section: 'flashcards' } });
-            }}
-          />
+            }}>
+            <ButtonIcon as={Check} />
+            <ButtonText>{notice}</ButtonText>
+          </Button>
         ) : !follow && activeBlock >= 0 ? (
           <Button
-            label="Follow audio"
-            size="compact"
+            size="sm"
+            className="rounded-full"
             onPress={() => {
               followedBlock.current = -1;
               setFollow(true);
-            }}
-          />
+            }}>
+            <ButtonText>Follow audio</ButtonText>
+          </Button>
         ) : null}
-      </View>
-    </View>
+      </Box>
+    </Box>
   );
 }
 
@@ -403,7 +397,6 @@ type TranscriptReaderProps = {
  * phone's own selection, then copy it or save it as a flashcard.
  */
 export function TranscriptReader({ book }: TranscriptReaderProps) {
-  const { spacing } = useTheme();
   const { page } = useReaderStyle();
   const transcript = useTranscriptStore((state) => state.transcripts[book.id]);
   const pending = useTranscriptStore((state) => !!state.pending[book.id]);
@@ -429,36 +422,60 @@ export function TranscriptReader({ book }: TranscriptReaderProps) {
   );
 
   const making = pending && progress !== undefined;
-  const working = (
-    <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: spacing.xxl, gap: spacing.md }}>
-      <EmptyState
-        onPage={page.dark ? 'dark' : 'light'}
-        loading={!making}
-        title={making ? 'Making the text' : 'Getting the text'}
-        message={making ? 'Listening to the audio on this phone.' : 'Reading the captions.'}
-      />
-      {making ? (
-        <>
-          <ProgressBar value={progress} />
-          <Button label="Stop" variant="ghost" onPress={() => cancel(book.id)} />
-        </>
+  // The page keeps its own colors, so titles and messages use them too.
+  const titleStyle = { color: page.text };
+  const messageStyle = { color: page.muted };
+
+  const message = (title: string, body?: string, action?: { label: string; onPress: () => void }, failed = false) => (
+    <Center className="flex-1 gap-2 px-8">
+      <Box className="mb-1 h-16 w-16 items-center justify-center rounded-full bg-muted">
+        <Icon as={failed ? X : AlignLeft} size="xl" className={failed ? 'text-destructive' : 'text-foreground'} />
+      </Box>
+      <Heading size="lg" className="text-center font-heading font-normal" style={titleStyle}>
+        {title}
+      </Heading>
+      {body ? (
+        <Text className="text-center" style={messageStyle}>
+          {body}
+        </Text>
       ) : null}
-    </View>
+      {action ? (
+        <Button className="mt-3 h-12 rounded-full px-6" onPress={action.onPress}>
+          <ButtonText>{action.label}</ButtonText>
+        </Button>
+      ) : null}
+    </Center>
+  );
+
+  const working = (
+    <Center className="flex-1 gap-3 px-8">
+      {making ? null : <Spinner color={page.text} />}
+      <Heading size="lg" className="text-center font-heading font-normal" style={titleStyle}>
+        {making ? 'Making the text' : 'Getting the text'}
+      </Heading>
+      <Text className="text-center" style={messageStyle}>
+        {making ? 'Listening to the audio on this phone.' : 'Reading the captions.'}
+      </Text>
+      {making ? (
+        <VStack className="w-full gap-2">
+          <Progress value={(progress ?? 0) * 100} className="h-1 bg-border">
+            <ProgressFilledTrack className="bg-brand" />
+          </Progress>
+          <Button variant="ghost" className="rounded-full" onPress={() => cancel(book.id)}>
+            <ButtonText>Stop</ButtonText>
+          </Button>
+        </VStack>
+      ) : null}
+    </Center>
   );
 
   if (!transcript || segments.length === 0) {
     if (pending) return working;
-    return (
-      <View style={{ flex: 1, justifyContent: 'center' }}>
-        <EmptyState
-          onPage={page.dark ? 'dark' : 'light'}
-          icon={error ? 'close' : 'text'}
-          tone={error ? 'error' : 'neutral'}
-          title={error ? 'No text yet' : 'Read along'}
-          message={error ?? 'Get the text of this book to follow it while you listen.'}>
-          <Button label={error ? 'Try again' : 'Get the text'} onPress={() => void getText(book.id)} />
-        </EmptyState>
-      </View>
+    return message(
+      error ? 'No text yet' : 'Read along',
+      error ?? 'Get the text of this book to follow it while you listen.',
+      { label: error ? 'Try again' : 'Get the text', onPress: () => void getText(book.id) },
+      !!error,
     );
   }
 
@@ -466,23 +483,21 @@ export function TranscriptReader({ book }: TranscriptReaderProps) {
     // Speech-to-text works around the listener first, so this chapter comes soon.
     if (making) return working;
     const unfinished = transcript.source === 'whisper';
-    return (
-      <View style={{ flex: 1, justifyContent: 'center' }}>
-        <EmptyState onPage={page.dark ? 'dark' : 'light'} icon="text" title="No text in this chapter" message={unfinished ? error : undefined}>
-          {unfinished ? <Button label="Make the text" onPress={() => void getText(book.id)} /> : null}
-        </EmptyState>
-      </View>
+    return message(
+      'No text in this chapter',
+      unfinished ? error : undefined,
+      unfinished ? { label: 'Make the text', onPress: () => void getText(book.id) } : undefined,
     );
   }
 
   return (
-    <View style={{ flex: 1 }}>
+    <Box className="flex-1">
       <ChapterPage key={chapterIndex} book={book} segments={segments} first={range.first} last={range.last} />
       {making ? (
-        <AppText variant="caption" color={page.muted} align="center" style={{ paddingBottom: spacing.xs }}>
+        <Text size="xs" className="pb-1 text-center" style={messageStyle}>
           Making the rest of the text… {Math.round((progress ?? 0) * 100)}%
-        </AppText>
+        </Text>
       ) : null}
-    </View>
+    </Box>
   );
 }

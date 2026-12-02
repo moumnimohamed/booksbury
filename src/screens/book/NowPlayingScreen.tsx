@@ -1,33 +1,26 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Pressable, ScrollView, View } from 'react-native';
+import { AlignLeft, ArrowLeft, BookOpen, ChevronDown, Clock, Ellipsis, List } from 'lucide-react-native';
 
 import { VinylCover } from '@/components/audiobook/VinylCover';
 import { PlayerDock } from '@/components/player/PlayerDock';
-import { AppText } from '@/components/ui/AppText';
-import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { Icon, type IconName } from '@/components/ui/Icon';
-import { RoundIconButton } from '@/components/ui/RoundIconButton';
-import { Screen } from '@/components/ui/Screen';
-import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { Box } from '@/components/ui/box';
+import { Button, ButtonIcon, ButtonText } from '@/components/ui/button';
+import { Center } from '@/components/ui/center';
+import { Heading } from '@/components/ui/heading';
+import { HStack } from '@/components/ui/hstack';
+import { Icon } from '@/components/ui/icon';
+import { Pressable } from '@/components/ui/pressable';
+import { SafeAreaView } from '@/components/ui/safe-area-view';
+import { ScrollView } from '@/components/ui/scroll-view';
+import { Text } from '@/components/ui/text';
+import { VStack } from '@/components/ui/vstack';
 import { useBookPlayer } from '@/hooks/useBookPlayer';
 import { useBook, usePlayerBook } from '@/hooks/useLibrary';
 import { coverService } from '@/services/cover/coverService';
-import { useTheme } from '@/theme';
 import { formatDuration } from '@/utils/time';
 
 import { useBookSheets } from './BookSheets';
 import { useGoBack } from './useGoBack';
-
-function Fact({ icon, label }: { icon: IconName; label: string }) {
-  const { dimensions, spacing } = useTheme();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs + 2 }}>
-      <Icon name={icon} size={dimensions.icon.sm - 2} color="accent" />
-      <AppText variant="body">{label}</AppText>
-    </View>
-  );
-}
 
 /** The book page, pushed from the library, search or home. */
 export function NowPlayingScreen() {
@@ -37,7 +30,7 @@ export function NowPlayingScreen() {
 }
 
 /**
- * The player opened from the mini player, as a full-screen modal that slides
+ * The player opened from the mini player, as a full-screen page that slides
  * up like Spotify's "Now playing". Close it with the chevron or, on iOS, by
  * swiping down.
  */
@@ -48,7 +41,7 @@ export function PlayerModalScreen() {
 
 type NowPlayingViewProps = {
   book: ReturnType<typeof useBook>;
-  /** Shown as a modal: a chevron closes it instead of a back arrow. */
+  /** Shown as a slide-up page: a chevron closes it instead of a back arrow. */
   modal: boolean;
 };
 
@@ -60,16 +53,29 @@ type NowPlayingViewProps = {
 function NowPlayingView({ book, modal }: NowPlayingViewProps) {
   const router = useRouter();
   const goBack = useGoBack();
-  const { spacing } = useTheme();
   const player = useBookPlayer(book);
   const { open, sheet } = useBookSheets(book);
 
+  const back = (
+    <Button size="icon" className="h-12 w-12 rounded-full" onPress={goBack} accessibilityLabel={modal ? 'Close player' : 'Back'}>
+      <ButtonIcon as={modal ? ChevronDown : ArrowLeft} className="h-6 w-6" />
+    </Button>
+  );
+
   if (!book) {
     return (
-      <Screen>
-        <ScreenHeader left={<RoundIconButton icon={modal ? 'chevron-down' : 'arrow-left'} label="Close" onPress={goBack} />} />
-        <EmptyState icon="book" title={modal ? 'Nothing is playing' : 'Book not found'} message={modal ? undefined : 'It may have been deleted.'} />
-      </Screen>
+      <SafeAreaView className="flex-1 bg-background">
+        <HStack className="px-4 pt-2">{back}</HStack>
+        <Center className="flex-1 gap-2">
+          <Box className="mb-1 h-16 w-16 items-center justify-center rounded-full bg-muted">
+            <Icon as={BookOpen} size="xl" />
+          </Box>
+          <Heading size="lg" className="font-heading font-normal">
+            {modal ? 'Nothing is playing' : 'Book not found'}
+          </Heading>
+          {modal ? null : <Text className="text-muted-foreground">It may have been deleted.</Text>}
+        </Center>
+      </SafeAreaView>
     );
   }
 
@@ -77,64 +83,61 @@ function NowPlayingView({ book, modal }: NowPlayingViewProps) {
   const length = player.durationSec > 0 ? formatDuration(player.durationSec) : null;
 
   return (
-    <Screen>
-      <ScreenHeader
-        title={modal || player.isPlaying ? 'Now playing' : 'Details'}
-        left={
-          <RoundIconButton
-            icon={modal ? 'chevron-down' : 'arrow-left'}
-            label={modal ? 'Close player' : 'Back'}
-            onPress={goBack}
-          />
-        }
-        right={
-          <RoundIconButton
-            icon="more-horizontal"
-            label="More options"
-            onPress={() => open('options')}
-          />
-        }
-      />
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: spacing.screen, paddingBottom: spacing.xl, gap: spacing.xl }}>
+    <SafeAreaView edges={['top']} className="flex-1 bg-background">
+      <HStack className="items-center gap-3 px-4 pt-2">
+        {back}
+        <Text className="flex-1 text-center font-label" numberOfLines={1} accessibilityRole="header">
+          {modal || player.isPlaying ? 'Now playing' : 'Details'}
+        </Text>
+        <Button size="icon" className="h-12 w-12 rounded-full" onPress={() => open('options')} accessibilityLabel="More options">
+          <ButtonIcon as={Ellipsis} className="h-6 w-6" />
+        </Button>
+      </HStack>
+
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerClassName="grow justify-center gap-6 px-4 pb-6 pt-6">
         <VinylCover uri={coverService.resolveUri(book)} spinning={player.isPlaying} />
 
-        <View style={{ alignItems: 'center', gap: spacing.md }}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.lg }}>
-            {length ? <Fact icon="clock" label={length} /> : null}
-            {book.chapters.length > 1 ? <Fact icon="list" label={`${book.chapters.length} chapters`} /> : null}
-          </View>
-          <AppText variant="title" align="center" numberOfLines={2}>
+        <VStack className="items-center gap-3">
+          <HStack className="flex-wrap justify-center gap-4">
+            {length ? (
+              <HStack className="items-center gap-1.5">
+                <Icon as={Clock} size="md" className="text-brand" />
+                <Text>{length}</Text>
+              </HStack>
+            ) : null}
+            {book.chapters.length > 1 ? (
+              <HStack className="items-center gap-1.5">
+                <Icon as={List} size="md" className="text-brand" />
+                <Text>{book.chapters.length} chapters</Text>
+              </HStack>
+            ) : null}
+          </HStack>
+          <Heading size="xl" className="text-center font-heading font-normal" numberOfLines={2}>
             {book.title}
-          </AppText>
-          <AppText variant="body" align="center" numberOfLines={1}>
+          </Heading>
+          <Text className="text-center" numberOfLines={1}>
             {book.author}
-          </AppText>
+          </Text>
           {chapter ? (
             <Pressable
               onPress={() => open('chapters')}
               hitSlop={8}
-              accessibilityRole="button"
               accessibilityLabel={`Chapter ${chapter.index + 1}, ${chapter.title}. Choose a chapter`}
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, maxWidth: '100%', opacity: pressed ? 0.6 : 1 })}>
-              <AppText variant="caption" color="textSecondary" numberOfLines={1} style={{ flexShrink: 1 }}>
+              className="max-w-full flex-row items-center gap-1 data-[active=true]:opacity-60">
+              <Text size="sm" className="shrink text-muted-foreground" numberOfLines={1}>
                 Chapter {chapter.index + 1} · {chapter.title}
-              </AppText>
-              <Icon name="chevron-down" size={14} color="textSecondary" />
+              </Text>
+              <Icon as={ChevronDown} size="xs" className="text-muted-foreground" />
             </Pressable>
           ) : null}
-          <Button
-            label="Read along"
-            icon="text"
-            variant="secondary"
-            size="compact"
-            onPress={() => router.push({ pathname: '/book/[id]/read', params: { id: book.id } })}
-          />
-        </View>
+          <Button variant="secondary" size="sm" className="rounded-full" onPress={() => router.push({ pathname: '/book/[id]/read', params: { id: book.id } })}>
+            <ButtonIcon as={AlignLeft} />
+            <ButtonText>Read along</ButtonText>
+          </Button>
+        </VStack>
       </ScrollView>
       <PlayerDock book={book} onChapters={() => open('chapters')} />
       {sheet}
-    </Screen>
+    </SafeAreaView>
   );
 }

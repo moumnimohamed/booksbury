@@ -1,15 +1,21 @@
 import { useRouter } from 'expo-router';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Pause, Play } from 'lucide-react-native';
 
 import { Cover } from '@/components/audiobook/Cover';
-import { AppText } from '@/components/ui/AppText';
-import { Icon } from '@/components/ui/Icon';
+import { Box } from '@/components/ui/box';
+import { HStack } from '@/components/ui/hstack';
+import { Icon } from '@/components/ui/icon';
+import { Pressable } from '@/components/ui/pressable';
+import { Spinner } from '@/components/ui/spinner';
+import { Text } from '@/components/ui/text';
+import { VStack } from '@/components/ui/vstack';
+import { layout } from '@/constants/layout';
 import { useTabBarBottom } from '@/hooks/useBottomSpace';
 import { usePlayerBook } from '@/hooks/useLibrary';
+import { useThemeColor } from '@/hooks/useThemeColor';
 import { playerService } from '@/services/audio/playerService';
 import { coverService } from '@/services/cover/coverService';
 import { usePlayerStore } from '@/store/playerStore';
-import { useTheme } from '@/theme';
 import { progressRatio } from '@/utils/time';
 
 /**
@@ -18,8 +24,8 @@ import { progressRatio } from '@/utils/time';
  */
 export function MiniPlayer() {
   const router = useRouter();
-  const { colors, dimensions, radius, shadows, spacing } = useTheme();
   const bottom = useTabBarBottom();
+  const brand = useThemeColor('brand');
   const book = usePlayerBook();
   const isPlaying = usePlayerStore((state) => state.isPlaying);
   const isBuffering = usePlayerStore((state) => state.isBuffering);
@@ -29,71 +35,47 @@ export function MiniPlayer() {
 
   if (!book) return null;
   const chapter = book.chapters.length > 1 ? book.chapters[chapterIndex] : undefined;
-  const buttonSide = dimensions.miniPlayer.artwork;
 
   return (
-    <View
-      style={[
-        {
-          position: 'absolute',
-          left: dimensions.tabBar.sideInset,
-          right: dimensions.tabBar.sideInset,
-          bottom: bottom + dimensions.tabBar.height + dimensions.tabBar.bottomGap,
-          height: dimensions.miniPlayer.height,
-          borderRadius: radius.lg,
-          backgroundColor: colors.bar,
-          overflow: 'hidden',
-        },
-        shadows.floating,
-      ]}>
-      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.sm + spacing.xs }}>
+    <Box
+      className="absolute overflow-hidden rounded-2xl bg-bar shadow-xl"
+      style={{
+        left: layout.tabBarSide,
+        right: layout.tabBarSide,
+        bottom: bottom + layout.tabBarHeight + layout.tabBarGap,
+        height: layout.miniPlayerHeight,
+      }}>
+      <HStack className="flex-1 items-center gap-3 px-3">
         <Pressable
           onPress={() => router.navigate('/player')}
           onLongPress={() => void playerService.stop()}
-          accessibilityRole="button"
           accessibilityLabel={`Now playing ${book.title}. Open player`}
           accessibilityHint="Long-press to stop playback"
-          accessibilityActions={[{ name: 'longpress', label: 'Stop playback' }]}
-          onAccessibilityAction={() => void playerService.stop()}
-          style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-          <Cover
-            uri={coverService.resolveUri(book)}
-            width={dimensions.miniPlayer.artwork}
-            height={dimensions.miniPlayer.artwork}
-            borderRadius={radius.xs}
-          />
-          <View style={{ flex: 1 }}>
-            <AppText variant="label" color="textOnBar" numberOfLines={1}>
+          className="flex-1 flex-row items-center gap-3">
+          <Cover uri={coverService.resolveUri(book)} width={44} height={44} rounded="rounded" />
+          <VStack className="flex-1">
+            <Text className="font-label text-bar-foreground" numberOfLines={1}>
               {book.title}
-            </AppText>
-            <AppText variant="caption" color={error ? 'error' : 'iconOnBarMuted'} numberOfLines={1}>
+            </Text>
+            <Text size="sm" className={error ? 'text-destructive' : 'text-bar-muted'} numberOfLines={1}>
               {error ?? chapter?.title ?? book.author}
-            </AppText>
-          </View>
+            </Text>
+          </VStack>
         </Pressable>
         <Pressable
           onPress={() => playerService.toggle()}
-          accessibilityRole="button"
+          hitSlop={10}
           accessibilityLabel={isPlaying ? 'Pause' : 'Play'}
-          hitSlop={dimensions.hitSlop}
-          style={({ pressed }) => ({
-            width: buttonSide,
-            height: buttonSide,
-            borderRadius: radius.pill,
-            backgroundColor: isPlaying ? colors.textOnBar : colors.accent,
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: pressed ? 0.8 : 1,
-          })}>
+          className={`h-11 w-11 items-center justify-center rounded-full ${isPlaying ? 'bg-bar-foreground' : 'bg-brand'}`}>
           {isBuffering ? (
-            <ActivityIndicator color={isPlaying ? colors.accent : colors.textOnAccent} />
+            <Spinner color={isPlaying ? brand : '#FFFFFF'} />
           ) : (
-            <Icon name={isPlaying ? 'pause' : 'play'} size={dimensions.icon.sm} color={isPlaying ? 'accent' : 'textOnAccent'} />
+            <Icon as={isPlaying ? Pause : Play} size="lg" className={isPlaying ? 'text-brand' : 'text-brand-foreground'} />
           )}
         </Pressable>
-      </View>
-      <View style={{ height: 2, backgroundColor: colors.iconOnBarMuted, opacity: 0.35 }} />
-      <View style={{ position: 'absolute', left: 0, bottom: 0, height: 2, width: `${ratio * 100}%`, backgroundColor: colors.accent }} />
-    </View>
+      </HStack>
+      <Box className="h-0.5 bg-bar-muted/40" />
+      <Box className="absolute bottom-0 left-0 h-0.5 bg-brand" style={{ width: `${ratio * 100}%` }} />
+    </Box>
   );
 }

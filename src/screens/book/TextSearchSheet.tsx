@@ -1,13 +1,18 @@
+import { Search, SearchX, AlignLeft } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
 
-import { AppText } from '@/components/ui/AppText';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { TextField } from '@/components/ui/TextField';
+import { Box } from '@/components/ui/box';
+import { Center } from '@/components/ui/center';
+import { Heading } from '@/components/ui/heading';
+import { Icon } from '@/components/ui/icon';
+import { Input, InputField, InputIcon, InputSlot } from '@/components/ui/input';
+import { Pressable } from '@/components/ui/pressable';
+import { ScrollView } from '@/components/ui/scroll-view';
+import { Text } from '@/components/ui/text';
+import { VStack } from '@/components/ui/vstack';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { playerService } from '@/services/audio/playerService';
 import { useTranscriptStore } from '@/store/transcriptStore';
-import { useTheme } from '@/theme';
 import type { Audiobook } from '@/types/audiobook';
 import { findChapterIndex } from '@/utils/chapterParser';
 import { searchSegments, snippet } from '@/utils/textSearch';
@@ -24,7 +29,6 @@ type TextSearchSheetProps = {
  * switches to that chapter and scrolls to the line, which is highlighted.
  */
 export function TextSearchSheet({ book, onClose }: TextSearchSheetProps) {
-  const { colors, dimensions, radius, spacing } = useTheme();
   const transcript = useTranscriptStore((state) => state.transcripts[book.id]);
   const load = useTranscriptStore((state) => state.load);
   const [query, setQuery] = useState('');
@@ -44,23 +48,29 @@ export function TextSearchSheet({ book, onClose }: TextSearchSheetProps) {
     onClose();
   };
 
+  const message = (icon: typeof Search, title: string, body?: string) => (
+    <Center className="gap-2 py-8">
+      <Icon as={icon} size="xl" className="text-muted-foreground" />
+      <Heading size="md" className="font-heading font-normal">
+        {title}
+      </Heading>
+      {body ? <Text className="text-center text-muted-foreground">{body}</Text> : null}
+    </Center>
+  );
+
   let body;
   if (segments.length === 0) {
-    body = <EmptyState icon="text" title="No text yet" message="Get the text of this book first, from the reader." />;
+    body = message(AlignLeft, 'No text yet', 'Get the text of this book first, from the reader.');
   } else if (term.length < 2) {
-    body = (
-      <AppText variant="body" color="textSecondary" align="center" style={{ paddingVertical: spacing.xl }}>
-        Type a word or a few to find them in the book.
-      </AppText>
-    );
+    body = <Text className="py-6 text-center text-muted-foreground">Type a word or a few to find them in the book.</Text>;
   } else if (results.length === 0) {
-    body = <EmptyState icon="search" title="Not found" message={`"${term}" is not in the text.`} />;
+    body = message(SearchX, 'Not found', `"${term}" is not in the text.`);
   } else {
     body = (
       <>
-        <AppText variant="caption" color="textSecondary">
+        <Text size="sm" className="text-muted-foreground">
           {results.length >= 200 ? 'First 200 results' : `${results.length} ${results.length === 1 ? 'result' : 'results'}`}
-        </AppText>
+        </Text>
         {results.map((index) => {
           const segment = segments[index];
           const part = snippet(segment.text, term);
@@ -69,26 +79,17 @@ export function TextSearchSheet({ book, onClose }: TextSearchSheetProps) {
             <Pressable
               key={index}
               onPress={() => open(index)}
-              accessibilityRole="button"
               accessibilityLabel={`${segment.text}. At ${formatClock(segment.startSec)}. Go there`}
-              style={({ pressed }) => ({
-                paddingVertical: spacing.md,
-                borderBottomWidth: dimensions.borderWidth,
-                borderBottomColor: colors.border,
-                gap: spacing.xxs,
-                opacity: pressed ? 0.6 : 1,
-              })}>
-              <AppText variant="caption" color="textSecondary" numberOfLines={1}>
+              className="gap-0.5 border-b border-border py-3 data-[active=true]:opacity-60">
+              <Text size="sm" className="text-muted-foreground" numberOfLines={1}>
                 {chapter ? `${chapter.index + 1} · ${chapter.title} · ` : ''}
                 {formatClock(segment.startSec)}
-              </AppText>
-              <AppText variant="body" numberOfLines={3}>
+              </Text>
+              <Text numberOfLines={3}>
                 {part.before}
-                <Text style={{ backgroundColor: colors.surface, color: colors.textPrimary, borderRadius: radius.xs }}>
-                  {part.match}
-                </Text>
+                <Text className="rounded bg-secondary">{part.match}</Text>
                 {part.after}
-              </AppText>
+              </Text>
             </Pressable>
           );
         })}
@@ -97,28 +98,29 @@ export function TextSearchSheet({ book, onClose }: TextSearchSheetProps) {
   }
 
   return (
-    <View style={{ flexShrink: 1 }}>
-      <View style={{ paddingHorizontal: spacing.screen, paddingTop: spacing.md, paddingBottom: spacing.sm, gap: spacing.md }}>
-        <AppText variant="title" accessibilityRole="header">
+    <Box className="shrink">
+      <VStack className="gap-3 px-4 pb-2 pt-3">
+        <Heading size="xl" className="font-heading font-normal">
           Search in text
-        </AppText>
-        <TextField
-          icon="search"
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Words to find"
-          accessibilityLabel="Search in the text"
-          autoFocus
-          autoCorrect={false}
-          returnKeyType="search"
-        />
-      </View>
-      <ScrollView
-        style={{ flexGrow: 0 }}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: spacing.screen, paddingBottom: spacing.xl }}>
+        </Heading>
+        <Input className="h-12 rounded-full border-0 bg-secondary px-2">
+          <InputSlot className="pl-2">
+            <InputIcon as={Search} />
+          </InputSlot>
+          <InputField
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Words to find"
+            accessibilityLabel="Search in the text"
+            autoFocus
+            autoCorrect={false}
+            returnKeyType="search"
+          />
+        </Input>
+      </VStack>
+      <ScrollView className="grow-0" keyboardShouldPersistTaps="handled" contentContainerClassName="px-4 pb-6">
         {body}
       </ScrollView>
-    </View>
+    </Box>
   );
 }

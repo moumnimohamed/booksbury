@@ -1,22 +1,19 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppText } from '@/components/ui/AppText';
-import { Button } from '@/components/ui/Button';
-import { Screen } from '@/components/ui/Screen';
+import { Box } from '@/components/ui/box';
+import { Button, ButtonText } from '@/components/ui/button';
+import { Heading } from '@/components/ui/heading';
+import { Pressable } from '@/components/ui/pressable';
+import { SafeAreaView } from '@/components/ui/safe-area-view';
+import { ScrollView } from '@/components/ui/scroll-view';
+import { Text } from '@/components/ui/text';
 import { GENRES } from '@/constants/categories';
 import { useSettingsStore } from '@/store/settingsStore';
-import { useTheme } from '@/theme';
 
-/** Sizes cycle so the bubbles feel loose, like the shapes of the Figma onboarding. */
-const BUBBLE_SIZES = [
-  { height: 64, paddingHorizontal: 30 },
-  { height: 52, paddingHorizontal: 22 },
-  { height: 72, paddingHorizontal: 34 },
-  { height: 56, paddingHorizontal: 26 },
-] as const;
+/** Sizes cycle so the bubbles feel loose, like the shapes of the Figma onboarding. Written out in full for Tailwind. */
+const BUBBLE_SIZES = ['h-16 px-8', 'h-[52px] px-6', 'h-[72px] px-9', 'h-14 px-7'] as const;
+const TILTS = ['-rotate-4', '-rotate-2', 'rotate-0', 'rotate-2', 'rotate-4'] as const;
 
 /**
  * First launch (Figma "Onboarding"): pick favourite genres, which become the
@@ -24,9 +21,7 @@ const BUBBLE_SIZES = [
  */
 export function OnboardingScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { edit } = useLocalSearchParams<{ edit?: string }>();
-  const { colors, radius, spacing } = useTheme();
   const saved = useSettingsStore((state) => state.favoriteGenres);
   const completeOnboarding = useSettingsStore((state) => state.completeOnboarding);
   const [picked, setPicked] = useState<string[]>(saved);
@@ -46,58 +41,42 @@ export function OnboardingScreen() {
   };
 
   return (
-    <Screen style={{ paddingBottom: insets.bottom + spacing.lg }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: spacing.screen, minHeight: 24 }}>
+    <SafeAreaView className="flex-1 bg-background">
+      <Box className="min-h-6 flex-row justify-end px-4">
         {editing ? null : (
-          <Pressable onPress={() => finish([])} hitSlop={12} accessibilityRole="button">
-            <AppText variant="body" color="textSecondary">
-              Skip
-            </AppText>
-          </Pressable>
+          <Button variant="link" size="sm" onPress={() => finish([])}>
+            <ButtonText className="text-muted-foreground">Skip</ButtonText>
+          </Button>
         )}
-      </View>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.screen, paddingTop: spacing.xl, gap: spacing.xxl }}>
-        <AppText variant="display" align="center" accessibilityRole="header" style={{ paddingHorizontal: spacing.xl }}>
-          Choose your favourite{' '}
-          <AppText variant="display" color="accent">
-            genres
-          </AppText>
-        </AppText>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.md }}>
+      </Box>
+      <ScrollView contentContainerClassName="gap-8 px-4 pt-6">
+        <Heading size="2xl" className="px-6 text-center font-heading font-normal" accessibilityRole="header">
+          Choose your favourite <Heading size="2xl" className="font-heading font-normal text-brand">genres</Heading>
+        </Heading>
+        <Box className="flex-row flex-wrap justify-center gap-3">
           {GENRES.map((genre, index) => {
             const selected = picked.includes(genre.key);
-            const size = BUBBLE_SIZES[index % BUBBLE_SIZES.length];
+            const color = selected ? (index % 3 === 0 ? 'bg-brand' : 'bg-primary') : 'bg-secondary';
             return (
               <Pressable
                 key={genre.key}
                 onPress={() => toggle(genre.key)}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: selected }}
-                style={({ pressed }) => ({
-                  height: size.height,
-                  paddingHorizontal: size.paddingHorizontal,
-                  borderRadius: radius.pill,
-                  backgroundColor: selected ? (index % 3 === 0 ? colors.accent : colors.primary) : colors.surface,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  transform: [{ rotate: `${((index % 5) - 2) * 2}deg` }],
-                  opacity: pressed ? 0.85 : 1,
-                })}>
-                <AppText variant="subheading" color={selected ? 'textOnPrimary' : 'textPrimary'}>
+                className={`items-center justify-center rounded-full data-[active=true]:opacity-85 ${BUBBLE_SIZES[index % BUBBLE_SIZES.length]} ${TILTS[index % TILTS.length]} ${color}`}>
+                <Text size="lg" className={`font-heading ${selected ? 'text-primary-foreground' : ''}`}>
                   {genre.label}
-                </AppText>
+                </Text>
               </Pressable>
             );
           })}
-        </View>
+        </Box>
       </ScrollView>
-      <View style={{ paddingHorizontal: spacing.screen, paddingTop: spacing.lg }}>
-        <Button
-          label={editing ? 'Save' : picked.length > 0 ? 'Next' : 'Pick at least one'}
-          disabled={!editing && picked.length === 0}
-          onPress={() => finish(picked)}
-        />
-      </View>
-    </Screen>
+      <Box className="px-4 pb-4 pt-4">
+        <Button size="lg" className="h-12 rounded-full" isDisabled={!editing && picked.length === 0} onPress={() => finish(picked)}>
+          <ButtonText>{editing ? 'Save' : picked.length > 0 ? 'Next' : 'Pick at least one'}</ButtonText>
+        </Button>
+      </Box>
+    </SafeAreaView>
   );
 }

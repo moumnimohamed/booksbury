@@ -1,14 +1,18 @@
+import { Check, Search } from 'lucide-react-native';
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
 
-import { AppText } from '@/components/ui/AppText';
-import { Icon } from '@/components/ui/Icon';
-import { ListGroup, ListRow } from '@/components/ui/ListRow';
-import { TextField } from '@/components/ui/TextField';
+import { Box } from '@/components/ui/box';
+import { Card } from '@/components/ui/card';
+import { Divider } from '@/components/ui/divider';
+import { Heading } from '@/components/ui/heading';
+import { Icon } from '@/components/ui/icon';
+import { Input, InputField, InputIcon, InputSlot } from '@/components/ui/input';
+import { Pressable } from '@/components/ui/pressable';
+import { ScrollView } from '@/components/ui/scroll-view';
+import { Text } from '@/components/ui/text';
 import { playerService } from '@/services/audio/playerService';
 import { TRANSLATION_LANGUAGES } from '@/services/translation/translationService';
 import { APP_THEMES, useSettingsStore, WHISPER_MODELS, type AppThemeName, type WhisperModelName } from '@/store/settingsStore';
-import { useTheme } from '@/theme';
 import { PLAYBACK_RATES, SKIP_INTERVALS, type PlaybackRate, type SkipInterval } from '@/types/audiobook';
 
 type Choice = { value: string; label: string; detail?: string };
@@ -31,7 +35,7 @@ const themeLabels: Record<AppThemeName, { label: string; detail?: string }> = {
   dark: { label: 'Dark' },
 };
 
-/** Every setting that is chosen from a short list. */
+/** Every setting that is chosen from a list. */
 export const SETTING_CHOICES = {
   theme: {
     title: 'Theme',
@@ -81,12 +85,10 @@ type SettingChoiceSheetProps = {
 /** Lists longer than this get a filter field, like the 250 translation languages. */
 const FILTER_FROM = 12;
 
-/** Bottom sheet content listing the options of one setting. Picking one saves it and closes the sheet. */
+/** Actionsheet content listing the options of one setting. Picking one saves it and closes the sheet. */
 export function SettingChoiceSheet({ choiceKey, onClose }: SettingChoiceSheetProps) {
-  const { spacing } = useTheme();
   // Subscribing re-renders the sheet when the value changes elsewhere.
   useSettingsStore();
-
   const config: ChoiceConfig = SETTING_CHOICES[choiceKey];
   const current = config.read();
   const [filter, setFilter] = useState('');
@@ -95,29 +97,44 @@ export function SettingChoiceSheet({ choiceKey, onClose }: SettingChoiceSheetPro
   const shown = needle ? config.choices.filter((choice) => choice.label.toLowerCase().includes(needle)) : config.choices;
 
   return (
-    <View style={{ flexShrink: 1, padding: spacing.screen, paddingTop: spacing.md, paddingBottom: 0, gap: spacing.lg }}>
-      <AppText variant="title" accessibilityRole="header">
+    <Box className="shrink gap-4 px-4 pt-3">
+      <Heading size="xl" className="font-heading font-normal">
         {config.title}
-      </AppText>
+      </Heading>
       {long ? (
-        <TextField icon="search" value={filter} onChangeText={setFilter} placeholder="Find" accessibilityLabel="Find" autoCorrect={false} />
+        <Input className="h-12 rounded-full border-0 bg-secondary px-2">
+          <InputSlot className="pl-2">
+            <InputIcon as={Search} />
+          </InputSlot>
+          <InputField value={filter} onChangeText={setFilter} placeholder="Find" accessibilityLabel="Find" autoCorrect={false} />
+        </Input>
       ) : null}
-      <ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: spacing.xl }}>
-        <ListGroup>
-          {shown.map((choice) => (
-            <ListRow
+      <ScrollView className="grow-0" keyboardShouldPersistTaps="handled" contentContainerClassName="pb-6">
+        <Card className="rounded-2xl bg-secondary p-0">
+          {shown.map((choice, index) => (
+            <Pressable
               key={choice.value}
-              title={choice.label}
-              value={choice.detail}
               onPress={() => {
                 config.write(choice.value);
                 onClose();
               }}
-              trailing={choice.value === current ? <Icon name="tick" size={20} color="accent" /> : <View />}
-            />
+              accessibilityRole="radio"
+              accessibilityState={{ checked: choice.value === current }}
+              className="data-[active=true]:opacity-60">
+              {index > 0 ? <Divider className="ml-4 bg-border" /> : null}
+              <Box className="min-h-14 flex-row items-center gap-3 px-4">
+                <Text className="flex-1">{choice.label}</Text>
+                {choice.detail ? (
+                  <Text size="sm" className="text-muted-foreground">
+                    {choice.detail}
+                  </Text>
+                ) : null}
+                {choice.value === current ? <Icon as={Check} size="lg" className="text-brand" /> : <Box className="w-5" />}
+              </Box>
+            </Pressable>
           ))}
-        </ListGroup>
+        </Card>
       </ScrollView>
-    </View>
+    </Box>
   );
 }

@@ -1,13 +1,12 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { layout } from '@/constants/layout';
 import { usePlayerStore } from '@/store/playerStore';
-import { useTheme } from '@/theme';
 
 /** Distance between the bottom of the screen and the floating tab bar. */
 export function useTabBarBottom(): number {
   const insets = useSafeAreaInsets();
-  const { dimensions } = useTheme();
-  return Math.max(insets.bottom, dimensions.tabBar.bottomGap * 2);
+  return Math.max(insets.bottom, layout.tabBarGap * 2);
 }
 
 /**
@@ -15,9 +14,8 @@ export function useTabBarBottom(): number {
  * floating tab bar and, when a book is loaded, the mini player.
  */
 export function useBottomSpace(): number {
-  const { dimensions, spacing } = useTheme();
   const bottom = useTabBarBottom();
   const hasMiniPlayer = usePlayerStore((state) => state.bookId !== null);
-  const miniPlayer = hasMiniPlayer ? dimensions.miniPlayer.height + dimensions.tabBar.bottomGap : 0;
-  return bottom + dimensions.tabBar.height + miniPlayer + spacing.xl;
+  const miniPlayer = hasMiniPlayer ? layout.miniPlayerHeight + layout.tabBarGap : 0;
+  return bottom + layout.tabBarHeight + miniPlayer + 24;
 }

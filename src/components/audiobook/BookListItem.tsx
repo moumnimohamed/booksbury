@@ -1,9 +1,9 @@
-import type { ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
-
-import { AppText } from '@/components/ui/AppText';
-import { ProgressBar } from '@/components/ui/ProgressBar';
-import { useTheme } from '@/theme';
+import { Heading } from '@/components/ui/heading';
+import { Pressable } from '@/components/ui/pressable';
+import { Progress, ProgressFilledTrack } from '@/components/ui/progress';
+import { Text } from '@/components/ui/text';
+import { VStack } from '@/components/ui/vstack';
+import { layout } from '@/constants/layout';
 import { progressRatio } from '@/utils/time';
 
 import { Cover } from './Cover';
@@ -18,57 +18,33 @@ type BookListItemProps = {
   /** Listening progress, shown as a thin bar when started. */
   positionSec?: number;
   durationSec?: number;
-  /** Optional control on the right. */
-  trailing?: ReactNode;
 };
 
 /** Library row: a small tall cover, the title in serif, the author and a progress line. */
-export function BookListItem({
-  title,
-  author,
-  thumbnailUrl,
-  meta,
-  onPress,
-  positionSec = 0,
-  durationSec = 0,
-  trailing,
-}: BookListItemProps) {
-  const { dimensions, radius, spacing } = useTheme();
+export function BookListItem({ title, author, thumbnailUrl, meta, onPress, positionSec = 0, durationSec = 0 }: BookListItemProps) {
   const ratio = progressRatio(positionSec, durationSec);
-
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-      <Pressable
-        onPress={onPress}
-        accessibilityRole="button"
-        accessibilityLabel={`${title}, ${author}`}
-        style={({ pressed }) => ({
-          flex: 1,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: spacing.lg,
-          opacity: pressed ? 0.7 : 1,
-        })}>
-        <Cover
-          uri={thumbnailUrl}
-          width={dimensions.thumbnail}
-          aspectRatio={dimensions.bookCard.coverAspectRatio}
-          borderRadius={radius.xs}
-        />
-        <View style={{ flex: 1, gap: spacing.xxs }}>
-          <AppText variant="subheading" numberOfLines={1}>
-            {title}
-          </AppText>
-          <AppText variant="body" numberOfLines={1}>
-            {author}
-          </AppText>
-          <AppText variant="caption" color="textSecondary" numberOfLines={1}>
-            {meta}
-          </AppText>
-          {ratio > 0 ? <ProgressBar value={ratio} style={{ marginTop: spacing.xs }} /> : null}
-        </View>
-      </Pressable>
-      {trailing}
-    </View>
+    <Pressable
+      onPress={onPress}
+      accessibilityLabel={`${title}, ${author}`}
+      className="flex-row items-center gap-4 data-[active=true]:opacity-70">
+      <Cover uri={thumbnailUrl} width={56} aspectRatio={layout.coverAspectRatio} rounded="rounded" />
+      <VStack className="flex-1 gap-0.5">
+        <Heading size="sm" className="font-heading font-normal" numberOfLines={1}>
+          {title}
+        </Heading>
+        <Text size="sm" numberOfLines={1}>
+          {author}
+        </Text>
+        <Text size="xs" className="text-muted-foreground" numberOfLines={1}>
+          {meta}
+        </Text>
+        {ratio > 0 ? (
+          <Progress value={ratio * 100} className="mt-1 h-1 bg-border">
+            <ProgressFilledTrack className="bg-brand" />
+          </Progress>
+        ) : null}
+      </VStack>
+    </Pressable>
   );
 }
