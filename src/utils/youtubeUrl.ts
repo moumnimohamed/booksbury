@@ -18,7 +18,7 @@ const asVideoId = (candidate: string | null | undefined): string | null =>
  * Extracts the video id from the URL formats YouTube hands out
  * (watch, youtu.be, embed, shorts, live) or from a bare 11 character id.
  */
-export function extractVideoId(input: string): string | null {
+export const extractVideoId = (input: string): string | null => {
   const value = input.trim();
   if (value.length === 0) return null;
   if (VIDEO_ID.test(value)) return value;
@@ -41,13 +41,13 @@ export function extractVideoId(input: string): string | null {
   }
   const prefix = PATH_PREFIXES.find((candidate) => url.pathname.startsWith(candidate));
   return prefix ? asVideoId(url.pathname.slice(prefix.length).split('/')[0]) : null;
-}
+};
 
-export function buildWatchUrl(videoId: string): string {
+export const buildWatchUrl = (videoId: string): string => {
   return `https://www.youtube.com/watch?v=${videoId}`;
-}
+};
 
-export function isYouTubeHost(hostname: string): boolean {
+export const isYouTubeHost = (hostname: string): boolean => {
   const host = hostname.toLowerCase();
   return (
     host === 'youtu.be' ||
@@ -55,4 +55,4 @@ export function isYouTubeHost(hostname: string): boolean {
     host.endsWith('.youtube.com') ||
     host.endsWith('.googlevideo.com')
   );
-}
+};

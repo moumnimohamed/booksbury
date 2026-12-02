@@ -1,11 +1,18 @@
-import { Pause, Play } from 'lucide-react-native';
+import Pause from 'lucide-react-native/icons/pause';
+import Play from 'lucide-react-native/icons/play';
+import { StyleSheet, View } from 'react-native';
 
-import { Box } from '@/components/ui/box';
-import { Icon } from '@/components/ui/icon';
-import { Pressable } from '@/components/ui/pressable';
-import { Text } from '@/components/ui/text';
+import { Icon } from '@/components/ui/Icon';
+import { Tap } from '@/components/ui/Tap';
+import { Text } from '@/components/ui/Text';
+import { useAudience } from '@/hooks/useAudience';
+import { space } from '@/theme/tokens';
 import type { Chapter } from '@/types/audiobook';
 import { formatClock } from '@/utils/time';
+
+const styles = StyleSheet.create({
+  number: { width: space[5], alignItems: 'center' },
+});
 
 type ChapterRowProps = {
   chapter: Chapter;
@@ -16,30 +23,42 @@ type ChapterRowProps = {
   disabled?: boolean;
 };
 
-/** One chapter: its number, title and start time. The playing chapter is coral. */
-export function ChapterRow({ chapter, active, playing, onPress, disabled = false }: ChapterRowProps) {
+/**
+ * One chapter: its number, title and start time. The chapter being played
+ * sits on a neutral surface with a play or pause icon in place of its number.
+ */
+export const ChapterRow = ({ chapter, active, playing, onPress, disabled = false }: ChapterRowProps) => {
+  const { touch } = useAudience();
   return (
-    <Pressable
+    <Tap
+      row
+      align="center"
+      gap={3}
+      px={3}
+      py={2}
+      radius="md"
+      bg={active ? 'surface100' : undefined}
+      pressedBg="surface200"
       onPress={onPress}
       disabled={disabled}
       accessibilityLabel={`Chapter ${chapter.index + 1}, ${chapter.title}`}
       accessibilityState={{ selected: active, disabled }}
-      className="min-h-14 flex-row items-center gap-4 py-2 data-[active=true]:opacity-60">
-      <Box className="w-6 items-center">
+      style={{ minHeight: touch + space[2] }}>
+      <View style={styles.number}>
         {active ? (
-          <Icon as={playing ? Pause : Play} size="sm" className="text-brand" />
+          <Icon as={playing ? Pause : Play} size={16} color="sunText" filled />
         ) : (
-          <Text size="sm" className="text-muted-foreground">
+          <Text variant="label" color="inkSubtle">
             {chapter.index + 1}
           </Text>
         )}
-      </Box>
-      <Text className={`flex-1 ${active ? 'text-brand' : 'text-foreground'}`} numberOfLines={2}>
+      </View>
+      <Text flex color={active ? 'sunText' : 'ink'} numberOfLines={2}>
         {chapter.title}
       </Text>
-      <Text size="xs" className="text-muted-foreground">
+      <Text variant="caption" color="inkSubtle">
         {formatClock(chapter.startSec)}
       </Text>
-    </Pressable>
+    </Tap>
   );
-}
+};

@@ -1,21 +1,25 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { MonitorPlay, Search, SearchX, X } from 'lucide-react-native';
+import type { LucideIcon } from 'lucide-react-native';
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
+import MonitorPlay from 'lucide-react-native/icons/monitor-play';
+import Search from 'lucide-react-native/icons/search';
+import SearchX from 'lucide-react-native/icons/search-x';
+import X from 'lucide-react-native/icons/x';
 import { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { BookCard } from '@/components/audiobook/BookCard';
 import { BookListItem } from '@/components/audiobook/BookListItem';
-import { Box } from '@/components/ui/box';
-import { Button, ButtonIcon, ButtonText } from '@/components/ui/button';
-import { Center } from '@/components/ui/center';
-import { Heading } from '@/components/ui/heading';
-import { Icon } from '@/components/ui/icon';
-import { Input, InputField, InputIcon, InputSlot } from '@/components/ui/input';
-import { Pressable } from '@/components/ui/pressable';
-import { SafeAreaView } from '@/components/ui/safe-area-view';
-import { ScrollView } from '@/components/ui/scroll-view';
-import { Spinner } from '@/components/ui/spinner';
-import { Text } from '@/components/ui/text';
-import { VStack } from '@/components/ui/vstack';
+import { Box } from '@/components/ui/Box';
+import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
+import { Icon } from '@/components/ui/Icon';
+import { IconButton } from '@/components/ui/IconButton';
+import { Screen } from '@/components/ui/Screen';
+import { Spinner } from '@/components/ui/Spinner';
+import { Tap } from '@/components/ui/Tap';
+import { Text } from '@/components/ui/Text';
+import { TextField } from '@/components/ui/TextField';
 import { GENRES, genreByKey } from '@/constants/categories';
 import { useAddVideo } from '@/hooks/useAddVideo';
 import { useAsyncTask } from '@/hooks/useAsyncTask';
@@ -26,106 +30,118 @@ import { useBooks } from '@/hooks/useLibrary';
 import { coverService } from '@/services/cover/coverService';
 import { youtubeService } from '@/services/youtube/youtubeService';
 import { useProgressStore } from '@/store/progressStore';
-import type { Audiobook } from '@/types/audiobook';
+import { space } from '@/theme/tokens';
 import type { VideoMetadata } from '@/types/youtube';
-import { bookMeta } from '@/utils/bookFormat';
+import { bookMeta, matchesBook } from '@/utils/bookFormat';
 import { extractVideoId } from '@/utils/youtubeUrl';
+
+const GRID_GAP = space[4];
+
+const styles = StyleSheet.create({
+  content: { gap: space[5], paddingHorizontal: space[4], paddingTop: space[1] },
+  // The chips scroll to the edges of the screen, past the side margin of the content.
+  chipScroll: { marginHorizontal: -space[4] },
+  chips: { gap: space[2], paddingHorizontal: space[4] },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: GRID_GAP, rowGap: space[5] },
+  noticeIcon: { width: 64, height: 64, marginBottom: space[1] },
+  rowIcon: { width: 44, height: 44 },
+  texts: { flex: 1, gap: 2 },
+});
 
 const MIN_REMOTE_QUERY = 3;
 const DEBOUNCE_MS = 500;
-const GAP = 16;
-const genreKeys = GENRES.map((genre) => genre.key);
+const GENRE_KEYS = GENRES.map((genre) => genre.key);
+const CLEAR_BUTTON_SIZE = 32;
 
-const matchesBook = (book: Audiobook, needle: string): boolean =>
-  book.title.toLowerCase().includes(needle) ||
-  book.author.toLowerCase().includes(needle) ||
-  book.chapters.some((chapter) => chapter.title.toLowerCase().includes(needle));
+type SearchNoticeProps = { icon: LucideIcon; title: string; body?: string | null; isFailed?: boolean };
 
 /** A centered icon, title and line, for empty and error states. */
-function notice(icon: typeof Search, title: string, body?: string, failed = false) {
+const SearchNotice = ({ icon, title, body, isFailed = false }: SearchNoticeProps) => {
   return (
-    <Center className="gap-2 py-10">
-      <Box className="mb-1 h-16 w-16 items-center justify-center rounded-full bg-muted">
-        <Icon as={icon} size="xl" className={failed ? 'text-destructive' : 'text-foreground'} />
+    <Box center gap={2} py={6}>
+      <Box center bg="surface100" radius="pill" style={styles.noticeIcon}>
+        <Icon as={icon} size={28} color={isFailed ? 'danger' : 'ink'} />
       </Box>
-      <Heading size="lg" className="font-heading font-normal">
+      <Text variant="headline" align="center">
         {title}
-      </Heading>
-      {body ? <Text className="text-center text-muted-foreground">{body}</Text> : null}
-    </Center>
-  );
-}
-
-/** Two columns of book cards. Tapping a card adds the video to the library and opens it. */
-function VideoGrid({ videos }: { videos: VideoMetadata[] }) {
-  const { addVideo, addingId } = useAddVideo();
-  const [width, setWidth] = useState(0);
-  const cardWidth = width > 0 ? (width - GAP) / 2 : 0;
-  return (
-    <Box onLayout={(event) => setWidth(event.nativeEvent.layout.width)} className="flex-row flex-wrap gap-x-4 gap-y-6">
-      {cardWidth > 0
-        ? videos.map((video) => (
-            <BookCard
-              key={video.videoId}
-              width={cardWidth}
-              title={video.title}
-              author={video.author}
-              coverUri={video.thumbnailUrl}
-              onPress={() => void addVideo(video)}
-              loading={addingId === video.videoId}
-            />
-          ))
-        : null}
+      </Text>
+      {!!body && (
+        <Text color="inkMuted" align="center">
+          {body}
+        </Text>
+      )}
     </Box>
   );
-}
+};
 
-function GenreResults({ genreKey }: { genreKey: string }) {
+/** Two columns of book cards. Tapping a card adds the video to the library and opens it. */
+const VideoGrid = ({ videos }: { videos: VideoMetadata[] }) => {
+  const { addVideo, addingId } = useAddVideo();
+  const [gridWidth, setGridWidth] = useState(0);
+  const cardWidth = gridWidth > 0 ? Math.floor((gridWidth - GRID_GAP) / 2) : 0;
+  return (
+    <View onLayout={(event) => setGridWidth(event.nativeEvent.layout.width)} style={styles.grid}>
+      {cardWidth > 0 &&
+        videos.map((video) => (
+          <BookCard
+            key={video.videoId}
+            width={cardWidth}
+            title={video.title}
+            author={video.author}
+            coverUri={video.thumbnailUrl}
+            coverFill="blur"
+            onPress={() => void addVideo(video)}
+            loading={addingId === video.videoId}
+          />
+        ))}
+    </View>
+  );
+};
+
+const GenreResults = ({ genreKey }: { genreKey: string }) => {
   const { state, retry } = useGenreVideos(genreKey);
   if (state.status === 'error') {
     return (
-      <VStack className="items-center">
-        {notice(X, 'Could not load books', state.error, true)}
-        <Button variant="secondary" className="rounded-full" onPress={retry}>
-          <ButtonText>Try again</ButtonText>
-        </Button>
-      </VStack>
+      <Box align="center">
+        <SearchNotice icon={X} title="Could not load books" body={state.error} isFailed />
+        <Button label="Try again" onPress={retry} />
+      </Box>
     );
   }
   if (state.status !== 'success') {
     return (
-      <Center className="py-10">
+      <Box center py={6}>
         <Spinner />
-      </Center>
+      </Box>
     );
   }
-  if (state.data.length === 0) return notice(SearchX, 'Nothing found');
+  if (state.data.length === 0) return <SearchNotice icon={SearchX} title="Nothing found" />;
   return <VideoGrid videos={state.data} />;
-}
+};
 
-/** Search (Figma tab 2): browse genres, or search the library and YouTube. */
-export function SearchScreen() {
+/** Search: browse genres, search the library and YouTube, or paste a YouTube link to import it. */
+export const SearchScreen = () => {
   const router = useRouter();
   const params = useLocalSearchParams<{ genre?: string }>();
   const bottomSpace = useBottomSpace();
   const books = useBooks();
   const progress = useProgressStore((state) => state.progress);
   const { state, run, reset } = useAsyncTask<VideoMetadata[]>();
-  const [query, setQuery] = useState('');
-  const [genre, setGenre] = useState(params.genre && genreByKey(params.genre) ? params.genre : genreKeys[0]);
-  const debouncedQuery = useDebouncedValue(query.trim(), DEBOUNCE_MS);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedGenre, setSelectedGenre] = useState(params.genre && genreByKey(params.genre) ? params.genre : GENRE_KEYS[0]);
+  const debouncedQuery = useDebouncedValue(searchQuery.trim(), DEBOUNCE_MS);
 
   // "See all" on Home opens this tab with a genre. Adjusted during render, as React recommends.
   const [genreParam, setGenreParam] = useState(params.genre);
   if (params.genre !== genreParam) {
     setGenreParam(params.genre);
-    if (params.genre && genreByKey(params.genre)) setGenre(params.genre);
+    if (params.genre && genreByKey(params.genre)) setSelectedGenre(params.genre);
   }
 
-  const needle = query.trim().toLowerCase();
-  const searching = needle.length > 0;
-  const localResults = searching ? books.filter((book) => matchesBook(book, needle)) : [];
-  const pastedVideoId = extractVideoId(query);
+  const needle = searchQuery.trim().toLowerCase();
+  const isSearching = needle.length > 0;
+  const localResults = isSearching ? books.filter((book) => matchesBook(book, needle)) : [];
+  const pastedVideoId = extractVideoId(searchQuery);
 
   useEffect(() => {
     if (debouncedQuery.length < MIN_REMOTE_QUERY || extractVideoId(debouncedQuery)) {
@@ -137,103 +153,128 @@ export function SearchScreen() {
 
   const remoteResults = state.status === 'success' || state.status === 'loading' ? (state.data ?? []) : [];
 
+  /** YouTube results under the library matches, or why there are none yet. */
+  const renderRemoteResults = () => {
+    if (state.status === 'error') return <SearchNotice icon={X} title="Search failed" body={state.error} isFailed />;
+    if (remoteResults.length > 0) {
+      return (
+        <Box gap={4}>
+          <Text variant="headline" accessibilityRole="header">
+            On YouTube
+          </Text>
+          <VideoGrid videos={remoteResults} />
+        </Box>
+      );
+    }
+    const isWaiting = state.status === 'loading' || needle.length < MIN_REMOTE_QUERY || debouncedQuery !== searchQuery.trim();
+    if (isWaiting) {
+      if (needle.length < MIN_REMOTE_QUERY) return null;
+      return (
+        <Box center py={5}>
+          <Spinner />
+        </Box>
+      );
+    }
+    if (localResults.length === 0) return <SearchNotice icon={SearchX} title="No results" body={`Nothing matches "${searchQuery.trim()}".`} />;
+    return null;
+  };
+
   return (
-    <SafeAreaView edges={['top']} className="flex-1 bg-background">
-      <Heading size="2xl" className="px-4 pb-4 pt-2 font-heading font-normal">
-        Search
-      </Heading>
-      <Input className="mx-4 mb-4 h-12 rounded-full border-0 bg-secondary px-2">
-        <InputSlot className="pl-2">
-          <InputIcon as={Search} />
-        </InputSlot>
-        <InputField
-          value={query}
-          onChangeText={setQuery}
+    <Screen safeBottom={false}>
+      <Box gap={4} px={4} pt={2} pb={3}>
+        <Text variant="title" accessibilityRole="header">
+          Search
+        </Text>
+        <TextField
+          pill
+          icon={Search}
+          value={searchQuery}
+          onChangeText={setSearchQuery}
           placeholder="Books, authors or a YouTube link"
           accessibilityLabel="Search"
           autoCapitalize="none"
           autoCorrect={false}
           returnKeyType="search"
+          trailing={
+            isSearching ? (
+              <IconButton icon={X} variant="plain" size={CLEAR_BUTTON_SIZE} onPress={() => setSearchQuery('')} accessibilityLabel="Clear search" />
+            ) : undefined
+          }
         />
-        {searching ? (
-          <InputSlot className="pr-2">
-            <Pressable onPress={() => setQuery('')} hitSlop={10} accessibilityLabel="Clear search">
-              <InputIcon as={X} />
-            </Pressable>
-          </InputSlot>
-        ) : null}
-      </Input>
+      </Box>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        contentContainerClassName="gap-6 px-4"
-        contentContainerStyle={{ paddingBottom: bottomSpace }}>
-        {!searching ? (
+        contentContainerStyle={[styles.content, { paddingBottom: bottomSpace }]}>
+        {!isSearching && (
           <>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="-mx-4" contentContainerClassName="gap-2 px-4">
-              {genreKeys.map((key) => (
-                <Button
-                  key={key}
-                  variant={key === genre ? 'default' : 'secondary'}
-                  className="h-11 rounded-full px-5"
-                  onPress={() => setGenre(key)}>
-                  <ButtonText>{genreByKey(key)?.label ?? key}</ButtonText>
-                </Button>
+            <Tap
+              onPress={() => router.push('/import')}
+              accessibilityLabel="Paste a YouTube link"
+              accessibilityHint="We turn it into a book with a transcript"
+              row
+              align="center"
+              gap={3}
+              p={3}
+              bg="surface0"
+              radius="md"
+              border
+              shadow="card"
+              pressedBg="surface100">
+              <Box center bg="surface100" radius="pill" style={styles.rowIcon}>
+                <Icon as={MonitorPlay} size={22} />
+              </Box>
+              <View style={styles.texts}>
+                <Text variant="label">Paste a YouTube link</Text>
+                <Text variant="caption" color="inkMuted">
+                  We turn it into a book with a transcript
+                </Text>
+              </View>
+              <Icon as={ChevronRight} size={20} color="inkSubtle" />
+            </Tap>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll} contentContainerStyle={styles.chips}>
+              {GENRE_KEYS.map((key) => (
+                <Chip key={key} label={genreByKey(key)?.label ?? key} active={key === selectedGenre} onPress={() => setSelectedGenre(key)} />
               ))}
             </ScrollView>
-            <GenreResults genreKey={genre} />
+            <GenreResults genreKey={selectedGenre} />
           </>
-        ) : null}
+        )}
 
-        {pastedVideoId ? (
-          <Button size="lg" className="h-12 rounded-full" onPress={() => router.push({ pathname: '/import', params: { url: query.trim() } })}>
-            <ButtonIcon as={MonitorPlay} />
-            <ButtonText>Import this video</ButtonText>
-          </Button>
-        ) : null}
+        {!!pastedVideoId && (
+          <Button
+            variant="primary"
+            icon={MonitorPlay}
+            label="Import this video"
+            full
+            onPress={() => router.push({ pathname: '/import', params: { url: searchQuery.trim() } })}
+          />
+        )}
 
-        {localResults.length > 0 ? (
-          <VStack className="gap-4">
-            <Heading size="lg" className="font-heading font-normal">
+        {localResults.length > 0 && (
+          <Box gap={3}>
+            <Text variant="headline" accessibilityRole="header">
               In your library
-            </Heading>
+            </Text>
             {localResults.map((book) => (
               <BookListItem
                 key={book.id}
                 title={book.title}
                 author={book.author}
-                thumbnailUrl={coverService.resolveUri(book)}
+                coverUri={coverService.resolveUri(book)}
+                coverFill={coverService.isThumbnail(book) ? 'blur' : 'crop'}
                 meta={bookMeta(book, progress[book.id])}
                 positionSec={progress[book.id]?.positionSec}
                 durationSec={progress[book.id]?.durationSec}
                 onPress={() => router.navigate({ pathname: '/book/[id]', params: { id: book.id } })}
               />
             ))}
-          </VStack>
-        ) : null}
+          </Box>
+        )}
 
-        {searching && !pastedVideoId ? (
-          state.status === 'error' ? (
-            notice(X, 'Search failed', state.error, true)
-          ) : remoteResults.length > 0 ? (
-            <VStack className="gap-4">
-              <Heading size="lg" className="font-heading font-normal">
-                On YouTube
-              </Heading>
-              <VideoGrid videos={remoteResults} />
-            </VStack>
-          ) : state.status === 'loading' || needle.length < MIN_REMOTE_QUERY || debouncedQuery !== query.trim() ? (
-            needle.length >= MIN_REMOTE_QUERY ? (
-              <Center className="py-6">
-                <Spinner />
-              </Center>
-            ) : null
-          ) : localResults.length === 0 ? (
-            notice(SearchX, 'No results', `Nothing matches "${query.trim()}".`)
-          ) : null
-        ) : null}
+        {isSearching && !pastedVideoId && renderRemoteResults()}
       </ScrollView>
-    </SafeAreaView>
+    </Screen>
   );
-}
+};

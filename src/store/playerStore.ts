@@ -13,7 +13,7 @@ export type PlayerState = {
   isBuffering: boolean;
   /** `true` once the native player has opened the audio. */
   isLoaded: boolean;
-  error: string | null;
+  playbackError: string | null;
   /**
    * Goes up on every jump in the audio (seek, skip, chapter, opening at a
    * position), so the reader can scroll to the new line even when the reader
@@ -31,7 +31,7 @@ export const initialPlayerState: PlayerState = {
   isPlaying: false,
   isBuffering: false,
   isLoaded: false,
-  error: null,
+  playbackError: null,
   seekCount: 0,
 };
 

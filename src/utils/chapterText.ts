@@ -14,23 +14,22 @@ const START_TOLERANCE_SEC = 1;
  * Where a chapter starts and ends. It ends where the next one starts, or at
  * the end of the book. Without chapters, the whole book is one chapter.
  */
-export function chapterBounds(chapters: Chapter[], index: number, totalSec: number): ChapterBounds {
+export const chapterBounds = (chapters: Chapter[], index: number, totalSec: number): ChapterBounds => {
   const chapter = chapters[index];
   if (!chapter) return { startSec: 0, endSec: Math.max(0, totalSec) };
   const next = chapters[index + 1];
   const endSec = next ? next.startSec : Math.max(totalSec, chapter.startSec + chapter.durationSec);
   return { startSec: chapter.startSec, endSec: Math.max(chapter.startSec, endSec) };
-}
+};
 
 /**
  * Indexes of the first and last transcript lines inside a chapter, or `null`
  * when no line falls in it (for example, speech-to-text has not reached it).
  * Segments are sorted by start time.
  */
-export function segmentRange(
+export const segmentRange = (
   segments: TranscriptSegment[],
-  bounds: ChapterBounds,
-): { first: number; last: number } | null {
+  bounds: ChapterBounds,): { first: number; last: number } | null => {
   const from = bounds.startSec - START_TOLERANCE_SEC;
   let first = segments.length;
   let low = 0;
@@ -51,10 +50,10 @@ export function segmentRange(
     last += 1;
   }
   return last >= first ? { first, last } : null;
-}
+};
 
 /** The text of lines `first..last` joined by spaces, with where each line starts in it. */
-export function blockText(segments: TranscriptSegment[], first: number, last: number): { text: string; starts: number[] } {
+export const blockText = (segments: TranscriptSegment[], first: number, last: number): { text: string; starts: number[] } => {
   const starts: number[] = [];
   let text = '';
   for (let i = first; i <= last; i += 1) {
@@ -63,17 +62,16 @@ export function blockText(segments: TranscriptSegment[], first: number, last: nu
     text += segments[i].text;
   }
   return { text, starts };
-}
+};
 
 /**
  * The lines touched by a text selection, from character offsets in
  * `blockText`. Returns global line indexes, or `null` for an empty selection.
  */
-export function linesInSelection(
+export const linesInSelection = (
   starts: number[],
   first: number,
-  selection: { start: number; end: number },
-): { from: number; to: number } | null {
+  selection: { start: number; end: number },): { from: number; to: number } | null => {
   const start = Math.min(selection.start, selection.end);
   const end = Math.max(selection.start, selection.end);
   if (end <= start || starts.length === 0) return null;
@@ -85,4 +83,4 @@ export function linesInSelection(
     return line;
   };
   return { from: first + lineAt(start), to: first + lineAt(end - 1) };
-}
+};

@@ -1,19 +1,30 @@
-import { Check, Search } from 'lucide-react-native';
+import Check from 'lucide-react-native/icons/check';
+import Search from 'lucide-react-native/icons/search';
 import { useState } from 'react';
+import { ScrollView, StyleSheet } from 'react-native';
 
-import { Box } from '@/components/ui/box';
-import { Card } from '@/components/ui/card';
-import { Divider } from '@/components/ui/divider';
-import { Heading } from '@/components/ui/heading';
-import { Icon } from '@/components/ui/icon';
-import { Input, InputField, InputIcon, InputSlot } from '@/components/ui/input';
-import { Pressable } from '@/components/ui/pressable';
-import { ScrollView } from '@/components/ui/scroll-view';
-import { Text } from '@/components/ui/text';
+import { Box } from '@/components/ui/Box';
+import { Divider } from '@/components/ui/Divider';
+import { Icon } from '@/components/ui/Icon';
+import { Tap } from '@/components/ui/Tap';
+import { Text } from '@/components/ui/Text';
+import { TextField } from '@/components/ui/TextField';
+import { useAudience } from '@/hooks/useAudience';
 import { playerService } from '@/services/audio/playerService';
 import { TRANSLATION_LANGUAGES } from '@/services/translation/translationService';
-import { APP_THEMES, useSettingsStore, WHISPER_MODELS, type AppThemeName, type WhisperModelName } from '@/store/settingsStore';
+import { useSettingsStore, WHISPER_MODELS, type WhisperModelName } from '@/store/settingsStore';
+import { space } from '@/theme/tokens';
 import { PLAYBACK_RATES, SKIP_INTERVALS, type PlaybackRate, type SkipInterval } from '@/types/audiobook';
+
+const CHECK_SIZE = 20;
+
+const styles = StyleSheet.create({
+  root: { flexShrink: 1 },
+  list: { flexGrow: 0 },
+  listContent: { paddingBottom: space[5] },
+  group: { overflow: 'hidden' },
+  checkSlot: { width: CHECK_SIZE },
+});
 
 type Choice = { value: string; label: string; detail?: string };
 
@@ -24,25 +35,13 @@ type ChoiceConfig = {
   write: (value: string) => void;
 };
 
-const whisperLabels: Record<WhisperModelName, { label: string; detail: string }> = {
+const WHISPER_LABELS: Record<WhisperModelName, { label: string; detail: string }> = {
   tiny: { label: 'Fast', detail: '75 MB download' },
   base: { label: 'Accurate', detail: '142 MB download' },
 };
 
-const themeLabels: Record<AppThemeName, { label: string; detail?: string }> = {
-  system: { label: 'System', detail: 'Follows the phone' },
-  white: { label: 'White' },
-  dark: { label: 'Dark' },
-};
-
-/** Every setting that is chosen from a list. */
+/** Every setting that is chosen from a list. The theme is a segmented control in Profile. */
 export const SETTING_CHOICES = {
-  theme: {
-    title: 'Theme',
-    choices: APP_THEMES.map((theme) => ({ value: theme, ...themeLabels[theme] })),
-    read: () => useSettingsStore.getState().appTheme,
-    write: (value: string) => useSettingsStore.getState().setAppTheme(value as AppThemeName),
-  },
   speed: {
     title: 'Speed',
     choices: PLAYBACK_RATES.map((rate) => ({ value: String(rate), label: `${rate}x` })),
@@ -62,14 +61,14 @@ export const SETTING_CHOICES = {
     write: (value: string) => useSettingsStore.getState().setSkipForwardSec(Number(value) as SkipInterval),
   },
   translate: {
-    title: 'Translate flashcards to',
+    title: 'Translate cards to',
     choices: TRANSLATION_LANGUAGES.map((language) => ({ value: language.code, label: language.name })),
     read: () => useSettingsStore.getState().translateTo,
     write: (value: string) => useSettingsStore.getState().setTranslateTo(value),
   },
   whisper: {
-    title: 'Speech-to-text',
-    choices: WHISPER_MODELS.map((model) => ({ value: model, ...whisperLabels[model] })),
+    title: 'Speech-to-text model',
+    choices: WHISPER_MODELS.map((model) => ({ value: model, ...WHISPER_LABELS[model] })),
     read: () => useSettingsStore.getState().whisperModel,
     write: (value: string) => useSettingsStore.getState().setWhisperModel(value as WhisperModelName),
   },
@@ -85,56 +84,61 @@ type SettingChoiceSheetProps = {
 /** Lists longer than this get a filter field, like the 250 translation languages. */
 const FILTER_FROM = 12;
 
-/** Actionsheet content listing the options of one setting. Picking one saves it and closes the sheet. */
-export function SettingChoiceSheet({ choiceKey, onClose }: SettingChoiceSheetProps) {
+/** Content of a `Sheet` listing the options of one setting. Picking one saves it and closes the sheet. */
+export const SettingChoiceSheet = ({ choiceKey, onClose }: SettingChoiceSheetProps) => {
   // Subscribing re-renders the sheet when the value changes elsewhere.
   useSettingsStore();
+  const { touch } = useAudience();
   const config: ChoiceConfig = SETTING_CHOICES[choiceKey];
-  const current = config.read();
-  const [filter, setFilter] = useState('');
-  const long = config.choices.length > FILTER_FROM;
-  const needle = filter.trim().toLowerCase();
-  const shown = needle ? config.choices.filter((choice) => choice.label.toLowerCase().includes(needle)) : config.choices;
+  const currentValue = config.read();
+  const [optionFilter, setOptionFilter] = useState('');
+  const isLongList = config.choices.length > FILTER_FROM;
+  const needle = optionFilter.trim().toLowerCase();
+  const shownChoices = needle ? config.choices.filter((choice) => choice.label.toLowerCase().includes(needle)) : config.choices;
 
   return (
-    <Box className="shrink gap-4 px-4 pt-3">
-      <Heading size="xl" className="font-heading font-normal">
+    <Box px={4} pt={1} gap={4} style={styles.root}>
+      <Text variant="title" accessibilityRole="header">
         {config.title}
-      </Heading>
-      {long ? (
-        <Input className="h-12 rounded-full border-0 bg-secondary px-2">
-          <InputSlot className="pl-2">
-            <InputIcon as={Search} />
-          </InputSlot>
-          <InputField value={filter} onChangeText={setFilter} placeholder="Find" accessibilityLabel="Find" autoCorrect={false} />
-        </Input>
-      ) : null}
-      <ScrollView className="grow-0" keyboardShouldPersistTaps="handled" contentContainerClassName="pb-6">
-        <Card className="rounded-2xl bg-secondary p-0">
-          {shown.map((choice, index) => (
-            <Pressable
-              key={choice.value}
-              onPress={() => {
-                config.write(choice.value);
-                onClose();
-              }}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: choice.value === current }}
-              className="data-[active=true]:opacity-60">
-              {index > 0 ? <Divider className="ml-4 bg-border" /> : null}
-              <Box className="min-h-14 flex-row items-center gap-3 px-4">
-                <Text className="flex-1">{choice.label}</Text>
-                {choice.detail ? (
-                  <Text size="sm" className="text-muted-foreground">
-                    {choice.detail}
-                  </Text>
-                ) : null}
-                {choice.value === current ? <Icon as={Check} size="lg" className="text-brand" /> : <Box className="w-5" />}
+      </Text>
+      {isLongList && (
+        <TextField pill icon={Search} value={optionFilter} onChangeText={setOptionFilter} placeholder="Find" accessibilityLabel="Find" autoCorrect={false} />
+      )}
+      <ScrollView style={styles.list} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.listContent}>
+        <Box bg="surface100" radius="lg" accessibilityRole="radiogroup" style={styles.group}>
+          {shownChoices.map((choice, index) => {
+            const isChosen = choice.value === currentValue;
+            return (
+              <Box key={choice.value}>
+                {index > 0 && <Divider inset={space[4]} />}
+                <Tap
+                  row
+                  align="center"
+                  gap={3}
+                  px={4}
+                  pressedBg="surface200"
+                  style={{ minHeight: touch + space[2] }}
+                  onPress={() => {
+                    config.write(choice.value);
+                    onClose();
+                  }}
+                  accessibilityRole="radio"
+                  accessibilityLabel={choice.detail ? `${choice.label}, ${choice.detail}` : choice.label}
+                  accessibilityState={{ checked: isChosen }}>
+                  <Text flex>{choice.label}</Text>
+                  {!!choice.detail && (
+                    <Text variant="caption" color="inkMuted">
+                      {choice.detail}
+                    </Text>
+                  )}
+                  {/* The chosen row is marked by an ink check, not a yellow fill. */}
+                  <Box style={styles.checkSlot}>{isChosen && <Icon as={Check} size={CHECK_SIZE} />}</Box>
+                </Tap>
               </Box>
-            </Pressable>
-          ))}
-        </Card>
+            );
+          })}
+        </Box>
       </ScrollView>
     </Box>
   );
-}
+};

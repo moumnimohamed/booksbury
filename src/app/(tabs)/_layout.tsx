@@ -1,16 +1,53 @@
 import { Redirect } from 'expo-router';
+import { NativeTabs } from 'expo-router/native-tabs';
 import { TabList, TabSlot, TabTrigger, Tabs } from 'expo-router/ui';
-import { Bookmark, LayoutGrid, Search, User } from 'lucide-react-native';
+import House from 'lucide-react-native/icons/house';
+import LibraryBig from 'lucide-react-native/icons/library-big';
+import Search from 'lucide-react-native/icons/search';
+import User from 'lucide-react-native/icons/user';
 
 import { TabBar, TabBarItem } from '@/components/navigation/TabBar';
-import { MiniPlayer } from '@/components/player/MiniPlayer';
+import { MiniPlayer, MiniPlayerAccessory } from '@/components/player/MiniPlayer';
+import { usesLiquidGlass } from '@/constants/glass';
+import { useTheme } from '@/hooks/useTheme';
+import { usePlayerStore } from '@/store/playerStore';
 import { useSettingsStore } from '@/store/settingsStore';
 
-/** The four tabs of the Figma kit, with the mini player floating above the tab bar. */
-export default function TabsLayout() {
-  const onboarded = useSettingsStore((state) => state.onboarded);
-  if (!onboarded) return <Redirect href="/onboarding" />;
+/** System tab bar of iOS 26: Liquid Glass, shrinks while scrolling down, the mini player in its accessory. */
+const NativeGlassTabs = () => {
+  const { colors } = useTheme();
+  const hasBook = usePlayerStore((state) => state.bookId !== null);
 
+  return (
+    // Yellow fails as an icon colour on a light bar, so the tint is `sun-text`: ink in light, yellow in dark.
+    <NativeTabs tintColor={colors.sunText} minimizeBehavior="onScrollDown">
+      {hasBook && (
+        <NativeTabs.BottomAccessory>
+          <MiniPlayerAccessory />
+        </NativeTabs.BottomAccessory>
+      )}
+      <NativeTabs.Trigger name="index">
+        <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} />
+        <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="search">
+        <NativeTabs.Trigger.Icon sf="magnifyingglass" />
+        <NativeTabs.Trigger.Label>Search</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="library">
+        <NativeTabs.Trigger.Icon sf={{ default: 'books.vertical', selected: 'books.vertical.fill' }} />
+        <NativeTabs.Trigger.Label>Library</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="profile">
+        <NativeTabs.Trigger.Icon sf={{ default: 'person', selected: 'person.fill' }} />
+        <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+    </NativeTabs>
+  );
+};
+
+/** The Dunkey glass tab bar, with the mini player floating above it. */
+const DunkeyTabs = () => {
   return (
     <Tabs>
       <TabSlot />
@@ -18,13 +55,13 @@ export default function TabsLayout() {
       <TabList asChild>
         <TabBar>
           <TabTrigger name="home" href="/" asChild>
-            <TabBarItem icon={LayoutGrid} label="Home" />
+            <TabBarItem icon={House} label="Home" />
           </TabTrigger>
           <TabTrigger name="search" href="/search" asChild>
             <TabBarItem icon={Search} label="Search" />
           </TabTrigger>
           <TabTrigger name="library" href="/library" asChild>
-            <TabBarItem icon={Bookmark} label="Library" />
+            <TabBarItem icon={LibraryBig} label="Library" />
           </TabTrigger>
           <TabTrigger name="profile" href="/profile" asChild>
             <TabBarItem icon={User} label="Profile" />
@@ -33,4 +70,16 @@ export default function TabsLayout() {
       </TabList>
     </Tabs>
   );
-}
+};
+
+/**
+ * The four tabs. iOS 26 and later keep Apple's Liquid Glass tab bar.
+ * Android and older iOS get the floating Dunkey glass bar.
+ */
+const TabsLayout = () => {
+  const hasOnboarded = useSettingsStore((state) => state.onboarded);
+  if (!hasOnboarded) return <Redirect href="/onboarding" />;
+  return usesLiquidGlass ? <NativeGlassTabs /> : <DunkeyTabs />;
+};
+
+export default TabsLayout;

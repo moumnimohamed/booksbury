@@ -23,14 +23,14 @@ export type AudioStream = {
 
 const searchCache = new Map<string, VideoMetadata[]>();
 
-function throwIfAborted(signal?: AbortSignal): void {
+const throwIfAborted = (signal?: AbortSignal): void => {
   if (!signal?.aborted) return;
   const error = new Error('The request was cancelled.');
   error.name = 'AbortError';
   throw error;
-}
+};
 
-function toYouTubeError(error: unknown): YouTubeError {
+const toYouTubeError = (error: unknown): YouTubeError => {
   if (error instanceof YouTubeError) return error;
   const message = error instanceof Error ? error.message : '';
   if (/network request failed|failed to fetch|network error/i.test(message)) {
@@ -40,10 +40,10 @@ function toYouTubeError(error: unknown): YouTubeError {
     return new YouTubeError('not-found', 'No video was found for this link, or it was removed.');
   }
   return new YouTubeError('unknown', message || 'YouTube answered in an unexpected way.');
-}
+};
 
 /** Runs a request on the shared client and turns its failures into `YouTubeError`s. */
-async function call<T>(task: (youtube: Innertube) => Promise<T>, signal?: AbortSignal): Promise<T> {
+const call = async <T>(task: (youtube: Innertube) => Promise<T>, signal?: AbortSignal): Promise<T> => {
   throwIfAborted(signal);
   try {
     const result = await task(await getInnertube());
@@ -53,9 +53,9 @@ async function call<T>(task: (youtube: Innertube) => Promise<T>, signal?: AbortS
     if (error instanceof Error && error.name === 'AbortError') throw error;
     throw toYouTubeError(error);
   }
-}
+};
 
-function assertPlayable(info: BasicInfo): void {
+const assertPlayable = (info: BasicInfo): void => {
   const status = info.playability_status?.status;
   if (!status || status === 'OK') return;
   const reason = info.playability_status?.reason;
@@ -66,12 +66,12 @@ function assertPlayable(info: BasicInfo): void {
     throw new YouTubeError('private', reason || 'This video is private or age restricted.');
   }
   throw new YouTubeError('unavailable', reason || 'This video cannot be played.');
-}
+};
 
 const streamInfo = (youtube: Innertube, videoId: string): Promise<BasicInfo> =>
   youtube.getBasicInfo(videoId, { client: STREAM_CLIENT });
 
-function toMetadata(videoId: string, info: BasicInfo, publishedAt: string | null): VideoMetadata {
+const toMetadata = (videoId: string, info: BasicInfo, publishedAt: string | null): VideoMetadata => {
   const basic = info.basic_info;
   return {
     videoId,
@@ -83,9 +83,9 @@ function toMetadata(videoId: string, info: BasicInfo, publishedAt: string | null
     durationSec: basic.duration ?? 0,
     publishedAt,
   };
-}
+};
 
-function searchResultToMetadata(video: YTNodes.Video): VideoMetadata {
+const searchResultToMetadata = (video: YTNodes.Video): VideoMetadata => {
   return {
     videoId: video.video_id,
     title: video.title.toString() || 'Untitled',
@@ -96,14 +96,14 @@ function searchResultToMetadata(video: YTNodes.Video): VideoMetadata {
     // Search results only carry relative dates like "1 year ago".
     publishedAt: null,
   };
-}
+};
 
 /**
  * AAC in an MP4 container (itag 140 or 139), because Opus in WebM does not
  * play on iOS. Videos dubbed in several languages list one stream per
  * language, and some also list a volume-normalised (DRC) copy.
  */
-function pickAudioFormat(formats: Format[]): Format | null {
+const pickAudioFormat = (formats: Format[]): Format | null => {
   const candidates = formats.filter(
     (format) =>
       format.has_audio &&
@@ -117,20 +117,20 @@ function pickAudioFormat(formats: Format[]): Format | null {
   const main = candidates.filter(isMainTrack);
   const pool = main.length > 0 ? main : candidates;
   return pool.sort((a, b) => b.bitrate - a.bitrate)[0] ?? null;
-}
+};
 
 /**
  * Captions written by a person beat speech recognition. The language of the
  * speech recognition track is the spoken one, so it decides between several
  * written tracks.
  */
-function pickCaptionTrack(tracks: CaptionTrack[]): CaptionTrack | null {
+const pickCaptionTrack = (tracks: CaptionTrack[]): CaptionTrack | null => {
   const recognised = tracks.find((track) => track.kind === 'asr');
   const written = tracks.filter((track) => track.kind !== 'asr');
   const spoken = recognised?.language_code.split('-')[0];
   const sameLanguage = spoken ? written.find((track) => track.language_code.split('-')[0] === spoken) : undefined;
   return sameLanguage ?? recognised ?? written[0] ?? null;
-}
+};
 
 export const youtubeService = {
   /** Title, channel, full description, duration and thumbnail of one video. */

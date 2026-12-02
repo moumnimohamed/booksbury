@@ -1,1 +1,1 @@
-export { NowPlayingScreen as default } from '@/screens/book/NowPlayingScreen';
+export { PlayerScreen as default } from '@/screens/book/PlayerScreen';

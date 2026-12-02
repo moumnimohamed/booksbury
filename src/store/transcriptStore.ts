@@ -4,6 +4,7 @@ import { speechToTextService } from '@/services/transcript/speechToTextService';
 import { transcriptService } from '@/services/transcript/transcriptService';
 import { youtubeService } from '@/services/youtube/youtubeService';
 import { YouTubeError, type Transcript } from '@/types/youtube';
+import { errorMessage } from '@/utils/errors';
 
 import { useLibraryStore } from './libraryStore';
 import { usePlayerStore } from './playerStore';
@@ -14,11 +15,11 @@ type TranscriptState = {
   /** Transcripts read from disk or extracted during this session. */
   transcripts: Record<string, Transcript | null>;
   /** Books whose text is being extracted right now. */
-  pending: Record<string, true>;
+  pendingBooks: Record<string, true>;
   /** Speech-to-text progress between 0 and 1, only while Whisper runs. */
-  progress: Record<string, number>;
+  transcribeProgress: Record<string, number>;
   /** Last error per book, cleared by the next attempt. */
-  errors: Record<string, string>;
+  transcriptErrors: Record<string, string>;
 };
 
 type TranscriptActions = {
@@ -51,9 +52,6 @@ const without = <T>(record: Record<string, T>, key: string): Record<string, T> =
   return next;
 };
 
-const messageOf = (error: unknown, fallback: string): string =>
-  error instanceof Error && error.message.length > 0 ? error.message : fallback;
-
 /** Captions are missing or refused: speech-to-text is worth a try. */
 const captionsUnavailable = (error: unknown): boolean =>
   error instanceof YouTubeError && ['no-captions', 'not-found', 'unavailable', 'private'].includes(error.code);
@@ -64,9 +62,9 @@ const jobs = new Map<string, AbortController>();
 /** Like covers, extraction carries on when the user leaves the page that started it. */
 export const useTranscriptStore = create<TranscriptState & TranscriptActions>()((set, get) => ({
   transcripts: {},
-  pending: {},
-  progress: {},
-  errors: {},
+  pendingBooks: {},
+  transcribeProgress: {},
+  transcriptErrors: {},
 
   load: async (bookId) => {
     if (bookId in get().transcripts) return;
@@ -78,38 +76,38 @@ export const useTranscriptStore = create<TranscriptState & TranscriptActions>()(
 
   extract: async (bookId, videoId) => {
     const sourceId = videoId ?? useLibraryStore.getState().books[bookId]?.videoId;
-    if (!sourceId || get().pending[bookId]) return;
+    if (!sourceId || get().pendingBooks[bookId]) return;
 
-    set((state) => ({ pending: { ...state.pending, [bookId]: true }, errors: without(state.errors, bookId) }));
+    set((state) => ({ pendingBooks: { ...state.pendingBooks, [bookId]: true }, transcriptErrors: without(state.transcriptErrors, bookId) }));
     try {
       const transcript: Transcript = { ...(await youtubeService.getTranscript(sourceId)), source: 'youtube' };
       if (useLibraryStore.getState().books[bookId]) transcriptService.save(bookId, transcript);
       set((state) => ({ transcripts: { ...state.transcripts, [bookId]: transcript } }));
     } catch (error) {
-      set((state) => ({ errors: { ...state.errors, [bookId]: messageOf(error, 'The text could not be extracted.') } }));
+      set((state) => ({ transcriptErrors: { ...state.transcriptErrors, [bookId]: errorMessage(error, 'The text could not be extracted.') } }));
     } finally {
-      set((state) => ({ pending: without(state.pending, bookId) }));
+      set((state) => ({ pendingBooks: without(state.pendingBooks, bookId) }));
     }
   },
 
   getText: async (bookId) => {
     const book = useLibraryStore.getState().books[bookId];
-    if (!book || get().pending[bookId]) return;
+    if (!book || get().pendingBooks[bookId]) return;
     await get().load(bookId);
     const existing = get().transcripts[bookId] ?? null;
 
     // 1. YouTube captions: instant and free. Skipped when Whisper already started.
     if (book.videoId && existing?.source !== 'whisper') {
-      set((state) => ({ pending: { ...state.pending, [bookId]: true }, errors: without(state.errors, bookId) }));
+      set((state) => ({ pendingBooks: { ...state.pendingBooks, [bookId]: true }, transcriptErrors: without(state.transcriptErrors, bookId) }));
       try {
         const captions: Transcript = { ...(await youtubeService.getTranscript(book.videoId)), source: 'youtube' };
         transcriptService.save(bookId, captions);
-        set((state) => ({ transcripts: { ...state.transcripts, [bookId]: captions }, pending: without(state.pending, bookId) }));
+        set((state) => ({ transcripts: { ...state.transcripts, [bookId]: captions }, pendingBooks: without(state.pendingBooks, bookId) }));
         return;
       } catch (error) {
-        set((state) => ({ pending: without(state.pending, bookId) }));
+        set((state) => ({ pendingBooks: without(state.pendingBooks, bookId) }));
         if (!captionsUnavailable(error)) {
-          set((state) => ({ errors: { ...state.errors, [bookId]: messageOf(error, 'The text could not be extracted.') } }));
+          set((state) => ({ transcriptErrors: { ...state.transcriptErrors, [bookId]: errorMessage(error, 'The text could not be extracted.') } }));
           return;
         }
       }
@@ -123,9 +121,9 @@ export const useTranscriptStore = create<TranscriptState & TranscriptActions>()(
       player.bookId === bookId ? player.positionSec : (useProgressStore.getState().progress[bookId]?.positionSec ?? 0);
 
     set((state) => ({
-      pending: { ...state.pending, [bookId]: true },
-      progress: { ...state.progress, [bookId]: 0 },
-      errors: without(state.errors, bookId),
+      pendingBooks: { ...state.pendingBooks, [bookId]: true },
+      transcribeProgress: { ...state.transcribeProgress, [bookId]: 0 },
+      transcriptErrors: without(state.transcriptErrors, bookId),
     }));
     try {
       await speechToTextService.transcribe({
@@ -134,7 +132,7 @@ export const useTranscriptStore = create<TranscriptState & TranscriptActions>()(
         existing,
         fromSec,
         signal: controller.signal,
-        onProgress: ({ ratio }) => set((state) => ({ progress: { ...state.progress, [bookId]: ratio } })),
+        onProgress: ({ ratio }) => set((state) => ({ transcribeProgress: { ...state.transcribeProgress, [bookId]: ratio } })),
         onWindow: (transcript) => {
           if (useLibraryStore.getState().books[bookId]) transcriptService.save(bookId, transcript);
           set((state) => ({ transcripts: { ...state.transcripts, [bookId]: transcript } }));
@@ -142,11 +140,11 @@ export const useTranscriptStore = create<TranscriptState & TranscriptActions>()(
       });
     } catch (error) {
       if (!controller.signal.aborted) {
-        set((state) => ({ errors: { ...state.errors, [bookId]: messageOf(error, 'The text could not be made.') } }));
+        set((state) => ({ transcriptErrors: { ...state.transcriptErrors, [bookId]: errorMessage(error, 'The text could not be made.') } }));
       }
     } finally {
       jobs.delete(bookId);
-      set((state) => ({ pending: without(state.pending, bookId), progress: without(state.progress, bookId) }));
+      set((state) => ({ pendingBooks: without(state.pendingBooks, bookId), transcribeProgress: without(state.transcribeProgress, bookId) }));
     }
   },
 
@@ -160,7 +158,7 @@ export const useTranscriptStore = create<TranscriptState & TranscriptActions>()(
   },
 
   forget: (bookId) => {
-    set((state) => ({ transcripts: without(state.transcripts, bookId), errors: without(state.errors, bookId) }));
+    set((state) => ({ transcripts: without(state.transcripts, bookId), transcriptErrors: without(state.transcriptErrors, bookId) }));
   },
 
   remove: (bookId) => {
@@ -168,7 +166,7 @@ export const useTranscriptStore = create<TranscriptState & TranscriptActions>()(
     transcriptService.discard(bookId);
     set((state) => ({
       transcripts: { ...state.transcripts, [bookId]: null },
-      errors: without(state.errors, bookId),
+      transcriptErrors: without(state.transcriptErrors, bookId),
     }));
   },
 }));

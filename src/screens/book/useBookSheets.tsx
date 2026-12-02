@@ -1,13 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform } from 'react-native';
 
-import {
-  Actionsheet,
-  ActionsheetBackdrop,
-  ActionsheetContent,
-  ActionsheetDragIndicator,
-  ActionsheetDragIndicatorWrapper,
-} from '@/components/ui/actionsheet';
+import { Sheet } from '@/components/ui/Sheet';
 import type { Audiobook } from '@/types/audiobook';
 
 import { ChaptersSheet } from './ChaptersSheet';
@@ -18,34 +11,26 @@ import { TextSearchSheet } from './TextSearchSheet';
 export type BookSheetKind = 'chapters' | 'options' | 'reader' | 'search';
 
 /**
- * One gluestack Actionsheet for a book screen. Its content switches between
- * the chapter list, the book options, the reader menu and the text search
+ * One bottom sheet for a book screen. Its content switches between the
+ * chapter list, the book options, the reader menu and the text search
  * without closing, so a menu that leads to another never stacks two sheets.
  */
-export function useBookSheets(book: Audiobook | undefined): { open: (kind: BookSheetKind) => void; sheet: ReactNode } {
-  const [kind, setKind] = useState<BookSheetKind | null>(null);
-  const close = (): void => setKind(null);
+export const useBookSheets = (book: Audiobook | undefined): { open: (kind: BookSheetKind) => void; sheet: ReactNode } => {
+  const [sheetKind, setSheetKind] = useState<BookSheetKind | null>(null);
+  const handleClose = (): void => setSheetKind(null);
 
   let content: ReactNode = null;
-  if (book && kind === 'chapters') content = <ChaptersSheet book={book} onClose={close} />;
-  if (book && kind === 'options') content = <OptionsSheet book={book} onClose={close} onOpen={setKind} />;
-  if (book && kind === 'reader') content = <ReaderMenuSheet book={book} onOpen={setKind} />;
-  if (book && kind === 'search') content = <TextSearchSheet book={book} onClose={close} />;
+  if (book && sheetKind === 'chapters') content = <ChaptersSheet book={book} onClose={handleClose} />;
+  if (book && sheetKind === 'options') content = <OptionsSheet book={book} onClose={handleClose} onOpen={setSheetKind} />;
+  if (book && sheetKind === 'reader') content = <ReaderMenuSheet book={book} onOpen={setSheetKind} />;
+  if (book && sheetKind === 'search') content = <TextSearchSheet book={book} onClose={handleClose} />;
 
   const sheet = (
-    <Actionsheet isOpen={kind !== null && book !== undefined} onClose={close}>
-      {/* The text settings keep the page visible, so changes can be seen as they are made. */}
-      <ActionsheetBackdrop className={kind === 'reader' ? 'bg-transparent' : undefined} />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="w-full">
-        <ActionsheetContent className="items-stretch px-0 pt-2">
-          <ActionsheetDragIndicatorWrapper>
-            <ActionsheetDragIndicator />
-          </ActionsheetDragIndicatorWrapper>
-          {content}
-        </ActionsheetContent>
-      </KeyboardAvoidingView>
-    </Actionsheet>
+    // The text settings keep the page visible, so changes can be seen as they are made.
+    <Sheet isOpen={sheetKind !== null && book !== undefined} onClose={handleClose} isDimmed={sheetKind !== 'reader'}>
+      {content}
+    </Sheet>
   );
 
-  return { open: setKind, sheet };
-}
+  return { open: setSheetKind, sheet };
+};

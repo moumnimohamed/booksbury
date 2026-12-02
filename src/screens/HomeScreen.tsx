@@ -1,188 +1,271 @@
 import { useRouter } from 'expo-router';
-import { Play, Plus } from 'lucide-react-native';
+import Play from 'lucide-react-native/icons/play';
+import Plus from 'lucide-react-native/icons/plus';
 import { useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { BookCard } from '@/components/audiobook/BookCard';
-import { Box } from '@/components/ui/box';
-import { Button, ButtonIcon, ButtonText } from '@/components/ui/button';
-import { Center } from '@/components/ui/center';
-import { Heading } from '@/components/ui/heading';
-import { HStack } from '@/components/ui/hstack';
-import { Icon } from '@/components/ui/icon';
-import { Pressable } from '@/components/ui/pressable';
-import { SafeAreaView } from '@/components/ui/safe-area-view';
-import { ScrollView } from '@/components/ui/scroll-view';
-import { Spinner } from '@/components/ui/spinner';
-import { Text } from '@/components/ui/text';
-import { VStack } from '@/components/ui/vstack';
+import { Dunkey, type DunkeyMood } from '@/components/mascot/Dunkey';
+import { SpeechBubble } from '@/components/mascot/SpeechBubble';
+import { LevelChip } from '@/components/rewards/LevelChip';
+import { StreakChip } from '@/components/rewards/StreakChip';
+import { Box } from '@/components/ui/Box';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { Chip } from '@/components/ui/Chip';
+import { IconButton } from '@/components/ui/IconButton';
+import { Screen } from '@/components/ui/Screen';
+import { Spinner } from '@/components/ui/Spinner';
+import { Tap } from '@/components/ui/Tap';
+import { Text } from '@/components/ui/Text';
 import { DEFAULT_GENRE_KEYS, genreByKey } from '@/constants/categories';
 import { layout } from '@/constants/layout';
 import { useAddVideo } from '@/hooks/useAddVideo';
+import { useAudience } from '@/hooks/useAudience';
 import { useBottomSpace } from '@/hooks/useBottomSpace';
 import { useGenreVideos } from '@/hooks/useGenreVideos';
 import { useBooks } from '@/hooks/useLibrary';
+import { useNow } from '@/hooks/useNow';
+import { useRewards } from '@/hooks/useRewards';
 import { coverService } from '@/services/cover/coverService';
 import { useFlashcardStore } from '@/store/flashcardStore';
 import { useProgressStore } from '@/store/progressStore';
 import { useSettingsStore } from '@/store/settingsStore';
-import { progressRatio } from '@/utils/time';
+import { space, typography } from '@/theme/tokens';
+import type { Audiobook } from '@/types/audiobook';
+import { XP } from '@/utils/rewards';
+import { dueCount, reviewMinutes } from '@/utils/srs';
+import { formatDuration, progressRatio } from '@/utils/time';
+
+const styles = StyleSheet.create({
+  content: { gap: space[5], paddingTop: space[2] },
+  chips: { gap: space[2], paddingHorizontal: space[4] },
+  shelf: { gap: space[4], paddingHorizontal: space[4] },
+  link: { textDecorationLine: 'underline' },
+  texts: { flex: 1, gap: 2 },
+  reviewCard: { marginHorizontal: space[4] },
+});
 
 const ALL = 'all';
+const SHELF_SIZE = 10;
 
-function partOfDay(hour: number): string {
-  if (hour < 12) return 'morning';
-  if (hour < 18) return 'afternoon';
-  return 'evening';
-}
+/** Dunkey stands inside a card here, so he is smaller than the mascot dial's full size. */
+const CARD_MASCOT_SCALE = 0.75;
+
+/** What Dunkey says on Home, by mood. Under six words, and never a reproach. */
+const DUNKEY_LINES: Record<Exclude<DunkeyMood, 'cheer'>, string> = {
+  chill: 'Relax. Just listen.',
+  happy: 'Yalla! Cards are waiting.',
+  sleepy: 'I missed you yesterday.',
+};
+
+type ShelfProps = { title: string; children: ReactNode; onSeeAll?: () => void };
 
 /** Section title with "See all", then a horizontal row of book cards. */
-function shelf(title: string, children: ReactNode, onSeeAll?: () => void) {
+const Shelf = ({ title, children, onSeeAll }: ShelfProps) => {
+  const { touch } = useAudience();
   return (
-    <VStack className="gap-3">
-      <HStack className="items-center justify-between px-4">
-        <Heading size="lg" className="font-heading font-normal">
+    <Box gap={3}>
+      <Box row align="center" justify="between" px={4}>
+        <Text variant="headline" accessibilityRole="header">
           {title}
-        </Heading>
-        {onSeeAll ? (
-          <Button variant="link" size="sm" onPress={onSeeAll} accessibilityLabel={`See all ${title}`}>
-            <ButtonText className="text-brand">See all</ButtonText>
-          </Button>
-        ) : null}
-      </HStack>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-[18px] px-4 pb-3">
+        </Text>
+        {!!onSeeAll && (
+          <Tap onPress={onSeeAll} hitSlop={(touch - typography.label.lineHeight) / 2} accessibilityRole="link" accessibilityLabel={`See all ${title}`}>
+            <Text variant="label" color="accentText" style={styles.link}>
+              See all
+            </Text>
+          </Tap>
+        )}
+      </Box>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shelf}>
         {children}
       </ScrollView>
-    </VStack>
+    </Box>
   );
-}
+};
 
 /** A row of YouTube audiobooks for one genre. Tapping a book adds it to the library. */
-function GenreShelf({ genreKey, onSeeAll }: { genreKey: string; onSeeAll: () => void }) {
+const GenreShelf = ({ genreKey, onSeeAll }: { genreKey: string; onSeeAll: () => void }) => {
   const { state, retry } = useGenreVideos(genreKey);
   const { addVideo, addingId } = useAddVideo();
   const genre = genreByKey(genreKey);
   if (!genre) return null;
 
   const cardHeight = layout.bookCardWidth / layout.coverAspectRatio;
-  let content: ReactNode;
-  if (state.status === 'error') {
-    content = (
-      <Center style={{ height: cardHeight }}>
-        <Button variant="secondary" size="sm" className="rounded-full" onPress={retry}>
-          <ButtonText>Try again</ButtonText>
-        </Button>
-      </Center>
-    );
-  } else if (state.status !== 'success') {
-    content = (
-      <Center style={{ height: cardHeight, width: layout.bookCardWidth }}>
-        <Spinner />
-      </Center>
-    );
-  } else if (state.data.length === 0) {
-    content = <Text className="py-6 text-muted-foreground">Nothing found.</Text>;
-  } else {
-    content = state.data
-      .slice(0, 10)
+
+  const renderBooks = (): ReactNode => {
+    if (state.status === 'error') {
+      return (
+        <Box center style={{ height: cardHeight }}>
+          <Button label="Try again" onPress={retry} />
+        </Box>
+      );
+    }
+    if (state.status !== 'success') {
+      return (
+        <Box center style={{ height: cardHeight, width: layout.bookCardWidth }}>
+          <Spinner />
+        </Box>
+      );
+    }
+    if (state.data.length === 0) {
+      return (
+        <Box py={5}>
+          <Text color="inkMuted">Nothing found.</Text>
+        </Box>
+      );
+    }
+    return state.data
+      .slice(0, SHELF_SIZE)
       .map((video) => (
         <BookCard
           key={video.videoId}
           title={video.title}
           author={video.author}
           coverUri={video.thumbnailUrl}
+          coverFill="blur"
           onPress={() => void addVideo(video)}
           loading={addingId === video.videoId}
         />
       ));
+  };
+
+  return (
+    <Shelf title={genre.label} onSeeAll={onSeeAll}>
+      {renderBooks()}
+    </Shelf>
+  );
+};
+
+/**
+ * The review card: Dunkey, how many flashcards are due and the one yellow play
+ * button that starts the session. With nothing due it stays quiet: Dunkey and
+ * a short line, no button.
+ */
+const ReviewCard = () => {
+  const router = useRouter();
+  const { isKids, mascotSize } = useAudience();
+  const { streak } = useRewards();
+  const now = useNow();
+  const dueCards = useFlashcardStore((state) => dueCount(state.cards, now));
+  const hasDueCards = dueCards > 0;
+
+  const pickMood = (): Exclude<DunkeyMood, 'cheer'> => {
+    if (streak.isBroken) return 'sleepy';
+    return hasDueCards ? 'happy' : 'chill';
+  };
+  const dunkeyMood = pickMood();
+  const dunkeyLine = DUNKEY_LINES[dunkeyMood];
+  const dunkeySize = Math.round(mascotSize * CARD_MASCOT_SCALE);
+
+  if (!hasDueCards) {
+    return (
+      <Card row align="center" gap={3} style={styles.reviewCard}>
+        <Dunkey mood={dunkeyMood} size={dunkeySize} />
+        {isKids ? (
+          <Box flex>
+            <SpeechBubble text={dunkeyLine} />
+          </Box>
+        ) : (
+          <Text color="inkMuted" flex>
+            {dunkeyLine}
+          </Text>
+        )}
+      </Card>
+    );
   }
 
-  return shelf(genre.label, content, onSeeAll);
-}
+  return (
+    <Card gap={3} style={styles.reviewCard}>
+      {isKids && <SpeechBubble text={dunkeyLine} dunkeyAt="below" />}
+      <Box row align="center" gap={3}>
+        <Dunkey mood={dunkeyMood} size={dunkeySize} />
+        <View style={styles.texts}>
+          <Text variant="headline">{dueCards === 1 ? '1 card is waiting' : `${dueCards} cards are waiting`}</Text>
+          <Text variant="label" color="inkMuted">
+            {reviewMinutes(dueCards)} min · +{dueCards * XP.review} XP
+          </Text>
+        </View>
+        <IconButton
+          icon={Play}
+          variant="primary"
+          filled
+          onPress={() => router.navigate('/study')}
+          accessibilityLabel={dueCards === 1 ? 'Start review, 1 card' : `Start review, ${dueCards} cards`}
+        />
+      </Box>
+    </Card>
+  );
+};
 
-/** Home (Figma "Main" frame): greeting, genre chips, the books in progress and one row per genre. */
-export function HomeScreen() {
+/** Home: streak and level, the greeting, the review card, genre chips, the books in progress and one row per genre. */
+export const HomeScreen = () => {
   const router = useRouter();
   const bottomSpace = useBottomSpace();
   const books = useBooks();
   const progress = useProgressStore((state) => state.progress);
-  const cardCount = useFlashcardStore((state) => state.cards.length);
   const favoriteGenres = useSettingsStore((state) => state.favoriteGenres);
-  const [selected, setSelected] = useState<string>(ALL);
+  const learnerName = useSettingsStore((state) => state.learnerName);
+  const [selectedGenre, setSelectedGenre] = useState<string>(ALL);
 
   const genreKeys = favoriteGenres.length > 0 ? favoriteGenres : [...DEFAULT_GENRE_KEYS];
   const chipKeys = [ALL, ...genreKeys];
-  const shownGenres = selected === ALL ? genreKeys : [selected];
+  const shownGenres = selectedGenre === ALL ? genreKeys : [selectedGenre];
 
-  // Most recently listened first.
   const continueBooks = [...books].sort((a, b) => (progress[b.id]?.updatedAt ?? 0) - (progress[a.id]?.updatedAt ?? 0));
 
+  const timeLeftLabel = (book: Audiobook): string | undefined => {
+    const bookProgress = progress[book.id];
+    if (bookProgress?.finished) return 'Finished';
+    const leftSec = (bookProgress?.durationSec || book.durationSec) - (bookProgress?.positionSec ?? 0);
+    return leftSec > 0 ? `${formatDuration(leftSec)} left` : undefined;
+  };
+
   return (
-    <SafeAreaView edges={['top']} className="flex-1 bg-background">
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerClassName="gap-6 pt-2" contentContainerStyle={{ paddingBottom: bottomSpace }}>
-        <VStack className="gap-6 px-4">
-          <HStack className="items-start justify-between gap-3">
-            <Heading size="2xl" className="flex-1 pt-1 font-heading font-normal" accessibilityRole="header">
-              Good <Heading size="2xl" className="font-heading font-normal text-brand">{partOfDay(new Date().getHours())}</Heading>
-              {'\n'}What will you listen to today?
-            </Heading>
-            <Button size="icon" className="h-12 w-12 rounded-full" onPress={() => router.push('/import')} accessibilityLabel="Import from YouTube">
-              <ButtonIcon as={Plus} className="h-6 w-6" />
-            </Button>
-          </HStack>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="-mx-4" contentContainerClassName="gap-2 px-4">
-            {chipKeys.map((key) => (
-              <Button
-                key={key}
-                variant={key === selected ? 'default' : 'secondary'}
-                className="h-11 rounded-full px-5"
-                onPress={() => setSelected(key)}>
-                <ButtonText>{key === ALL ? 'All' : (genreByKey(key)?.label ?? key)}</ButtonText>
-              </Button>
+    <Screen safeBottom={false}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingBottom: bottomSpace }]}>
+        <Box gap={4} px={4}>
+          <Box row align="center" gap={2}>
+            <StreakChip />
+            <LevelChip />
+            <Box flex />
+            <IconButton icon={Plus} variant="primary" onPress={() => router.push('/import')} accessibilityLabel="Add a book" />
+          </Box>
+          <Text variant="title" accessibilityRole="header">
+            {learnerName ? `Salam ${learnerName}, what will you listen to today?` : 'Salam, what will you listen to today?'}
+          </Text>
+        </Box>
+
+        <ReviewCard />
+
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+          {chipKeys.map((key) => (
+            <Chip key={key} label={key === ALL ? 'All' : (genreByKey(key)?.label ?? key)} active={key === selectedGenre} onPress={() => setSelectedGenre(key)} />
+          ))}
+        </ScrollView>
+
+        {selectedGenre === ALL && continueBooks.length > 0 && (
+          <Shelf title="Continue listening" onSeeAll={() => router.push('/library')}>
+            {continueBooks.slice(0, SHELF_SIZE).map((book) => (
+              <BookCard
+                key={book.id}
+                title={book.title}
+                author={book.author}
+                coverUri={coverService.resolveUri(book)}
+                coverFill={coverService.isThumbnail(book) ? 'blur' : 'crop'}
+                progress={progressRatio(progress[book.id]?.positionSec ?? 0, progress[book.id]?.durationSec ?? 0)}
+                progressLabel={timeLeftLabel(book)}
+                onPress={() => router.navigate({ pathname: '/book/[id]', params: { id: book.id } })}
+              />
             ))}
-          </ScrollView>
-        </VStack>
-
-        {/* Shortcut to the flashcard study game, shown once there are cards. */}
-        {selected === ALL && cardCount > 0 ? (
-          <Pressable
-            onPress={() => router.navigate('/study')}
-            accessibilityLabel={`Study your ${cardCount} flashcards`}
-            className="mx-4 flex-row items-center gap-3 rounded-2xl bg-bar p-4 data-[active=true]:opacity-85">
-            <VStack className="flex-1 gap-0.5">
-              <Heading size="md" className="font-heading font-normal text-bar-foreground">
-                Study your flashcards
-              </Heading>
-              <Text size="sm" className="text-bar-muted">
-                {cardCount} {cardCount === 1 ? 'card' : 'cards'} · swipe to learn
-              </Text>
-            </VStack>
-            <Box className="h-11 w-11 items-center justify-center rounded-full bg-brand">
-              <Icon as={Play} size="lg" className="text-brand-foreground" />
-            </Box>
-          </Pressable>
-        ) : null}
-
-        {selected === ALL && continueBooks.length > 0
-          ? shelf(
-              'Continue listening',
-              continueBooks.slice(0, 10).map((book) => (
-                <BookCard
-                  key={book.id}
-                  title={book.title}
-                  author={book.author}
-                  coverUri={coverService.resolveUri(book)}
-                  progress={progressRatio(progress[book.id]?.positionSec ?? 0, progress[book.id]?.durationSec ?? 0)}
-                  onPress={() => router.navigate({ pathname: '/book/[id]', params: { id: book.id } })}
-                />
-              )),
-              () => router.push('/library'),
-            )
-          : null}
+          </Shelf>
+        )}
 
         {shownGenres.map((key) => (
           <GenreShelf key={key} genreKey={key} onSeeAll={() => router.push({ pathname: '/search', params: { genre: key } })} />
         ))}
       </ScrollView>
-    </SafeAreaView>
+    </Screen>
   );
-}
+};

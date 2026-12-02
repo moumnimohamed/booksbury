@@ -7,7 +7,7 @@ import type { Audiobook } from '@/types/audiobook';
  * Starts a book and slides up the player, like Spotify. A book without audio
  * opens its page instead, which offers to attach audio.
  */
-export function usePlayBook() {
+export const usePlayBook = () => {
   const router = useRouter();
 
   return (book: Audiobook, positionSec?: number): void => {
@@ -18,4 +18,4 @@ export function usePlayBook() {
     void playerService.open(book.id, { autoplay: true, positionSec });
     router.navigate('/player');
   };
-}
+};

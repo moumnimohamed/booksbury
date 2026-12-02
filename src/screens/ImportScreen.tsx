@@ -1,81 +1,77 @@
 import { useLocalSearchParams } from 'expo-router';
-import { Link, X } from 'lucide-react-native';
+import Link from 'lucide-react-native/icons/link';
 import { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet } from 'react-native';
 
 import { Cover } from '@/components/audiobook/Cover';
-import { Box } from '@/components/ui/box';
-import { Button, ButtonIcon, ButtonSpinner, ButtonText } from '@/components/ui/button';
-import { Heading } from '@/components/ui/heading';
-import { HStack } from '@/components/ui/hstack';
-import { Input, InputField, InputIcon, InputSlot } from '@/components/ui/input';
-import { SafeAreaView } from '@/components/ui/safe-area-view';
-import { ScrollView } from '@/components/ui/scroll-view';
-import { Text } from '@/components/ui/text';
-import { VStack } from '@/components/ui/vstack';
+import { Box } from '@/components/ui/Box';
+import { Button } from '@/components/ui/Button';
+import { Screen } from '@/components/ui/Screen';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { Text } from '@/components/ui/Text';
+import { TextField } from '@/components/ui/TextField';
 import { useAddVideo } from '@/hooks/useAddVideo';
 import { useAsyncTask } from '@/hooks/useAsyncTask';
 import { supportsLocalFiles } from '@/services/audio/audioSourceService';
+import { abandonImport } from '@/services/import/abandonImport';
 import { bookIdForVideo, importService } from '@/services/import/importService';
 import { useAudioDownloadStore } from '@/store/audioDownloadStore';
-import { useLibraryStore } from '@/store/libraryStore';
 import { useTranscriptStore } from '@/store/transcriptStore';
+import { space } from '@/theme/tokens';
 import type { VideoMetadata } from '@/types/youtube';
 import { parseChapters } from '@/utils/chapterParser';
 import { formatDuration } from '@/utils/time';
 
-import { useGoBack } from './book/useGoBack';
-
-/** Drops what an import produced when the user leaves without saving. */
-function abandonImport(bookId: string): void {
-  if (useLibraryStore.getState().books[bookId]) return;
-  useAudioDownloadStore.getState().cancel(bookId);
-  useAudioDownloadStore.getState().discardStaged(bookId);
-  useTranscriptStore.getState().forget(bookId);
-}
+const styles = StyleSheet.create({
+  content: { gap: space[5], paddingHorizontal: space[4], paddingBottom: space[5] },
+});
 
 /** One quiet line under the button about the audio being fetched. */
-function AudioStatus({ bookId }: { bookId: string }) {
-  const progress = useAudioDownloadStore((state) => state.active[bookId]);
-  const staged = useAudioDownloadStore((state) => !!state.staged[bookId]);
-  const error = useAudioDownloadStore((state) => state.errors[bookId]);
-  let text: string | null = null;
-  if (error) text = error;
-  else if (staged) text = 'Audio ready';
-  else if (progress) {
-    text = progress.totalBytes > 0 ? `Downloading audio, ${Math.round((progress.receivedBytes / progress.totalBytes) * 100)}%` : 'Finding the audio';
-  }
+const AudioStatus = ({ bookId }: { bookId: string }) => {
+  const downloadProgress = useAudioDownloadStore((state) => state.activeDownloads[bookId]);
+  const isAudioStaged = useAudioDownloadStore((state) => !!state.stagedAudio[bookId]);
+  const downloadError = useAudioDownloadStore((state) => state.downloadErrors[bookId]);
+
+  const statusText = (): string | null => {
+    if (downloadError) return downloadError;
+    if (isAudioStaged) return 'Audio ready';
+    if (!downloadProgress) return null;
+    if (downloadProgress.totalBytes <= 0) return 'Finding the audio';
+    return `Downloading audio, ${Math.round((downloadProgress.receivedBytes / downloadProgress.totalBytes) * 100)}%`;
+  };
+
+  const text = statusText();
   if (!text) return null;
   return (
-    <Text size="sm" className={`text-center ${error ? 'text-destructive' : 'text-muted-foreground'}`}>
+    <Text variant="caption" color={downloadError ? 'danger' : 'inkMuted'} align="center">
       {text}
     </Text>
   );
-}
+};
 
 /**
  * Import from a YouTube link: find the video, show it, add it. The audio
  * download and the text start as soon as the video is found, and are dropped
  * when leaving without adding.
  */
-export function ImportScreen() {
-  const goBack = useGoBack();
+export const ImportScreen = () => {
   const params = useLocalSearchParams<{ url?: string }>();
   const { state, run, reset } = useAsyncTask<VideoMetadata>();
   const { addVideo, isInLibrary } = useAddVideo();
-  const [url, setUrl] = useState(params.url ?? '');
-  const [saving, setSaving] = useState(false);
+  const [videoUrl, setVideoUrl] = useState(params.url ?? '');
+  const [isSaving, setIsSaving] = useState(false);
 
   const video = state.status === 'success' ? state.data : null;
   const chapters = video ? parseChapters(video.description, video.durationSec) : [];
-  const alreadyAdded = video ? isInLibrary(video.videoId) : false;
-  const pendingBookId = video && !alreadyAdded ? bookIdForVideo(video.videoId) : null;
+  const isAlreadyAdded = video ? isInLibrary(video.videoId) : false;
+  const pendingBookId = video && !isAlreadyAdded ? bookIdForVideo(video.videoId) : null;
 
   useEffect(() => {
     if (!pendingBookId) return;
     return () => abandonImport(pendingBookId);
   }, [pendingBookId]);
 
-  const fetchVideo = async (link: string): Promise<void> => {
+  const handleFetchVideo = async (link: string): Promise<void> => {
     const result = await run((signal) => importService.fetchVideo(link, signal));
     if (!result || isInLibrary(result.videoId)) return;
     const bookId = bookIdForVideo(result.videoId);
@@ -87,90 +83,84 @@ export function ImportScreen() {
 
   // A link pasted in Search arrives here already filled in.
   useEffect(() => {
-    if (params.url) void fetchVideo(params.url);
+    if (params.url) void handleFetchVideo(params.url);
     // Runs once for the link the screen was opened with.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const save = async (): Promise<void> => {
+  const handleChangeUrl = (value: string): void => {
+    setVideoUrl(value);
+    if (state.status !== 'idle') reset();
+  };
+
+  const handleSave = async (): Promise<void> => {
     if (!video) return;
-    setSaving(true);
+    setIsSaving(true);
     try {
       await addVideo(video, video.description, { replace: true });
     } finally {
-      setSaving(false);
+      setIsSaving(false);
     }
   };
 
+  const detailParts: string[] = [];
+  if (video && video.durationSec > 0) detailParts.push(formatDuration(video.durationSec));
+  if (chapters.length > 1) detailParts.push(`${chapters.length} chapters`);
+  const videoDetails = detailParts.join(' · ');
+  const saveLabel = isAlreadyAdded ? 'Open book' : 'Add to library';
+
   return (
-    <SafeAreaView className="flex-1 bg-background">
-      <HStack className="items-center gap-3 px-4 pb-4 pt-2">
-        <Button size="icon" variant="secondary" className="h-12 w-12 rounded-full" onPress={goBack} accessibilityLabel="Close">
-          <ButtonIcon as={X} className="h-6 w-6" />
-        </Button>
-        <Text className="flex-1 text-center font-label" accessibilityRole="header">
-          Add a book
-        </Text>
-        <Box className="w-12" />
-      </HStack>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="gap-6 px-4 pb-6">
-        <VStack className="gap-1">
-          <Input className="h-12 rounded-full border-0 bg-secondary px-2" isInvalid={state.status === 'error'}>
-            <InputSlot className="pl-2">
-              <InputIcon as={Link} />
-            </InputSlot>
-            <InputField
-              value={url}
-              onChangeText={(value) => {
-                setUrl(value);
-                if (state.status !== 'idle') reset();
-              }}
-              placeholder="Paste a YouTube link"
-              accessibilityLabel="YouTube link"
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoFocus={!params.url}
-              keyboardType="url"
-              returnKeyType="go"
-              onSubmitEditing={() => void fetchVideo(url)}
-            />
-          </Input>
-          {state.status === 'error' ? (
-            <Text size="sm" className="px-4 text-destructive">
-              {state.error}
-            </Text>
-          ) : null}
-        </VStack>
+    <Screen header={<ScreenHeader leading="close" title="Add a book" />}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+        <TextField
+          pill
+          icon={Link}
+          value={videoUrl}
+          onChangeText={handleChangeUrl}
+          placeholder="Paste a YouTube link"
+          accessibilityLabel="YouTube link"
+          errorText={state.status === 'error' ? state.error : null}
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoFocus={!params.url}
+          keyboardType="url"
+          returnKeyType="go"
+          onSubmitEditing={() => void handleFetchVideo(videoUrl)}
+        />
 
         {video ? (
-          <VStack className="gap-6">
+          <Box gap={5}>
             <Cover uri={video.thumbnailUrl} aspectRatio={16 / 9} />
-            <VStack className="items-center gap-1">
-              <Heading size="xl" className="text-center font-heading font-normal" numberOfLines={3}>
+            <Box align="center" gap={1}>
+              <Text variant="title" align="center" numberOfLines={3}>
                 {video.title}
-              </Heading>
-              <Text className="text-center">{video.author}</Text>
-              <Text size="sm" className="text-center text-muted-foreground">
-                {[video.durationSec > 0 ? formatDuration(video.durationSec) : null, chapters.length > 1 ? `${chapters.length} chapters` : null]
-                  .filter(Boolean)
-                  .join(' · ')}
               </Text>
-            </VStack>
-            <VStack className="gap-2">
-              <Button size="lg" className="h-12 rounded-full" isDisabled={saving} onPress={() => void save()}>
-                {saving ? <ButtonSpinner /> : null}
-                <ButtonText>{alreadyAdded ? 'Open book' : 'Add to library'}</ButtonText>
-              </Button>
-              {pendingBookId ? <AudioStatus bookId={pendingBookId} /> : null}
-            </VStack>
-          </VStack>
+              <Text color="inkMuted" align="center">
+                {video.author}
+              </Text>
+              {!!videoDetails && (
+                <Text variant="caption" color="inkSubtle" align="center">
+                  {videoDetails}
+                </Text>
+              )}
+            </Box>
+            <Box gap={2}>
+              <Button variant="primary" full label={saveLabel} loading={isSaving} onPress={() => void handleSave()} />
+              {!!pendingBookId && <AudioStatus bookId={pendingBookId} />}
+            </Box>
+          </Box>
         ) : (
-          <Button size="lg" className="h-12 rounded-full" isDisabled={url.trim().length === 0 || state.status === 'loading'} onPress={() => void fetchVideo(url)}>
-            {state.status === 'loading' ? <ButtonSpinner /> : null}
-            <ButtonText>Find video</ButtonText>
-          </Button>
+          // Ink, so the one yellow button of this screen stays "Add to library".
+          <Button
+            variant="ink"
+            full
+            label="Find video"
+            loading={state.status === 'loading'}
+            disabled={videoUrl.trim().length === 0}
+            onPress={() => void handleFetchVideo(videoUrl)}
+          />
         )}
       </ScrollView>
-    </SafeAreaView>
+    </Screen>
   );
-}
+};

@@ -12,7 +12,7 @@ type ConfirmOptions = {
  * accept. Uses the native alert on devices and the browser dialog on web,
  * where React Native's alert does nothing.
  */
-export function confirmDestructive({ title, message, confirmLabel }: ConfirmOptions): Promise<boolean> {
+export const confirmDestructive = ({ title, message, confirmLabel }: ConfirmOptions): Promise<boolean> => {
   if (Platform.OS === 'web') {
     return Promise.resolve(globalThis.confirm(`${title}\n\n${message}`));
   }
@@ -27,4 +27,4 @@ export function confirmDestructive({ title, message, confirmLabel }: ConfirmOpti
       { cancelable: true, onDismiss: () => resolve(false) },
     );
   });
-}
+};

@@ -18,7 +18,7 @@ const RANGE_JOIN_SEC = 0.5;
 const NOISE = /^(\[[^\]]*\]|\([^)]*\)|[♪♫\s.]*)$/;
 
 /** Turns whisper segments of a window into transcript segments on the book's timeline. */
-export function toTranscriptSegments(segments: WhisperSegment[], offsetSec: number): TranscriptSegment[] {
+export const toTranscriptSegments = (segments: WhisperSegment[], offsetSec: number): TranscriptSegment[] => {
   const result: TranscriptSegment[] = [];
   for (const segment of segments) {
     const text = segment.text.replace(/\s+/g, ' ').trim();
@@ -28,17 +28,17 @@ export function toTranscriptSegments(segments: WhisperSegment[], offsetSec: numb
     result.push({ startSec: round(startSec), durationSec: round(endSec - startSec), text });
   }
   return result;
-}
+};
 
 /** Adds the segments of a new window to the ones already known, in time order. */
-export function mergeSegments(existing: TranscriptSegment[], incoming: TranscriptSegment[]): TranscriptSegment[] {
+export const mergeSegments = (existing: TranscriptSegment[], incoming: TranscriptSegment[]): TranscriptSegment[] => {
   const seen = new Set(existing.map((segment) => segment.startSec));
   const fresh = incoming.filter((segment) => !seen.has(segment.startSec));
   return [...existing, ...fresh].sort((a, b) => a.startSec - b.startSec);
-}
+};
 
 /** Adds a range and merges overlapping or touching ones. */
-export function addRange(ranges: Range[], range: Range): Range[] {
+export const addRange = (ranges: Range[], range: Range): Range[] => {
   const all = [...ranges, range].filter(([start, end]) => end > start).sort((a, b) => a[0] - b[0]);
   const merged: Range[] = [];
   for (const [start, end] of all) {
@@ -50,26 +50,26 @@ export function addRange(ranges: Range[], range: Range): Range[] {
     }
   }
   return merged;
-}
+};
 
 /** Total seconds covered by the ranges. */
-export function coveredSec(ranges: Range[]): number {
+export const coveredSec = (ranges: Range[]): number => {
   return ranges.reduce((total, [start, end]) => total + (end - start), 0);
-}
+};
 
 /**
  * The next stretch of audio to transcribe: the first uncovered window at or
  * after `fromSec` (where the listener is), then wrapping to the beginning.
  * Returns `null` once everything up to `totalSec` is covered.
  */
-export function nextWindow(ranges: Range[], fromSec: number, totalSec: number, windowSec: number): AudioWindow | null {
+export const nextWindow = (ranges: Range[], fromSec: number, totalSec: number, windowSec: number): AudioWindow | null => {
   if (totalSec <= 0 || windowSec <= 0) return null;
   const sorted = addRange(ranges, [0, 0]);
   const start = Math.min(Math.max(0, fromSec), totalSec);
   return gapFrom(sorted, start, totalSec, windowSec) ?? gapFrom(sorted, 0, totalSec, windowSec);
-}
+};
 
-function gapFrom(ranges: Range[], fromSec: number, totalSec: number, windowSec: number): AudioWindow | null {
+const gapFrom = (ranges: Range[], fromSec: number, totalSec: number, windowSec: number): AudioWindow | null => {
   let position = fromSec;
   for (const [start, end] of ranges) {
     if (end <= position) continue;
@@ -82,6 +82,6 @@ function gapFrom(ranges: Range[], fromSec: number, totalSec: number, windowSec: 
   }
   if (totalSec - position <= RANGE_JOIN_SEC) return null;
   return { startSec: position, durationSec: Math.min(windowSec, totalSec - position) };
-}
+};
 
 const round = (value: number): number => Math.round(value * 100) / 100;

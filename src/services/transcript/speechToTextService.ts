@@ -43,7 +43,7 @@ export class SpeechToTextError extends Error {
 
 export const canTranscribeOnDevice = isAudioWindowAvailable;
 
-function emptyTranscript(book: Audiobook, language: string): Transcript {
+const emptyTranscript = (book: Audiobook, language: string): Transcript => {
   return {
     source: 'whisper',
     videoId: book.videoId,
@@ -54,10 +54,10 @@ function emptyTranscript(book: Audiobook, language: string): Transcript {
     coveredRanges: [],
     extractedAt: Date.now(),
   };
-}
+};
 
 /** Waits until the app is in the foreground again. Whisper needs the CPU the OS takes away in the background. */
-function untilForeground(signal: AbortSignal): Promise<void> {
+const untilForeground = (signal: AbortSignal): Promise<void> => {
   if (AppState.currentState === 'active') return Promise.resolve();
   return new Promise((resolve) => {
     const subscription = AppState.addEventListener('change', (state) => {
@@ -67,7 +67,7 @@ function untilForeground(signal: AbortSignal): Promise<void> {
       }
     });
   });
-}
+};
 
 /**
  * On-device speech-to-text with Whisper (whisper.rn), for books without

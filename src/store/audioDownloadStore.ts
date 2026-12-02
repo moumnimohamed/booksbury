@@ -11,14 +11,14 @@ export type DownloadTarget = { id: string; videoId: string; title: string };
 
 type AudioDownloadState = {
   /** Books whose audio is being downloaded, with the bytes received so far. */
-  active: Record<string, DownloadProgress>;
+  activeDownloads: Record<string, DownloadProgress>;
   /**
    * Finished downloads of books that are not in the library yet (an import
    * that has not been saved). Attached when the book is saved.
    */
-  staged: Record<string, AudioSource>;
+  stagedAudio: Record<string, AudioSource>;
   /** Last error per book, cleared by the next attempt. */
-  errors: Record<string, string>;
+  downloadErrors: Record<string, string>;
 };
 
 type AudioDownloadActions = {
@@ -48,9 +48,9 @@ const controllers = new Map<string, AbortController>();
  * the page that started them. They stop when the app is closed.
  */
 export const useAudioDownloadStore = create<AudioDownloadState & AudioDownloadActions>()((set, get) => ({
-  active: {},
-  staged: {},
-  errors: {},
+  activeDownloads: {},
+  stagedAudio: {},
+  downloadErrors: {},
 
   start: async (input) => {
     const target = typeof input === 'string' ? useLibraryStore.getState().books[input] : input;
@@ -60,14 +60,14 @@ export const useAudioDownloadStore = create<AudioDownloadState & AudioDownloadAc
     const controller = new AbortController();
     controllers.set(bookId, controller);
     set((state) => ({
-      active: { ...state.active, [bookId]: { receivedBytes: 0, totalBytes: 0 } },
-      errors: without(state.errors, bookId),
+      activeDownloads: { ...state.activeDownloads, [bookId]: { receivedBytes: 0, totalBytes: 0 } },
+      downloadErrors: without(state.downloadErrors, bookId),
     }));
 
     try {
       const source = await audioSourceService.downloadFromYouTube(
         target,
-        (progress) => set((state) => ({ active: { ...state.active, [bookId]: progress } })),
+        (progress) => set((state) => ({ activeDownloads: { ...state.activeDownloads, [bookId]: progress } })),
         controller.signal,
       );
       if (controller.signal.aborted) {
@@ -79,15 +79,15 @@ export const useAudioDownloadStore = create<AudioDownloadState & AudioDownloadAc
         await playerService.reloadIfLoaded(bookId);
       } else {
         get().discardStaged(bookId);
-        set((state) => ({ staged: { ...state.staged, [bookId]: source } }));
+        set((state) => ({ stagedAudio: { ...state.stagedAudio, [bookId]: source } }));
       }
     } catch (error) {
       if (controller.signal.aborted) return;
       const message = error instanceof Error ? error.message : 'The audio could not be downloaded.';
-      set((state) => ({ errors: { ...state.errors, [bookId]: message } }));
+      set((state) => ({ downloadErrors: { ...state.downloadErrors, [bookId]: message } }));
     } finally {
       controllers.delete(bookId);
-      set((state) => ({ active: without(state.active, bookId) }));
+      set((state) => ({ activeDownloads: without(state.activeDownloads, bookId) }));
     }
   },
 
@@ -96,15 +96,15 @@ export const useAudioDownloadStore = create<AudioDownloadState & AudioDownloadAc
   },
 
   takeStaged: (bookId) => {
-    const source = get().staged[bookId] ?? null;
-    if (source) set((state) => ({ staged: without(state.staged, bookId) }));
+    const source = get().stagedAudio[bookId] ?? null;
+    if (source) set((state) => ({ stagedAudio: without(state.stagedAudio, bookId) }));
     return source;
   },
 
   discardStaged: (bookId) => {
-    const source = get().staged[bookId];
+    const source = get().stagedAudio[bookId];
     if (!source) return;
     audioSourceService.discard(source);
-    set((state) => ({ staged: without(state.staged, bookId) }));
+    set((state) => ({ stagedAudio: without(state.stagedAudio, bookId) }));
   },
 }));

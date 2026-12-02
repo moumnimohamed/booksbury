@@ -1,26 +1,22 @@
+import { space } from '@/theme/tokens';
+
 /**
- * Sizes that code needs as numbers (layout maths, animations, gestures).
- * Everything else is a Tailwind class on the gluestack components.
+ * Sizes that code needs as numbers (layout maths, gestures) and that are not
+ * design tokens. Tokens (spacing, radius, type, touch sizes) are in
+ * src/theme/tokens.ts.
  */
 export const layout = {
-  /** Floating tab bar: height, distance from the sides, gap above it. */
-  tabBarHeight: 72,
-  tabBarSide: 16,
-  tabBarGap: 8,
+  /** Floating glass tab bar: height, distance from the sides, gap above it. */
+  tabBarHeight: 64,
+  tabBarSide: space[4],
+  tabBarGap: space[2],
   miniPlayerHeight: 64,
-  /** Book card on Home: 160 by 235 cover (Figma). */
+  /** Book card on Home and Search: a tall cover (160 by 235). */
   bookCardWidth: 148,
   coverAspectRatio: 160 / 235,
-  /** Cover over the vinyl record on the player. */
-  playerCoverWidth: 176,
-  playerCoverAspectRatio: 176 / 259,
-  recordSize: 264,
-  /** Waveform bars. */
-  waveformHeight: 44,
-  waveformBarWidth: 2,
-  waveformBarGap: 2,
-  /** Fade above the player controls on the reader. */
-  bottomFade: 96,
+  /** Scrubber of the audio player: track height and thumb diameter. */
+  scrubberTrack: 4,
+  scrubberThumb: 14,
   /** Width of the action revealed by swiping a list row. */
   swipeAction: 88,
 } as const;

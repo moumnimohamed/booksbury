@@ -31,10 +31,10 @@ type AddOptions = {
  */
 const inFlight = new Set<string>();
 
-export function useAddVideo() {
+export const useAddVideo = () => {
   const router = useRouter();
   /** The video this screen is adding, to show a spinner on its card. */
-  const [addingId, setAddingId] = useState<string | null>(null);
+  const [addingVideoId, setAddingVideoId] = useState<string | null>(null);
 
   const isInLibrary = (videoId: string): boolean =>
     bookIdForVideo(videoId) in useLibraryStore.getState().books;
@@ -42,7 +42,7 @@ export function useAddVideo() {
   const addVideo = async (video: VideoMetadata, description?: string, options: AddOptions = {}): Promise<void> => {
     if (inFlight.has(video.videoId)) return;
     inFlight.add(video.videoId);
-    setAddingId(video.videoId);
+    setAddingVideoId(video.videoId);
     try {
       const id = bookIdForVideo(video.videoId);
       const library = useLibraryStore.getState();
@@ -64,9 +64,9 @@ export function useAddVideo() {
       }
     } finally {
       inFlight.delete(video.videoId);
-      setAddingId(null);
+      setAddingVideoId(null);
     }
   };
 
-  return { addVideo, isInLibrary, addingId };
-}
+  return { addVideo, isInLibrary, addingId: addingVideoId };
+};

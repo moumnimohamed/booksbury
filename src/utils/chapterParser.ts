@@ -27,15 +27,15 @@ const LIST_MARKER = /^\s*(?:\d{1,3}\s*[.)\]:-]?|[-–—•*·>#]+)?\s*$/;
 
 type Candidate = { startSec: number; title: string };
 
-function toSeconds(match: RegExpExecArray): number {
+const toSeconds = (match: RegExpExecArray): number => {
   const [, , hours, hMinutes, hSeconds, minutes, seconds] = match;
   if (hours !== undefined) {
     return Number(hours) * 3600 + Number(hMinutes) * 60 + Number(hSeconds);
   }
   return Number(minutes) * 60 + Number(seconds);
-}
+};
 
-function cleanTitle(raw: string): string {
+const cleanTitle = (raw: string): string => {
   let title = raw.replace(TIMESTAMP_GLOBAL, '$1 ');
   let previous = '';
   while (previous !== title) {
@@ -44,9 +44,9 @@ function cleanTitle(raw: string): string {
   }
   // Brackets that only wrapped a timestamp are left empty: remove them.
   return title.replace(/[([{]\s*[)\]}]/g, ' ').replace(/\s{2,}/g, ' ').trim();
-}
+};
 
-function parseLine(line: string): Candidate | null {
+const parseLine = (line: string): Candidate | null => {
   const match = TIMESTAMP.exec(line);
   if (!match) return null;
 
@@ -60,9 +60,9 @@ function parseLine(line: string): Candidate | null {
   const title = [beforeTitle, afterTitle].filter((part) => part.length > 0).join(' ');
 
   return { startSec: toSeconds(match), title };
-}
+};
 
-function buildChapters(candidates: Candidate[], totalDurationSec: number): Chapter[] {
+const buildChapters = (candidates: Candidate[], totalDurationSec: number): Chapter[] => {
   return candidates.map((candidate, index) => {
     const next = candidates[index + 1];
     const endSec = next ? next.startSec : Math.max(totalDurationSec, candidate.startSec);
@@ -75,11 +75,11 @@ function buildChapters(candidates: Candidate[], totalDurationSec: number): Chapt
       durationSec: endSec - candidate.startSec,
     };
   });
-}
+};
 
-export function singleChapter(totalDurationSec: number, title = FULL_BOOK_TITLE): Chapter[] {
+export const singleChapter = (totalDurationSec: number, title = FULL_BOOK_TITLE): Chapter[] => {
   return buildChapters([{ startSec: 0, title }], Math.max(0, totalDurationSec));
-}
+};
 
 /**
  * Turns the timestamps of a description into chapters. Falls back to a single
@@ -87,7 +87,7 @@ export function singleChapter(totalDurationSec: number, title = FULL_BOOK_TITLE)
  *
  * @param totalDurationSec Total length in seconds, or `0` when unknown.
  */
-export function parseChapters(description: string, totalDurationSec: number): Chapter[] {
+export const parseChapters = (description: string, totalDurationSec: number): Chapter[] => {
   const duration = Number.isFinite(totalDurationSec) && totalDurationSec > 0 ? totalDurationSec : 0;
   const candidates: Candidate[] = [];
 
@@ -110,10 +110,10 @@ export function parseChapters(description: string, totalDurationSec: number): Ch
   }
 
   return buildChapters(candidates, duration);
-}
+};
 
 /** Recomputes end times once the real duration is known (or has changed). */
-export function applyDuration(chapters: Chapter[], totalDurationSec: number): Chapter[] {
+export const applyDuration = (chapters: Chapter[], totalDurationSec: number): Chapter[] => {
   if (!(totalDurationSec > 0)) return chapters;
   const kept = chapters.filter((chapter) => chapter.startSec < totalDurationSec);
   const source = kept.length > 0 ? kept : chapters.slice(0, 1);
@@ -121,10 +121,10 @@ export function applyDuration(chapters: Chapter[], totalDurationSec: number): Ch
     source.map(({ startSec, title }) => ({ startSec, title })),
     totalDurationSec,
   );
-}
+};
 
 /** Index of the chapter playing at `positionSec`. */
-export function findChapterIndex(chapters: readonly Chapter[], positionSec: number): number {
+export const findChapterIndex = (chapters: readonly Chapter[], positionSec: number): number => {
   let low = 0;
   let high = chapters.length - 1;
   let found = 0;
@@ -138,4 +138,4 @@ export function findChapterIndex(chapters: readonly Chapter[], positionSec: numb
     }
   }
   return found;
-}
+};

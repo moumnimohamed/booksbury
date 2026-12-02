@@ -1,8 +1,9 @@
 import { create } from 'zustand';
 
 import { audioSourceService } from '@/services/audio/audioSourceService';
-import { coverService } from '@/services/cover/coverService';
+import { coverService, withRetry } from '@/services/cover/coverService';
 import { libraryRepository } from '@/services/storage/libraryRepository';
+import { useSettingsStore } from '@/store/settingsStore';
 import type { Audiobook, AudioSource, BookCover, Chapter } from '@/types/audiobook';
 import { applyDuration } from '@/utils/chapterParser';
 
@@ -10,7 +11,9 @@ type LibraryState = {
   /** Book ids, most recently added first. */
   order: string[];
   books: Record<string, Audiobook>;
-  hydrated: boolean;
+  isHydrated: boolean;
+  /** Books whose cover is being generated. */
+  paintingCovers: Record<string, true>;
 };
 
 type LibraryActions = {
@@ -21,6 +24,11 @@ type LibraryActions = {
   setAudioSource: (id: string, source: AudioSource | null) => Promise<void>;
   setChapters: (id: string, description: string, chapters: Chapter[]) => Promise<void>;
   setCover: (id: string, cover: BookCover | null) => Promise<void>;
+  /**
+   * Generates a cover from the title and author and shows it instead of the
+   * video thumbnail. Resolves with an error message, or `null` when it worked.
+   */
+  generateCover: (id: string) => Promise<string | null>;
   /** Called by the player once the real length of the audio is known. */
   setDuration: (id: string, durationSec: number) => Promise<void>;
   clear: () => void;
@@ -38,15 +46,16 @@ export const useLibraryStore = create<LibraryState & LibraryActions>()((set, get
   return {
     order: [],
     books: {},
-    hydrated: false,
+    isHydrated: false,
+    paintingCovers: {},
 
     hydrate: async () => {
       try {
         const snapshot = await libraryRepository.load();
-        set({ ...snapshot, hydrated: true });
+        set({ ...snapshot, isHydrated: true });
       } catch {
         // Start with an empty library instead of blocking the app.
-        set({ hydrated: true });
+        set({ isHydrated: true });
       }
     },
 
@@ -89,6 +98,30 @@ export const useLibraryStore = create<LibraryState & LibraryActions>()((set, get
       const previous = get().books[id]?.cover;
       await patch(id, { cover });
       if (previous && previous.fileName !== cover?.fileName) coverService.discard(previous);
+    },
+
+    generateCover: async (id) => {
+      const book = get().books[id];
+      if (!book || get().paintingCovers[id]) return null;
+      set((state) => ({ paintingCovers: { ...state.paintingCovers, [id]: true } }));
+      try {
+        const cover = await withRetry(() => coverService.paintBookCover(book, useSettingsStore.getState().kidsMode));
+        // The book may have been deleted while its cover was being painted.
+        if (!get().books[id]) {
+          coverService.discard(cover);
+          return null;
+        }
+        await get().setCover(id, cover);
+        return null;
+      } catch (error) {
+        return error instanceof Error && error.message ? error.message : 'The cover could not be generated.';
+      } finally {
+        set((state) => {
+          const paintingCovers = { ...state.paintingCovers };
+          delete paintingCovers[id];
+          return { paintingCovers };
+        });
+      }
     },
 
     setDuration: async (id, durationSec) => {

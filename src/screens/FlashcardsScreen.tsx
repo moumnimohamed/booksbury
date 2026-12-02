@@ -1,163 +1,243 @@
 import { useRouter } from 'expo-router';
-import { Ellipsis, Globe, ImagePlus, Pause, Pencil, Play, Trash2, Type } from 'lucide-react-native';
+import Clock from 'lucide-react-native/icons/clock';
+import Ellipsis from 'lucide-react-native/icons/ellipsis';
+import Globe from 'lucide-react-native/icons/globe';
+import GraduationCap from 'lucide-react-native/icons/graduation-cap';
+import ImagePlus from 'lucide-react-native/icons/image-plus';
+import Languages from 'lucide-react-native/icons/languages';
+import Pencil from 'lucide-react-native/icons/pencil';
+import Trash2 from 'lucide-react-native/icons/trash-2';
+import Volume2 from 'lucide-react-native/icons/volume-2';
+import VolumeX from 'lucide-react-native/icons/volume-x';
 import { useEffect, useState } from 'react';
-import { FlatList } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 
 import { Cover } from '@/components/audiobook/Cover';
-import { Box } from '@/components/ui/box';
-import { Center } from '@/components/ui/center';
-import { Heading } from '@/components/ui/heading';
-import { HStack } from '@/components/ui/hstack';
-import { Icon } from '@/components/ui/icon';
-import { Menu, MenuItem, MenuItemLabel } from '@/components/ui/menu';
-import { Pressable } from '@/components/ui/pressable';
-import { Spinner } from '@/components/ui/spinner';
-import { Text } from '@/components/ui/text';
+import { Dunkey } from '@/components/mascot/Dunkey';
+import { Box } from '@/components/ui/Box';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { Divider } from '@/components/ui/Divider';
+import { Icon } from '@/components/ui/Icon';
+import { IconButton } from '@/components/ui/IconButton';
+import { Menu } from '@/components/ui/Menu';
+import { Spinner } from '@/components/ui/Spinner';
+import { Tag } from '@/components/ui/Tag';
+import { Tap } from '@/components/ui/Tap';
+import { Text } from '@/components/ui/Text';
+import { useAudience } from '@/hooks/useAudience';
 import { useBottomSpace } from '@/hooks/useBottomSpace';
-import { useThemeColor } from '@/hooks/useThemeColor';
+import { useNow } from '@/hooks/useNow';
 import { coverService } from '@/services/cover/coverService';
 import { languageName } from '@/services/translation/translationService';
 import { useFlashcardStore } from '@/store/flashcardStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useSpeechStore } from '@/store/speechStore';
 import { useTranscriptStore } from '@/store/transcriptStore';
+import { radius, space } from '@/theme/tokens';
 import type { Flashcard } from '@/types/flashcard';
 import { confirmDestructive } from '@/utils/confirm';
+import { dueCount } from '@/utils/srs';
+
+const styles = StyleSheet.create({
+  list: { gap: space[3], paddingHorizontal: space[4] },
+  columns: { gap: space[3] },
+  // Inside the card's 1px border, so the photo follows its corners without clipping the card's shadow.
+  clip: { flex: 1, overflow: 'hidden', borderRadius: radius.lg - 1 },
+  photo: { aspectRatio: 1 },
+  badge: { position: 'absolute', top: space[2], left: space[2] },
+  more: { position: 'absolute', top: space[2], right: space[2] },
+  body: { minHeight: 96 },
+  besideMore: { paddingRight: space[6] },
+  notice: { marginHorizontal: space[3], marginBottom: space[2] },
+});
+
+const MINUTE_MS = 60_000;
+const ROUND_BUTTON_SIZE = 36;
+
+type FlashcardTileProps = {
+  card: Flashcard;
+  /** Epoch milliseconds, to count the minutes left before a queued image is tried again. */
+  now: number;
+};
 
 /**
- * One flashcard in the grid: its photo and the passage. Tap it to see the
- * translation in the language chosen in Profile, tap again for the original.
- * Listen, translation, photo, edit and delete are in the "…" menu.
+ * One flashcard in the grid: its photo and the passage. Tap it, or its
+ * translate button, to see the translation in the language chosen in Profile
+ * under the passage, and again to hide it. The speaker button reads it aloud.
+ * Photo, edit and delete are in the "⋯" menu.
  */
-function FlashcardTile({ card }: { card: Flashcard }) {
+const FlashcardTile = ({ card, now }: FlashcardTileProps) => {
   const router = useRouter();
-  const onPrimary = useThemeColor('primary-foreground');
   const translateTo = useSettingsStore((state) => state.translateTo);
-  const painting = useFlashcardStore((state) => !!state.painting[card.id]);
-  const imageError = useFlashcardStore((state) => state.errors[card.id]);
-  const translating = useFlashcardStore((state) => !!state.translating[card.id]);
+  const isPainting = useFlashcardStore((state) => !!state.paintingImages[card.id]);
+  const imageError = useFlashcardStore((state) => state.imageErrors[card.id]);
+  const imageWaitUntil = useFlashcardStore((state) => state.imageWaits[card.id]);
+  const isTranslating = useFlashcardStore((state) => !!state.translatingCards[card.id]);
   const translateError = useFlashcardStore((state) => state.translateErrors[card.id]);
   const generateImage = useFlashcardStore((state) => state.generateImage);
   const translate = useFlashcardStore((state) => state.translate);
   const remove = useFlashcardStore((state) => state.remove);
-  const speaking = useSpeechStore((state) => state.speakingId === card.id);
+  const isSpeaking = useSpeechStore((state) => state.speakingId === card.id);
   const speak = useSpeechStore((state) => state.speak);
   const stopSpeaking = useSpeechStore((state) => state.stop);
   // The language of the book's text, so the voice reads it with the right accent.
   const language = useTranscriptStore((state) => state.transcripts[card.bookId]?.languageCode);
-  const [translated, setTranslated] = useState(false);
+  const [isTranslated, setIsTranslated] = useState(false);
 
   const translation = card.translations?.[translateTo];
+  const hasPhotoArea = isPainting || !!card.image;
+  // Photos picked from the phone are saved with seed 0. Only generated images get the AI label.
+  const isGeneratedImage = !!card.image && card.image.seed !== 0;
+  const hasImageWait = !!imageWaitUntil;
+  const waitMinutes = hasImageWait ? Math.max(1, Math.ceil((imageWaitUntil - now) / MINUTE_MS)) : 0;
 
-  const toggleTranslation = (): void => {
-    if (!translated && !translation) void translate(card.id, translateTo);
-    setTranslated((value) => !value);
+  const handleToggleTranslation = (): void => {
+    if (!isTranslated && !translation) void translate(card.id, translateTo);
+    setIsTranslated((value) => !value);
   };
 
-  const confirmRemove = async (): Promise<void> => {
-    const confirmed = await confirmDestructive({
+  const handleRemove = async (): Promise<void> => {
+    const isConfirmed = await confirmDestructive({
       title: 'Delete this flashcard?',
       message: 'The card and its photo are removed from this device.',
       confirmLabel: 'Delete',
     });
-    if (confirmed) {
-      if (speaking) stopSpeaking();
+    if (isConfirmed) {
+      if (isSpeaking) stopSpeaking();
       remove(card.id);
     }
   };
 
-  // While translated, the voice reads the translation in its language.
-  const listen = (): void => {
-    if (speaking) stopSpeaking();
-    else if (translated && translation) speak(card.id, translation, translateTo);
+  const handleListen = (): void => {
+    if (isSpeaking) stopSpeaking();
+    else if (isTranslated && translation) speak(card.id, translation, translateTo);
     else speak(card.id, card.text, language);
   };
 
-  const error = translated ? translateError : imageError;
+  const photoLabel = (): string => {
+    if (isPainting) return 'Painting…';
+    return card.image ? 'New photo' : 'Paint a photo';
+  };
 
   return (
-    <Pressable
-      onPress={toggleTranslation}
-      accessibilityLabel={translated && translation ? translation : card.text}
-      accessibilityHint={translated ? 'Shows the original text' : `Shows the ${languageName(translateTo)} translation`}
-      className={`flex-1 overflow-hidden rounded-2xl data-[active=true]:opacity-85 ${translated ? 'bg-primary' : 'bg-secondary'}`}>
-      {card.image ? <Cover uri={coverService.imageUri(card.image)} aspectRatio={1} rounded="rounded-none" /> : null}
-      <Box className="min-h-[120px] flex-1 gap-2 p-3">
-        {translated && !translation ? (
-          translating ? (
-            <Center className="flex-1">
-              <Spinner color={onPrimary} />
-            </Center>
-          ) : null
-        ) : (
-          <Text
-            className={`${translated ? 'text-primary-foreground' : ''} ${card.image ? '' : 'pr-8'}`}
-            numberOfLines={card.image ? 5 : 8}>
-            {translated ? translation : `“${card.text}”`}
+    <Card p={0} flex>
+      <View style={styles.clip}>
+        {isPainting && (
+          <Box center bg="surface200" style={styles.photo} accessible accessibilityRole="progressbar" accessibilityLabel="Painting a photo">
+            <Spinner />
+          </Box>
+        )}
+        {!isPainting && !!card.image && (
+          <View>
+            <Cover uri={coverService.imageUri(card.image)} aspectRatio={1} radius="none" />
+            {isGeneratedImage && (
+              <View style={styles.badge}>
+                <Tag label="AI" tone="glass" />
+              </View>
+            )}
+          </View>
+        )}
+
+        <Tap
+          onPress={handleToggleTranslation}
+          accessibilityLabel={isTranslated && !!translation ? `${card.text}. ${translation}` : card.text}
+          accessibilityHint={isTranslated ? 'Hides the translation' : `Shows the ${languageName(translateTo)} translation`}
+          flex
+          gap={2}
+          p={3}
+          style={styles.body}>
+          <Text numberOfLines={card.image ? 5 : 8} style={!hasPhotoArea && styles.besideMore}>
+            {`“${card.text}”`}
+          </Text>
+          {isTranslated && (
+            <>
+              <Divider />
+              {!translation && isTranslating && <Spinner />}
+              {!!translation && (
+                <Text color="inkMuted" numberOfLines={6}>
+                  {translation}
+                </Text>
+              )}
+              <Box row align="center" gap={1}>
+                <Icon as={Globe} size={12} color="inkSubtle" />
+                <Text variant="caption" color="inkSubtle">
+                  {languageName(translateTo)}
+                </Text>
+              </Box>
+            </>
+          )}
+        </Tap>
+
+        {hasImageWait && (
+          <Box row gap={1} p={2} bg="surface100" radius="sm" style={styles.notice}>
+            <Icon as={Clock} size={14} color="inkMuted" />
+            <Text variant="caption" color="inkMuted" flex>
+              {`Next free image in ${waitMinutes} min. We'll add it for you.`}
+            </Text>
+          </Box>
+        )}
+        {!!imageError && (
+          <Text variant="caption" color="danger" numberOfLines={3} style={styles.notice}>
+            {imageError}
           </Text>
         )}
-        {translated ? (
-          <HStack className="mt-auto items-center gap-1">
-            <Icon as={Globe} size="2xs" className="text-bar-muted" />
-            <Text size="2xs" className="text-bar-muted">
-              {languageName(translateTo)}
-            </Text>
-          </HStack>
-        ) : null}
-        {error ? (
-          <Text size="xs" className="text-destructive" numberOfLines={2}>
-            {error}
+        {isTranslated && !!translateError && (
+          <Text variant="caption" color="danger" numberOfLines={3} style={styles.notice}>
+            {translateError}
           </Text>
-        ) : null}
-      </Box>
+        )}
 
-      {/* The "…" menu sits on the top right corner of the card. */}
-      <Box className="absolute right-2 top-2">
-        <Menu
-          placement="bottom right"
-          trigger={(triggerProps) => (
-            <Pressable
-              {...triggerProps}
-              hitSlop={10}
-              accessibilityLabel="Flashcard options"
-              className="h-8 w-8 items-center justify-center rounded-full bg-background data-[active=true]:opacity-70">
-              <Icon as={Ellipsis} size="md" />
-            </Pressable>
-          )}>
-          <MenuItem key="listen" textValue={speaking ? 'Stop' : 'Listen'} onPress={listen} className="gap-3">
-            <Icon as={speaking ? Pause : Play} size="lg" />
-            <MenuItemLabel>{speaking ? 'Stop' : 'Listen'}</MenuItemLabel>
-          </MenuItem>
-          <MenuItem key="translate" textValue="Translate" onPress={toggleTranslation} className="gap-3">
-            <Icon as={Globe} size="lg" />
-            <MenuItemLabel>{translated ? 'Show original' : `Translate to ${languageName(translateTo)}`}</MenuItemLabel>
-          </MenuItem>
-          <MenuItem key="photo" textValue="Photo" disabled={painting} onPress={() => void generateImage(card.id)} className="gap-3">
-            <Icon as={ImagePlus} size="lg" />
-            <MenuItemLabel>{painting ? 'Painting…' : card.image ? 'New photo' : 'Paint a photo'}</MenuItemLabel>
-          </MenuItem>
-          <MenuItem
-            key="edit"
-            textValue="Edit"
-            onPress={() => router.navigate({ pathname: '/flashcard', params: { id: card.id } })}
-            className="gap-3">
-            <Icon as={Pencil} size="lg" />
-            <MenuItemLabel>Edit</MenuItemLabel>
-          </MenuItem>
-          <MenuItem key="delete" textValue="Delete" onPress={() => void confirmRemove()} className="gap-3">
-            <Icon as={Trash2} size="lg" className="text-destructive" />
-            <MenuItemLabel className="text-destructive">Delete</MenuItemLabel>
-          </MenuItem>
-        </Menu>
-      </Box>
-    </Pressable>
+        <Box row gap={2} px={3} pb={3}>
+          <IconButton
+            icon={isSpeaking ? VolumeX : Volume2}
+            variant={isSpeaking ? 'ink' : 'neutral'}
+            size={ROUND_BUTTON_SIZE}
+            onPress={handleListen}
+            accessibilityLabel={isSpeaking ? 'Stop reading' : 'Read aloud'}
+          />
+          <IconButton
+            icon={Languages}
+            variant={isTranslated ? 'ink' : 'neutral'}
+            size={ROUND_BUTTON_SIZE}
+            selected={isTranslated}
+            onPress={handleToggleTranslation}
+            accessibilityLabel={isTranslated ? 'Hide the translation' : `Translate to ${languageName(translateTo)}`}
+          />
+        </Box>
+
+        <View style={styles.more}>
+          <Menu
+            items={[
+              { key: 'photo', label: photoLabel(), icon: ImagePlus, disabled: isPainting, onPress: () => void generateImage(card.id) },
+              { key: 'edit', label: 'Edit', icon: Pencil, onPress: () => router.navigate({ pathname: '/flashcard', params: { id: card.id } }) },
+              { key: 'delete', label: 'Delete', icon: Trash2, isDanger: true, onPress: () => void handleRemove() },
+            ]}
+            trigger={(open) => (
+              <IconButton
+                icon={Ellipsis}
+                // Glass only over a picture. On the white card the button is a plain neutral one.
+                variant={hasPhotoArea ? 'glass' : 'neutral'}
+                size={ROUND_BUTTON_SIZE}
+                onPress={open}
+                accessibilityLabel="Flashcard options"
+              />
+            )}
+          />
+        </View>
+      </View>
+    </Card>
   );
-}
+};
 
-/** Flashcards in a two-column grid in the Library tab. Add and study from the floating "+". */
-export function FlashcardList() {
+/** Flashcards in a two-column grid in the Library tab: what is due today, a Study button, then the cards. */
+export const FlashcardList = () => {
+  const router = useRouter();
   const bottomSpace = useBottomSpace();
+  const { touch } = useAudience();
+  const now = useNow();
   const cards = useFlashcardStore((state) => state.cards);
+  const dueCards = dueCount(cards, now);
 
   // Leaving the list stops a sentence being read.
   useEffect(() => () => useSpeechStore.getState().stop(), []);
@@ -165,29 +245,44 @@ export function FlashcardList() {
   return (
     <FlatList
       data={cards}
+      extraData={now}
       keyExtractor={(card) => card.id}
       numColumns={2}
       showsVerticalScrollIndicator={false}
-      contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: bottomSpace + 72, gap: 12 }}
-      columnWrapperStyle={{ gap: 12 }}
-      ListEmptyComponent={
-        <Center className="gap-2 py-12">
-          <Box className="mb-1 h-16 w-16 items-center justify-center rounded-full bg-muted">
-            <Icon as={Type} size="xl" />
+      // Room for the floating "+" of the Library under the last row.
+      contentContainerStyle={[styles.list, { paddingBottom: bottomSpace + touch + space[4] }]}
+      columnWrapperStyle={styles.columns}
+      ListHeaderComponent={
+        cards.length > 0 ? (
+          <Box row align="center" justify="between" gap={3}>
+            <Box flex>
+              {dueCards > 0 ? (
+                <Tag label={`${dueCards} due today`} tone="sun" />
+              ) : (
+                <Text variant="caption" color="inkSubtle">
+                  Nothing due today
+                </Text>
+              )}
+            </Box>
+            <Button label="Study" icon={GraduationCap} variant={dueCards > 0 ? 'primary' : 'neutral'} onPress={() => router.navigate('/study')} />
           </Box>
-          <Heading size="lg" className="font-heading font-normal">
-            No flashcards yet
-          </Heading>
-          <Text className="text-center text-muted-foreground">Tap + to add one, or long-press a line in the reader.</Text>
-        </Center>
+        ) : undefined
+      }
+      ListEmptyComponent={
+        <Box center gap={3} py={7}>
+          <Dunkey mood="chill" />
+          <Text color="inkMuted" align="center">
+            No cards yet. Catch a word while you listen, or tap +.
+          </Text>
+        </Box>
       }
       renderItem={({ item, index }) => (
         <>
-          <FlashcardTile card={item} />
+          <FlashcardTile card={item} now={now} />
           {/* A lone card on the last row keeps half the width. */}
-          {index === cards.length - 1 && cards.length % 2 === 1 ? <Box className="flex-1" /> : null}
+          {index === cards.length - 1 && cards.length % 2 === 1 && <Box flex />}
         </>
       )}
     />
   );
-}
+};

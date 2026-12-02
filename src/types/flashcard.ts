@@ -17,10 +17,12 @@ export type Flashcard = {
   image: BookCover | null;
   /** Epoch milliseconds. */
   createdAt: number;
-  /** Result of the last study session. Absent until the card was studied once. */
-  status?: 'learning' | 'known';
-  /** Epoch milliseconds of the last study swipe. */
+  /** Epoch milliseconds of the last review. Absent until the card was reviewed once. */
   reviewedAt?: number;
+  /** Days between the last review and the next one (see src/utils/srs.ts). 0 after "Again". */
+  intervalDays?: number;
+  /** Epoch milliseconds from which the card is due again. Absent on a new card, which is due at once. */
+  dueAt?: number;
   /** Translations of `text`, by language code, saved so they work offline. */
   translations?: Record<string, string>;
 };

@@ -11,7 +11,7 @@ import { useBookProgress } from './useLibrary';
  * loaded in the player. Commands on another book load it first, so the
  * player screen works the same for every book.
  */
-export function useBookPlayer(book: Audiobook | undefined) {
+export const useBookPlayer = (book: Audiobook | undefined) => {
   const bookId = book?.id ?? null;
   const isCurrent = usePlayerStore((state) => bookId !== null && state.bookId === bookId);
   const livePosition = usePlayerStore((state) => (isCurrent ? state.positionSec : null));
@@ -19,7 +19,7 @@ export function useBookPlayer(book: Audiobook | undefined) {
   const isPlaying = usePlayerStore((state) => isCurrent && state.isPlaying);
   const isBuffering = usePlayerStore((state) => isCurrent && state.isBuffering);
   const chapterIndex = usePlayerStore((state) => (isCurrent ? state.chapterIndex : null));
-  const error = usePlayerStore((state) => (isCurrent ? state.error : null));
+  const error = usePlayerStore((state) => (isCurrent ? state.playbackError : null));
   const rate = usePlayerStore((state) => state.rate);
   const skipBackSec = useSettingsStore((state) => state.skipBackSec);
   const skipForwardSec = useSettingsStore((state) => state.skipForwardSec);
@@ -79,4 +79,4 @@ export function useBookPlayer(book: Audiobook | undefined) {
       playerService.setRate(PLAYBACK_RATES[(index + 1) % PLAYBACK_RATES.length]);
     },
   };
-}
+};

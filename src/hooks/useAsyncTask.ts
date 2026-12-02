@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { errorMessage } from '@/utils/errors';
 
 export type AsyncTaskState<T> =
   | { status: 'idle'; data: null; error: null }
@@ -8,15 +9,12 @@ export type AsyncTaskState<T> =
 
 const idle = { status: 'idle', data: null, error: null } as const;
 
-const messageOf = (error: unknown): string =>
-  error instanceof Error && error.message.length > 0 ? error.message : 'Something went wrong.';
-
 /**
  * Runs an abortable async function and tracks its loading, success and error
  * states. A new run cancels the previous one, and so does unmounting.
  */
-export function useAsyncTask<T>() {
-  const [state, setState] = useState<AsyncTaskState<T>>(idle);
+export const useAsyncTask = <T>() => {
+  const [taskState, setTaskState] = useState<AsyncTaskState<T>>(idle);
   const controller = useRef<AbortController | null>(null);
 
   useEffect(() => () => controller.current?.abort(), []);
@@ -26,23 +24,23 @@ export function useAsyncTask<T>() {
     controller.current?.abort();
     const current = new AbortController();
     controller.current = current;
-    setState((previous) => ({ status: 'loading', data: previous.data, error: null }));
+    setTaskState((previous) => ({ status: 'loading', data: previous.data, error: null }));
     try {
       const data = await task(current.signal);
       if (current.signal.aborted) return null;
-      setState({ status: 'success', data, error: null });
+      setTaskState({ status: 'success', data, error: null });
       return data;
     } catch (error) {
       if (current.signal.aborted) return null;
-      setState({ status: 'error', data: null, error: messageOf(error) });
+      setTaskState({ status: 'error', data: null, error: errorMessage(error, 'Something went wrong.') });
       return null;
     }
   }, []);
 
   const reset = useCallback((): void => {
     controller.current?.abort();
-    setState(idle);
+    setTaskState(idle);
   }, []);
 
-  return { state, run, reset };
-}
+  return { state: taskState, run, reset };
+};

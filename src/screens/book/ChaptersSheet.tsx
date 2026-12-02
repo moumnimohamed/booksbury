@@ -1,16 +1,21 @@
 import { useRouter } from 'expo-router';
-import { ChevronRight, List } from 'lucide-react-native';
+import List from 'lucide-react-native/icons/list';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { ChapterRow } from '@/components/audiobook/ChapterRow';
-import { Card } from '@/components/ui/card';
-import { Heading } from '@/components/ui/heading';
-import { HStack } from '@/components/ui/hstack';
-import { Icon } from '@/components/ui/icon';
-import { Pressable } from '@/components/ui/pressable';
-import { ScrollView } from '@/components/ui/scroll-view';
-import { Text } from '@/components/ui/text';
+import { OptionRows } from '@/components/audiobook/OptionRows';
+import { Text } from '@/components/ui/Text';
 import { useBookPlayer } from '@/hooks/useBookPlayer';
+import { space } from '@/theme/tokens';
 import type { Audiobook } from '@/types/audiobook';
+
+const styles = StyleSheet.create({
+  title: { paddingHorizontal: space[4], paddingTop: space[2], paddingBottom: space[2] },
+  // The sheet is as tall as its content, up to its own limit: the list shrinks and scrolls inside it.
+  list: { flexGrow: 0 },
+  listContent: { paddingHorizontal: space[4], paddingBottom: space[5] },
+  edit: { marginTop: space[3] },
+});
 
 type ChaptersSheetProps = {
   book: Audiobook;
@@ -18,16 +23,21 @@ type ChaptersSheetProps = {
 };
 
 /** The chapter list, shown in the book sheet. Picking a chapter plays it and closes the sheet. */
-export function ChaptersSheet({ book, onClose }: ChaptersSheetProps) {
+export const ChaptersSheet = ({ book, onClose }: ChaptersSheetProps) => {
   const router = useRouter();
   const player = useBookPlayer(book);
 
+  const handleEditChapters = (): void => {
+    onClose();
+    router.push({ pathname: '/book/[id]/edit-chapters', params: { id: book.id } });
+  };
+
   return (
     <>
-      <Heading size="xl" className="px-4 pb-2 pt-3 font-heading font-normal">
+      <Text variant="title" accessibilityRole="header" style={styles.title}>
         Chapters
-      </Heading>
-      <ScrollView className="grow-0" contentContainerClassName="px-4 pb-6">
+      </Text>
+      <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
         {book.chapters.map((chapter) => (
           <ChapterRow
             key={chapter.id}
@@ -42,21 +52,19 @@ export function ChaptersSheet({ book, onClose }: ChaptersSheetProps) {
           />
         ))}
         {/* A book without timestamps is one long chapter. Chapters can be added from its description. */}
-        <Card className="mt-2 rounded-2xl bg-secondary p-0">
-          <Pressable
-            onPress={() => {
-              onClose();
-              router.push({ pathname: '/book/[id]/edit-chapters', params: { id: book.id } });
-            }}
-            className="min-h-14 flex-row items-center gap-3 px-4 data-[active=true]:opacity-60">
-            <Icon as={List} size="lg" />
-            <Text className="flex-1">{book.chapters.length > 1 ? 'Edit chapters' : 'Add chapters from timestamps'}</Text>
-            <HStack>
-              <Icon as={ChevronRight} size="lg" className="text-muted-foreground" />
-            </HStack>
-          </Pressable>
-        </Card>
+        <View style={styles.edit}>
+          <OptionRows
+            items={[
+              {
+                icon: List,
+                title: book.chapters.length > 1 ? 'Edit chapters' : 'Add chapters from timestamps',
+                hasChevron: true,
+                onPress: handleEditChapters,
+              },
+            ]}
+          />
+        </View>
       </ScrollView>
     </>
   );
-}
+};

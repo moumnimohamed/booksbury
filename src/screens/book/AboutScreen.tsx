@@ -1,25 +1,22 @@
 import { useLocalSearchParams } from 'expo-router';
-import { ArrowLeft } from 'lucide-react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { Box } from '@/components/ui/box';
-import { Button, ButtonIcon } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Divider } from '@/components/ui/divider';
-import { Heading } from '@/components/ui/heading';
-import { HStack } from '@/components/ui/hstack';
-import { SafeAreaView } from '@/components/ui/safe-area-view';
-import { ScrollView } from '@/components/ui/scroll-view';
-import { Text } from '@/components/ui/text';
-import { VStack } from '@/components/ui/vstack';
+import { Box } from '@/components/ui/Box';
+import { Divider } from '@/components/ui/Divider';
+import { Screen } from '@/components/ui/Screen';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { Text } from '@/components/ui/Text';
 import { useBook, useBookProgress } from '@/hooks/useLibrary';
+import { space } from '@/theme/tokens';
 import { chapterCountLabel, formatDate, progressPercent } from '@/utils/bookFormat';
 import { formatDuration } from '@/utils/time';
 
-import { useGoBack } from './useGoBack';
+const styles = StyleSheet.create({
+  content: { gap: space[5], paddingHorizontal: space[4], paddingTop: space[2], paddingBottom: space[6] },
+});
 
 /** The description of the book and a few facts about it. */
-export function AboutScreen() {
-  const goBack = useGoBack();
+export const AboutScreen = () => {
   const { id } = useLocalSearchParams<{ id: string }>();
   const book = useBook(id);
   const progress = useBookProgress(id);
@@ -34,42 +31,31 @@ export function AboutScreen() {
   ];
 
   return (
-    <SafeAreaView className="flex-1 bg-background">
-      <HStack className="items-center gap-3 px-4 pb-6 pt-2">
-        <Button size="icon" className="h-12 w-12 rounded-full" onPress={goBack} accessibilityLabel="Back">
-          <ButtonIcon as={ArrowLeft} className="h-6 w-6" />
-        </Button>
-        <Text className="flex-1 text-center font-label" accessibilityRole="header">
-          About
-        </Text>
-        <Box className="w-12" />
-      </HStack>
-      <ScrollView contentContainerClassName="gap-6 px-4 pb-8">
-        <VStack className="gap-1">
-          <Heading size="xl" className="font-heading font-normal">
-            {book.title}
-          </Heading>
-          <Text>{book.author}</Text>
-        </VStack>
-        <Card className="rounded-2xl bg-secondary p-0">
+    <Screen header={<ScreenHeader title="About" leading="back" />}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Box gap={1}>
+          <Text variant="title">{book.title}</Text>
+          <Text color="inkMuted">{book.author}</Text>
+        </Box>
+        <Box bg="surface100" radius="lg">
           {facts.map((fact, index) => (
-            <Box key={fact.label}>
-              {index > 0 ? <Divider className="bg-border" /> : null}
-              <HStack className="justify-between gap-4 px-4 py-3">
-                <Text className="text-muted-foreground">{fact.label}</Text>
-                <Text className="flex-1 text-right" numberOfLines={2}>
+            <View key={fact.label}>
+              {index > 0 && <Divider inset={space[4]} />}
+              <Box row justify="between" gap={4} px={4} py={3}>
+                <Text color="inkMuted">{fact.label}</Text>
+                <Text flex align="right" numberOfLines={2}>
                   {fact.value}
                 </Text>
-              </HStack>
-            </Box>
+              </Box>
+            </View>
           ))}
-        </Card>
-        {book.description.trim().length > 0 ? (
-          <Text size="lg" className="leading-7 text-muted-foreground" selectable>
+        </Box>
+        {book.description.trim().length > 0 && (
+          <Text color="inkMuted" selectable>
             {book.description}
           </Text>
-        ) : null}
+        )}
       </ScrollView>
-    </SafeAreaView>
+    </Screen>
   );
-}
+};

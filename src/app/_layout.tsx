@@ -1,101 +1,91 @@
 // WHATWG URL for youtubei.js: the built-in React Native URL joins and parses with regular expressions.
 import 'react-native-url-polyfill/auto';
-// Tailwind classes for gluestack-ui, compiled by UniWind.
-import '@/global.css';
 // Per-weight entry points, so only the font files in use are bundled.
 import { AtkinsonHyperlegible_400Regular } from '@expo-google-fonts/atkinson-hyperlegible/400Regular';
-import { DMSans_400Regular } from '@expo-google-fonts/dm-sans/400Regular';
-import { DMSans_500Medium } from '@expo-google-fonts/dm-sans/500Medium';
-import { DMSerifDisplay_400Regular } from '@expo-google-fonts/dm-serif-display/400Regular';
+import { BalooBhaijaan2_500Medium } from '@expo-google-fonts/baloo-bhaijaan-2/500Medium';
+import { BalooBhaijaan2_700Bold } from '@expo-google-fonts/baloo-bhaijaan-2/700Bold';
+import { BalooBhaijaan2_800ExtraBold } from '@expo-google-fonts/baloo-bhaijaan-2/800ExtraBold';
 import { Literata_400Regular } from '@expo-google-fonts/literata/400Regular';
+import { Nunito_500Medium } from '@expo-google-fonts/nunito/500Medium';
+import { Nunito_700Bold } from '@expo-google-fonts/nunito/700Bold';
+import { Nunito_800ExtraBold } from '@expo-google-fonts/nunito/800ExtraBold';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { SafeAreaListener } from 'react-native-safe-area-context';
-import { Uniwind } from 'uniwind';
 
-import { GluestackUIProvider } from '@/components/ui/gluestack-ui-provider';
+import { ToastHost } from '@/components/ui/ToastHost';
 import { useAppBootstrap } from '@/hooks/useAppBootstrap';
-import { useIsDark, useThemeColor } from '@/hooks/useThemeColor';
-import { useSettingsStore } from '@/store/settingsStore';
+import { useTheme } from '@/hooks/useTheme';
+import { bookIdParam } from '@/utils/routeParams';
 
 void SplashScreen.preventAutoHideAsync();
 
-const bookId = ({ params }: { params?: Record<string, unknown> }): string | undefined =>
-  typeof params?.id === 'string' ? params.id : undefined;
-
 /** Full-screen page that slides up from the bottom and closes with a downward swipe. */
-const slideUp = {
+const SLIDE_UP = {
   animation: 'slide_from_bottom',
   gestureEnabled: true,
   gestureDirection: 'vertical',
   fullScreenGestureEnabled: true,
 } as const;
 
-function RootNavigator() {
-  const background = useThemeColor('background');
-  const dark = useIsDark();
+const MODAL = { presentation: 'modal', animation: 'slide_from_bottom' } as const;
+
+const RootNavigator = () => {
+  const { colors, isDark } = useTheme();
 
   return (
     <>
-      {/* Light status bar text on the dark theme, dark text otherwise. */}
-      <StatusBar style={dark ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: background } }}>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+      {/* Headers are drawn by ScreenHeader, which turns the native one on where iOS 26 has Liquid Glass. */}
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface0 } }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="onboarding" options={{ animation: 'fade' }} dangerouslySingular />
         {/* One screen per book: tapping twice, or opening the same book again, never stacks a copy. */}
-        <Stack.Screen name="book/[id]/index" getId={bookId} />
-        <Stack.Screen name="book/[id]/read" getId={bookId} />
-        <Stack.Screen name="book/[id]/about" getId={bookId} />
-        <Stack.Screen name="book/[id]/audio" getId={bookId} />
-        <Stack.Screen name="book/[id]/edit-chapters" getId={bookId} />
-        {/* Spotify-style "Now playing": slides up full screen, swipe down (iOS) or back (Android) to close. */}
-        <Stack.Screen name="player" options={slideUp} dangerouslySingular />
-        <Stack.Screen name="study" options={slideUp} dangerouslySingular />
-        <Stack.Screen name="import" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} dangerouslySingular />
-        <Stack.Screen name="flashcard" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} dangerouslySingular />
+        <Stack.Screen name="book/[id]/index" getId={bookIdParam} />
+        <Stack.Screen name="book/[id]/about" getId={bookIdParam} />
+        <Stack.Screen name="book/[id]/audio" getId={bookIdParam} />
+        <Stack.Screen name="book/[id]/edit-chapters" getId={bookIdParam} />
+        {/* The player of the book in the mini player: slides up, swipe down (iOS) or back (Android) to close. */}
+        <Stack.Screen name="player" options={SLIDE_UP} dangerouslySingular />
+        <Stack.Screen name="study" options={SLIDE_UP} dangerouslySingular />
+        <Stack.Screen name="import" options={MODAL} dangerouslySingular />
+        <Stack.Screen name="flashcard" options={MODAL} dangerouslySingular />
       </Stack>
+      <ToastHost />
     </>
   );
-}
+};
 
-/** The theme chosen in Profile, as a gluestack color mode. */
-function useColorMode(): 'light' | 'dark' | 'system' {
-  const theme = useSettingsStore((state) => state.appTheme);
-  return theme === 'white' ? 'light' : theme;
-}
-
-export default function RootLayout() {
-  const mode = useColorMode();
-  // The keys are the font family names used in global.css.
+const RootLayout = () => {
+  // The keys are the font family names of src/theme/tokens.ts.
   const [fontsLoaded, fontError] = useFonts({
-    DMSerifDisplay_400Regular,
-    DMSans_400Regular,
-    DMSans_500Medium,
+    Nunito_500Medium,
+    Nunito_700Bold,
+    Nunito_800ExtraBold,
+    BalooBhaijaan2_500Medium,
+    BalooBhaijaan2_700Bold,
+    BalooBhaijaan2_800ExtraBold,
     Literata_400Regular,
     AtkinsonHyperlegible_400Regular,
   });
-  const dataReady = useAppBootstrap();
-  const ready = (fontsLoaded || fontError !== null) && dataReady;
+  const isDataReady = useAppBootstrap();
+  const isAppReady = (fontsLoaded || fontError !== null) && isDataReady;
 
   useEffect(() => {
-    if (ready) void SplashScreen.hideAsync();
-  }, [ready]);
+    if (isAppReady) void SplashScreen.hideAsync();
+  }, [isAppReady]);
 
-  if (!ready) return null;
+  if (!isAppReady) return null;
 
   return (
-    // Safe area insets feed the Tailwind safe area classes (pt-safe, pb-safe...).
-    <SafeAreaListener onChange={({ insets }) => Uniwind.updateInsets(insets)}>
-      {/* Required once at the root for gestures such as swipe to delete. */}
-      <GestureHandlerRootView style={{ flex: 1 }}>
-        <GluestackUIProvider mode={mode}>
-          <RootNavigator />
-        </GluestackUIProvider>
-      </GestureHandlerRootView>
-    </SafeAreaListener>
+    // Required once at the root for gestures such as swipe to delete.
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <RootNavigator />
+    </GestureHandlerRootView>
   );
-}
+};
+
+export default RootLayout;

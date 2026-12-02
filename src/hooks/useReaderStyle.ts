@@ -1,58 +1,60 @@
 import { useMemo } from 'react';
 import type { TextStyle } from 'react-native';
 
-import { fontFamilies, readerColors } from '@/constants/readerColors';
 import { useSettingsStore, type ReaderPrefs } from '@/store/settingsStore';
+import { darkColors, fonts, lightColors, readerPages } from '@/theme/tokens';
 
-import { useIsDark } from './useThemeColor';
+import { useTheme } from './useTheme';
 
-/** Colors of the reading page. They do not depend on the app theme, only on the page chosen. */
+/** Colors of the reading page. They depend on the page chosen in the reader, not on the app theme. */
 export type ReaderPage = {
   background: string;
+  /** The sentence being spoken. */
   text: string;
+  /** Everything else on the page: what was read and what comes next. */
   muted: string;
-  /** The line being spoken. */
-  highlightBackground: string;
-  highlightText: string;
-  /** Lines selected for a flashcard. */
+  /** Background of text being selected for a flashcard (`sun-200`). */
   selection: string;
-  dark: boolean;
+  /** Underline of words already saved as flashcards (`sun-300`). */
+  savedUnderline: string;
+  isDark: boolean;
 };
 
-const LINE_HEIGHT: Record<ReaderPrefs['spacing'], number> = { compact: 1.4, normal: 1.65, relaxed: 1.9 };
+const LINE_HEIGHT: Record<ReaderPrefs['spacing'], number> = { compact: 1.4, normal: 1.67, relaxed: 1.9 };
 const MARGIN: Record<ReaderPrefs['margins'], number> = { narrow: 8, normal: 16, wide: 40 };
 const FAMILY: Record<ReaderPrefs['font'], string> = {
-  sans: fontFamilies.body,
-  serif: fontFamilies.reading,
-  legible: fontFamilies.legible,
+  sans: fonts.medium,
+  serif: fonts.readingSerif,
+  legible: fonts.readingLegible,
 };
 
-/** Font, size, spacing, margins and page colors chosen in the reader's text settings. */
-export function useReaderStyle(): { prefs: ReaderPrefs; text: TextStyle; page: ReaderPage; margin: number } {
+/**
+ * Font, size, spacing, margins and page colors chosen in the reader's text
+ * settings. The defaults give the `reading` style of DESIGN.md (18 / 30).
+ */
+export const useReaderStyle = (): { prefs: ReaderPrefs; text: TextStyle; page: ReaderPage; margin: number } => {
   const prefs = useSettingsStore((state) => state.reader);
-  const appDark = useIsDark();
+  const { isDark: isAppDark } = useTheme();
 
   return useMemo(() => {
-    // "Auto" follows the app theme.
-    const pageName = prefs.page === 'auto' ? (appDark ? 'dark' : 'white') : prefs.page;
-    const dark = pageName === 'dark';
+    const themePage = isAppDark ? 'dark' : 'white';
+    const chosen = readerPages[prefs.page === 'auto' ? themePage : prefs.page];
+    const palette = chosen.isDark ? darkColors : lightColors;
     const page: ReaderPage = {
-      background: { white: readerColors.white, beige: readerColors.beige, dark: readerColors.dark }[pageName],
-      text: dark ? readerColors.darkText : readerColors.ink,
-      muted: dark ? readerColors.mutedOnDark : readerColors.muted,
-      // Black with white text on light pages, inverted on the dark page so it still stands out.
-      highlightBackground: dark ? readerColors.darkText : readerColors.ink,
-      highlightText: dark ? readerColors.ink : readerColors.white,
-      selection: dark ? readerColors.selectionOnDark : readerColors.selection,
-      dark,
+      background: chosen.background,
+      text: chosen.text,
+      muted: chosen.muted,
+      selection: palette.sun200,
+      savedUnderline: palette.sun300,
+      isDark: chosen.isDark,
     };
     const text: TextStyle = {
       fontFamily: FAMILY[prefs.font],
       fontSize: prefs.fontSize,
       lineHeight: Math.round(prefs.fontSize * LINE_HEIGHT[prefs.spacing]),
       textAlign: prefs.align,
-      color: page.text,
+      color: page.muted,
     };
     return { prefs, text, page, margin: MARGIN[prefs.margins] };
-  }, [prefs, appDark]);
-}
+  }, [prefs, isAppDark]);
+};

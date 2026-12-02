@@ -5,7 +5,7 @@ import type { PlaybackProgress } from '@/types/audiobook';
 
 type ProgressState = {
   progress: ProgressMap;
-  hydrated: boolean;
+  isHydrated: boolean;
 };
 
 type ProgressActions = {
@@ -18,13 +18,13 @@ type ProgressActions = {
 /** Listening progress of every book. Written by the player service. */
 export const useProgressStore = create<ProgressState & ProgressActions>()((set, get) => ({
   progress: {},
-  hydrated: false,
+  isHydrated: false,
 
   hydrate: async () => {
     try {
-      set({ progress: await playbackRepository.loadProgress(), hydrated: true });
+      set({ progress: await playbackRepository.loadProgress(), isHydrated: true });
     } catch {
-      set({ hydrated: true });
+      set({ isHydrated: true });
     }
   },
 

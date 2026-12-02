@@ -2,24 +2,29 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
-import { CoverError, coverService } from '@/services/cover/coverService';
+import { CoverError, coverService, withRetry } from '@/services/cover/coverService';
 import { translationService } from '@/services/translation/translationService';
 import { storageKey } from '@/services/storage/keyValueStore';
+import { useRewardStore } from '@/store/rewardStore';
+import { useSettingsStore } from '@/store/settingsStore';
 import type { BookCover } from '@/types/audiobook';
 import type { Flashcard } from '@/types/flashcard';
-
-/** Longest wait accepted before retrying on its own when the image service is busy. */
-const MAX_AUTO_RETRY_SEC = 60;
+import { schedule, type Rating } from '@/utils/srs';
 
 type FlashcardState = {
   /** Most recent first. */
   cards: Flashcard[];
   /** Cards whose image is being generated. Not persisted. */
-  painting: Record<string, true>;
+  paintingImages: Record<string, true>;
   /** Last image error per card. Not persisted. */
-  errors: Record<string, string>;
+  imageErrors: Record<string, string>;
+  /**
+   * Cards waiting for the free image service to accept another image: the
+   * epoch milliseconds at which the app tries again by itself. Not persisted.
+   */
+  imageWaits: Record<string, number>;
   /** Cards being translated. Not persisted. */
-  translating: Record<string, true>;
+  translatingCards: Record<string, true>;
   /** Last translation error per card. Not persisted. */
   translateErrors: Record<string, string>;
 };
@@ -45,10 +50,8 @@ type FlashcardActions = {
   generateImage: (id: string) => Promise<void>;
   /** Translates a card to a language, unless that translation is already saved. */
   translate: (id: string, to: string) => Promise<void>;
-  /** Records a study swipe: known (right) or still learning (left). */
-  review: (id: string, known: boolean) => void;
-  /** Puts back the study state a card had before a swipe, for "undo". */
-  restoreStatus: (id: string, previous: Pick<Flashcard, 'status' | 'reviewedAt'>) => void;
+  /** Records a review rated Again, Hard, Good or Easy: schedules the card and earns XP. Returns the XP. */
+  review: (id: string, rating: Rating) => number;
   /** Deletes every card and its image. */
   clear: () => void;
 };
@@ -59,35 +62,30 @@ const without = <T>(record: Record<string, T>, key: string): Record<string, T> =
   return next;
 };
 
-const wait = (seconds: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+/** Interval given to cards that were "known" in the swipe game this replaces. */
+const KNOWN_INTERVAL_DAYS = 3;
 
 const newId = (): string => `card_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 
 /** One attempt, plus one more after the wait the service asks for. */
-async function illustrateWithRetry(card: Flashcard): Promise<BookCover> {
-  try {
-    return await coverService.illustrate(card.text, card.id);
-  } catch (error) {
-    const retryAfter = error instanceof CoverError ? error.retryAfterSec : null;
-    if (retryAfter === null || retryAfter > MAX_AUTO_RETRY_SEC) throw error;
-    await wait(retryAfter + 1);
-    return coverService.illustrate(card.text, card.id);
-  }
-}
+const illustrateWithRetry = (card: Flashcard): Promise<BookCover> =>
+  withRetry(() => coverService.illustrate(card.text, card.id, useSettingsStore.getState().kidsMode));
 
 /** Flashcards, persisted with AsyncStorage. Images are files, referenced by name. */
 export const useFlashcardStore = create<FlashcardState & FlashcardActions>()(
   persist(
     (set, get) => ({
       cards: [],
-      painting: {},
-      errors: {},
-      translating: {},
+      paintingImages: {},
+      imageErrors: {},
+      imageWaits: {},
+      translatingCards: {},
       translateErrors: {},
 
       add: (input) => {
         const card: Flashcard = { ...input, id: newId(), image: null, createdAt: Date.now() };
         set((state) => ({ cards: [card, ...state.cards] }));
+        useRewardStore.getState().award('cardCreated');
         return card;
       },
 
@@ -104,6 +102,7 @@ export const useFlashcardStore = create<FlashcardState & FlashcardActions>()(
           translations: draft.translation.trim() ? { [draft.translateTo]: draft.translation.trim() } : undefined,
         };
         set((state) => ({ cards: [card, ...state.cards] }));
+        useRewardStore.getState().award('cardCreated');
         return card;
       },
 
@@ -129,15 +128,20 @@ export const useFlashcardStore = create<FlashcardState & FlashcardActions>()(
         coverService.discard(card?.image);
         set((state) => ({
           cards: state.cards.filter((candidate) => candidate.id !== id),
-          errors: without(state.errors, id),
+          imageErrors: without(state.imageErrors, id),
+          imageWaits: without(state.imageWaits, id),
         }));
       },
 
       generateImage: async (id) => {
         const card = get().cards.find((candidate) => candidate.id === id);
-        if (!card || get().painting[id]) return;
+        if (!card || get().paintingImages[id]) return;
 
-        set((state) => ({ painting: { ...state.painting, [id]: true }, errors: without(state.errors, id) }));
+        set((state) => ({
+          paintingImages: { ...state.paintingImages, [id]: true },
+          imageErrors: without(state.imageErrors, id),
+          imageWaits: without(state.imageWaits, id),
+        }));
         try {
           const image = await illustrateWithRetry(card);
           const current = get().cards.find((candidate) => candidate.id === id);
@@ -151,18 +155,27 @@ export const useFlashcardStore = create<FlashcardState & FlashcardActions>()(
             cards: state.cards.map((candidate) => (candidate.id === id ? { ...candidate, image } : candidate)),
           }));
         } catch (error) {
+          // The free service is busy: wait for it and try again, instead of showing an error.
+          if (error instanceof CoverError && error.retryAfterSec !== null) {
+            const waitMs = (error.retryAfterSec + 1) * 1000;
+            set((state) => ({ imageWaits: { ...state.imageWaits, [id]: Date.now() + waitMs } }));
+            setTimeout(() => {
+              if (get().imageWaits[id]) void get().generateImage(id);
+            }, waitMs);
+            return;
+          }
           const message = error instanceof Error ? error.message : 'The image could not be generated.';
-          set((state) => ({ errors: { ...state.errors, [id]: message } }));
+          set((state) => ({ imageErrors: { ...state.imageErrors, [id]: message } }));
         } finally {
-          set((state) => ({ painting: without(state.painting, id) }));
+          set((state) => ({ paintingImages: without(state.paintingImages, id) }));
         }
       },
 
       translate: async (id, to) => {
         const card = get().cards.find((candidate) => candidate.id === id);
-        if (!card || card.translations?.[to] || get().translating[id]) return;
+        if (!card || card.translations?.[to] || get().translatingCards[id]) return;
 
-        set((state) => ({ translating: { ...state.translating, [id]: true }, translateErrors: without(state.translateErrors, id) }));
+        set((state) => ({ translatingCards: { ...state.translatingCards, [id]: true }, translateErrors: without(state.translateErrors, id) }));
         try {
           const text = await translationService.translate(card.text, to);
           set((state) => ({
@@ -174,33 +187,39 @@ export const useFlashcardStore = create<FlashcardState & FlashcardActions>()(
           const message = error instanceof Error ? error.message : 'The card could not be translated.';
           set((state) => ({ translateErrors: { ...state.translateErrors, [id]: message } }));
         } finally {
-          set((state) => ({ translating: without(state.translating, id) }));
+          set((state) => ({ translatingCards: without(state.translatingCards, id) }));
         }
       },
 
-      review: (id, known) => {
-        const status = known ? 'known' : 'learning';
+      review: (id, rating) => {
+        const now = Date.now();
         set((state) => ({
-          cards: state.cards.map((card) => (card.id === id ? { ...card, status, reviewedAt: Date.now() } : card)),
+          cards: state.cards.map((card) => (card.id === id ? { ...card, ...schedule(card, rating, now) } : card)),
         }));
-      },
-
-      restoreStatus: (id, previous) => {
-        set((state) => ({
-          cards: state.cards.map((card) =>
-            card.id === id ? { ...card, status: previous.status, reviewedAt: previous.reviewedAt } : card,
-          ),
-        }));
+        return useRewardStore.getState().award('review');
       },
 
       clear: () => {
         get().cards.forEach((card) => coverService.discard(card.image));
-        set({ cards: [], errors: {} });
+        set({ cards: [], imageErrors: {}, imageWaits: {} });
       },
     }),
     {
       name: storageKey('flashcards'),
-      version: 1,
+      // Version 2 replaced the "known / learning" status of the swipe game with
+      // review dates. A card marked known comes back three days after it was last
+      // seen. The others are due at once.
+      version: 2,
+      migrate: (persisted, version) => {
+        const saved = (persisted ?? {}) as { cards?: (Flashcard & { status?: 'learning' | 'known' })[] };
+        if (version >= 2 || !saved.cards) return saved as { cards: Flashcard[] };
+        const cards = saved.cards.map(({ status, ...card }) =>
+          status === 'known' && card.reviewedAt
+            ? { ...card, intervalDays: KNOWN_INTERVAL_DAYS, dueAt: card.reviewedAt + KNOWN_INTERVAL_DAYS * 86_400_000 }
+            : card,
+        );
+        return { cards };
+      },
       storage: createJSONStorage(() => AsyncStorage),
       partialize: ({ cards }) => ({ cards }),
     },

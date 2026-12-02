@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Booksbury",
+    "name": "Dunkey",
     "slug": "booksbury",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -29,9 +29,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FFFFFF",
+          "backgroundColor": "#FFCC00",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 96
+          "imageWidth": 180
         }
       ],
       [
@@ -46,7 +46,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Booksbury uses your photos to add a picture to a flashcard.",
+          "photosPermission": "Dunkey uses your photos to add a picture to a flashcard.",
           "cameraPermission": false,
           "microphonePermission": false
         }

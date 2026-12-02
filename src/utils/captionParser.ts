@@ -16,7 +16,7 @@ type Json3Event = {
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 
-function decodeEntities(value: string): string {
+const decodeEntities = (value: string): string => {
   return value.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, entity: string) => {
     if (entity[0] === '#') {
       const code = entity[1] === 'x' || entity[1] === 'X' ? parseInt(entity.slice(2), 16) : parseInt(entity.slice(1), 10);
@@ -24,11 +24,11 @@ function decodeEntities(value: string): string {
     }
     return ENTITIES[entity.toLowerCase()] ?? match;
   });
-}
+};
 
 const clean = (text: string): string => text.replace(/\s+/g, ' ').trim();
 
-function fromJson3(raw: string): TranscriptSegment[] {
+const fromJson3 = (raw: string): TranscriptSegment[] => {
   const data = JSON.parse(raw) as { events?: Json3Event[] };
   const segments: TranscriptSegment[] = [];
   for (const event of data.events ?? []) {
@@ -41,9 +41,9 @@ function fromJson3(raw: string): TranscriptSegment[] {
     });
   }
   return segments;
-}
+};
 
-function fromXml(raw: string): TranscriptSegment[] {
+const fromXml = (raw: string): TranscriptSegment[] => {
   const segments: TranscriptSegment[] = [];
   const pattern = /<(p|text)\b([^>]*)>([\s\S]*?)<\/\1>/g;
   for (const [, tag, attributes, body] of raw.matchAll(pattern)) {
@@ -62,13 +62,13 @@ function fromXml(raw: string): TranscriptSegment[] {
     });
   }
   return segments;
-}
+};
 
-export function parseCaptions(raw: string): TranscriptSegment[] {
+export const parseCaptions = (raw: string): TranscriptSegment[] => {
   const trimmed = raw.trimStart();
   if (trimmed.length === 0) return [];
   return trimmed.startsWith('{') ? fromJson3(trimmed) : fromXml(trimmed);
-}
+};
 
 export type TranscriptParagraph = { startSec: number; text: string };
 
@@ -76,7 +76,7 @@ export type TranscriptParagraph = { startSec: number; text: string };
 export type SegmentBlock = { startSec: number; first: number; last: number };
 
 /** Splits segments into blocks of about `blockSec` seconds. */
-export function chunkSegments(segments: TranscriptSegment[], blockSec: number): SegmentBlock[] {
+export const chunkSegments = (segments: TranscriptSegment[], blockSec: number): SegmentBlock[] => {
   const blocks: SegmentBlock[] = [];
   segments.forEach((segment, index) => {
     const current = blocks[blocks.length - 1];
@@ -87,10 +87,10 @@ export function chunkSegments(segments: TranscriptSegment[], blockSec: number): 
     }
   });
   return blocks;
-}
+};
 
 /** Groups caption lines into paragraphs of about `paragraphSec` seconds. */
-export function groupParagraphs(segments: TranscriptSegment[], paragraphSec = 60): TranscriptParagraph[] {
+export const groupParagraphs = (segments: TranscriptSegment[], paragraphSec = 60): TranscriptParagraph[] => {
   return chunkSegments(segments, paragraphSec).map((block) => ({
     startSec: block.startSec,
     text: segments
@@ -98,13 +98,13 @@ export function groupParagraphs(segments: TranscriptSegment[], paragraphSec = 60
       .map((segment) => segment.text)
       .join(' '),
   }));
-}
+};
 
 /**
  * Index of the segment being spoken at `positionSec`: the last one that has
  * started. `-1` before the first segment. Segments are sorted by start time.
  */
-export function findSegmentIndex(segments: TranscriptSegment[], positionSec: number): number {
+export const findSegmentIndex = (segments: TranscriptSegment[], positionSec: number): number => {
   let low = 0;
   let high = segments.length - 1;
   let found = -1;
@@ -118,11 +118,11 @@ export function findSegmentIndex(segments: TranscriptSegment[], positionSec: num
     }
   }
   return found;
-}
+};
 
 /** The transcript as plain text, one paragraph per minute. */
-export function transcriptToText(segments: TranscriptSegment[]): string {
+export const transcriptToText = (segments: TranscriptSegment[]): string => {
   return groupParagraphs(segments)
     .map((paragraph) => paragraph.text)
     .join('\n\n');
-}
+};

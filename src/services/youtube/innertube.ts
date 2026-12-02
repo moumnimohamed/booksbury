@@ -26,7 +26,7 @@ export const METADATA_CLIENT = 'WEB' as const;
 let client: Promise<Innertube> | null = null;
 
 /** Created on first use. A failed creation is retried on the next call. */
-export function getInnertube(): Promise<Innertube> {
+export const getInnertube = (): Promise<Innertube> => {
   if (!client) {
     client = Innertube.create({ retrieve_player: true }).catch((error: unknown) => {
       client = null;
@@ -34,4 +34,4 @@ export function getInnertube(): Promise<Innertube> {
     });
   }
   return client;
-}
+};

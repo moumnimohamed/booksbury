@@ -21,21 +21,21 @@ const MODELS: Record<WhisperModelName, { fileName: string; url: string }> = {
 
 const MODEL_DIRECTORY = 'models';
 
-function modelDirectory(): Directory {
+const modelDirectory = (): Directory => {
   const directory = new Directory(Paths.document, MODEL_DIRECTORY);
   if (!directory.exists) directory.create({ intermediates: true, idempotent: true });
   return directory;
-}
+};
 
-function modelFile(name: WhisperModelName): File {
+const modelFile = (name: WhisperModelName): File => {
   return new File(modelDirectory(), MODELS[name].fileName);
-}
+};
 
 let loaded: { name: WhisperModelName; context: WhisperContext } | null = null;
 let loading: Promise<WhisperContext> | null = null;
 
 /** Downloads the model to a temporary file, then moves it in place, so a cut download is never used. */
-async function download(name: WhisperModelName, onProgress?: (ratio: number) => void, signal?: AbortSignal): Promise<File> {
+const download = async (name: WhisperModelName, onProgress?: (ratio: number) => void, signal?: AbortSignal): Promise<File> => {
   const target = modelFile(name);
   const partial = new File(modelDirectory(), `${MODELS[name].fileName}.part`);
   if (partial.exists) partial.delete();
@@ -64,7 +64,7 @@ async function download(name: WhisperModelName, onProgress?: (ratio: number) => 
   handle.close();
   partial.move(target);
   return target;
-}
+};
 
 export const whisperModel = {
   isDownloaded(name: WhisperModelName): boolean {

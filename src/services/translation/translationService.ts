@@ -20,12 +20,12 @@ export const TRANSLATION_LANGUAGES: TranslationLanguage[] = Object.entries(langu
 
 const names = new Map(TRANSLATION_LANGUAGES.map((language) => [language.code, language.name]));
 
-export function languageName(code: string): string {
+export const languageName = (code: string): string => {
   return names.get(code) ?? code;
-}
+};
 
 /** The phone's language if it can be translated to, otherwise English. */
-export function deviceLanguage(): string {
+export const deviceLanguage = (): string => {
   try {
     const locale = Intl.DateTimeFormat().resolvedOptions().locale;
     const code = locale.split('-')[0];
@@ -33,7 +33,7 @@ export function deviceLanguage(): string {
   } catch {
     return 'en';
   }
-}
+};
 
 export const translationService = {
   /** Translates `text` to the language `to`. The source language is detected. */

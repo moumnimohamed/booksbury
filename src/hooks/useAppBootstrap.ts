@@ -9,8 +9,8 @@ import { settingsReady } from '@/store/settingsStore';
  * Loads persisted data and restores the last player session.
  * Returns `true` once the app is ready to render.
  */
-export function useAppBootstrap(): boolean {
-  const [ready, setReady] = useState(false);
+export const useAppBootstrap = (): boolean => {
+  const [isAppReady, setIsAppReady] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -22,21 +22,13 @@ export function useAppBootstrap(): boolean {
         useProgressStore.getState().hydrate(),
         settingsReady(),
       ]);
-      // Books no longer get painted covers. Delete the ones made before, so
-      // every book shows its video thumbnail and no image is left on disk.
-      const library = useLibraryStore.getState();
-      await Promise.all(
-        Object.values(library.books)
-          .filter((book) => book.cover)
-          .map((book) => library.setCover(book.id, null).catch(() => undefined)),
-      );
       try {
         await playerService.initialize();
         await playerService.restoreLastSession();
       } catch {
         // The app is still usable without a restored session.
       }
-      if (!cancelled) setReady(true);
+      if (!cancelled) setIsAppReady(true);
     };
 
     void bootstrap();
@@ -45,5 +37,5 @@ export function useAppBootstrap(): boolean {
     };
   }, []);
 
-  return ready;
-}
+  return isAppReady;
+};

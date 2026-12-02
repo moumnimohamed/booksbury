@@ -12,7 +12,7 @@ import { confirmDestructive } from '@/utils/confirm';
  * book itself. A running audio download is cancelled.
  * Resolves to `true` when the book was deleted.
  */
-export function useDeleteBook() {
+export const useDeleteBook = () => {
   return async (book: Pick<Audiobook, 'id' | 'title'>): Promise<boolean> => {
     const confirmed = await confirmDestructive({
       title: 'Delete this audiobook?',
@@ -28,4 +28,4 @@ export function useDeleteBook() {
     await useLibraryStore.getState().removeBook(book.id);
     return true;
   };
-}
+};

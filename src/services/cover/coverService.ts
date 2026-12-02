@@ -2,16 +2,25 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 
 import type { Audiobook, BookCover } from '@/types/audiobook';
+import {
+  BOOK_NEGATIVE_PROMPT,
+  IMAGE_SIZES,
+  NEGATIVE_PROMPT,
+  buildBookCoverPrompt,
+  buildPassagePrompt,
+} from '@/utils/coverPrompt';
 
 /**
- * Paintings for flashcards, and the image shown for a book.
+ * Generated images: flashcard photos and book covers, in the flat vector
+ * style of the mascot (prompts in src/utils/coverPrompt.ts).
  *
- * Books always show their video thumbnail. Only flashcards get a painting,
- * generated from the passage with Pollinations, a free and open source image
- * generation service that needs no account.
+ * A book shows its video thumbnail until a cover is generated for it on
+ * request, from its title and author. Images come from Pollinations, a free
+ * and open source image generation service that needs no account.
  *
  * Things to know about the service:
- *  - The text of the flashcard is sent to it as part of the prompt.
+ *  - The text of the flashcard, or the title and author of the book, is
+ *    sent to it as part of the prompt.
  *  - Without a key it allows one image every 45 seconds per IP address and
  *    stamps a small "pollinations.ai" mark on the image.
  *  - It is a community service with no uptime guarantee, so the image is
@@ -21,15 +30,12 @@ import type { Audiobook, BookCover } from '@/types/audiobook';
  */
 const ENDPOINT = 'https://image.pollinations.ai/prompt';
 const COVERS_DIRECTORY = 'covers';
-/** Square, as flashcards show it. */
-const IMAGE_SIZE = 768;
 /** Wait used when the service does not say how long to wait. */
 const DEFAULT_RETRY_SEC = 45;
 
-const STYLE = 'classical oil painting, old masters style, hand painted, visible brush strokes, warm muted palette';
-// Unwanted elements go in the negative prompt. Writing "no frame" in the main
-// prompt makes this kind of model draw a frame.
-const NEGATIVE = 'picture frame, border, text, letters, caption, signature';
+/** Longest wait accepted before retrying on its own when the service is busy. */
+const MAX_AUTO_RETRY_SEC = 60;
+
 
 const canStoreFiles = Platform.OS !== 'web';
 
@@ -46,34 +52,31 @@ export class CoverError extends Error {
 
 type ServiceErrorBody = { error?: { code?: string; message?: string } };
 
-function coversDirectory(): Directory {
+const coversDirectory = (): Directory => {
   const directory = new Directory(Paths.document, COVERS_DIRECTORY);
   if (!directory.exists) directory.create({ intermediates: true, idempotent: true });
   return directory;
-}
+};
 
-/** Longest passage sent as a prompt. Longer text makes the address too long and the image vaguer. */
-const MAX_PASSAGE_LENGTH = 300;
+type ImageSize = { width: number; height: number };
 
-/** Prompt for a scene that illustrates a passage of a book. */
-export function buildPassagePrompt(text: string): string {
-  const passage = text.replace(/\s+/g, ' ').trim().slice(0, MAX_PASSAGE_LENGTH);
-  return `a scene illustrating: ${passage}, ${STYLE}`;
-}
+/** `isSafe` turns on the strict content filter of the service, for Kids mode. */
+type ImageRequest = { prompt: string; negativePrompt: string; size: ImageSize; isSafe: boolean };
 
-function buildImageUrl(prompt: string, seed: number): string {
+const buildImageUrl = ({ prompt, negativePrompt, size, isSafe }: ImageRequest, seed: number): string => {
   const query = new URLSearchParams({
-    width: String(IMAGE_SIZE),
-    height: String(IMAGE_SIZE),
+    width: String(size.width),
+    height: String(size.height),
     seed: String(seed),
-    negative_prompt: NEGATIVE,
+    negative_prompt: negativePrompt,
     nologo: 'true',
+    ...(isSafe && { safe: 'true' }),
   }).toString();
   return `${ENDPOINT}/${encodeURIComponent(prompt)}?${query}`;
-}
+};
 
 /** Turns a refusal of the service into an error the user can act on. */
-async function toError(response: Response): Promise<CoverError> {
+const toError = async (response: Response): Promise<CoverError> => {
   const body = (await response.json().catch(() => ({}))) as ServiceErrorBody;
   if (response.status === 402 || response.status === 429) {
     const seconds = Number(/retry after (\d+)\s*s/i.exec(body.error?.message ?? '')?.[1] ?? DEFAULT_RETRY_SEC);
@@ -83,13 +86,27 @@ async function toError(response: Response): Promise<CoverError> {
     );
   }
   return new CoverError('The image service could not paint an image right now. Try again later.');
-}
+};
 
 const newSeed = (): number => Math.floor(Math.random() * 1_000_000) + 1;
 
+const wait = (seconds: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+
+/** Runs a request once, and once more after the wait the service asks for, when it is short. */
+export const withRetry = async <T>(request: () => Promise<T>): Promise<T> => {
+  try {
+    return await request();
+  } catch (error) {
+    const retryAfter = error instanceof CoverError ? error.retryAfterSec : null;
+    if (retryAfter === null || retryAfter > MAX_AUTO_RETRY_SEC) throw error;
+    await wait(retryAfter + 1);
+    return request();
+  }
+};
+
 /** Paints an image from a prompt and stores it on the device under `fileName`. */
-async function paint(prompt: string, fileName: string, seed: number): Promise<BookCover> {
-  const url = buildImageUrl(prompt, seed);
+const paint = async (request: ImageRequest, fileName: string, seed: number): Promise<BookCover> => {
+  const url = buildImageUrl(request, seed);
 
   if (!canStoreFiles) {
     // The browser preview has no file system. The address is stable for a
@@ -116,12 +133,30 @@ async function paint(prompt: string, fileName: string, seed: number): Promise<Bo
     throw new CoverError('The image could not be saved on this device.');
   }
   return { url, fileName, seed };
-}
+};
 
 export const coverService = {
   /** Paints a scene for a passage of text, like a flashcard. `key` names the stored file. */
-  illustrate(text: string, key: string, seed = newSeed()): Promise<BookCover> {
-    return paint(buildPassagePrompt(text), `${key}_${seed}.jpg`, seed);
+  illustrate(text: string, key: string, isSafe = false, seed = newSeed()): Promise<BookCover> {
+    return paint(
+      { prompt: buildPassagePrompt(text), negativePrompt: NEGATIVE_PROMPT, size: IMAGE_SIZES.card, isSafe },
+      `${key}_${seed}.jpg`,
+      seed,
+    );
+  },
+
+  /** Paints a tall cover for a book from its title and author, with the title written on it. */
+  paintBookCover(book: Pick<Audiobook, 'id' | 'title' | 'author'>, isSafe = false, seed = newSeed()): Promise<BookCover> {
+    return paint(
+      {
+        prompt: buildBookCoverPrompt(book.title, book.author),
+        negativePrompt: BOOK_NEGATIVE_PROMPT,
+        size: IMAGE_SIZES.book,
+        isSafe,
+      },
+      `book_${book.id}_${seed}.jpg`,
+      seed,
+    );
   },
 
   /** Copies a photo picked from the device into the app, so it stays when the original is deleted. */
@@ -145,9 +180,17 @@ export const coverService = {
     return image.url;
   },
 
-  /** Image to show for a book: always its video thumbnail. */
-  resolveUri(book: Pick<Audiobook, 'thumbnailUrl'>): string | null {
-    return book.thumbnailUrl;
+  /** Image to show for a book: its generated cover, or else its video thumbnail. */
+  resolveUri(book: Pick<Audiobook, 'thumbnailUrl' | 'cover'>): string | null {
+    return book.cover ? coverService.imageUri(book.cover) : book.thumbnailUrl;
+  },
+
+  /**
+   * `true` while a book shows its video thumbnail. Thumbnails are wide, so
+   * covers show them whole over a blurred copy instead of cropping them.
+   */
+  isThumbnail(book: Pick<Audiobook, 'cover'>): boolean {
+    return !book.cover;
   },
 
   /** Deletes a stored painting. */

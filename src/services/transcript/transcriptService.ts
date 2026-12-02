@@ -16,11 +16,11 @@ const memory = new Map<string, Transcript>();
 
 const sanitize = (value: string): string => value.replace(/[^A-Za-z0-9_-]/g, '_');
 
-function transcriptFile(bookId: string): File {
+const transcriptFile = (bookId: string): File => {
   const directory = new Directory(Paths.document, TRANSCRIPT_DIRECTORY);
   if (!directory.exists) directory.create({ intermediates: true, idempotent: true });
   return new File(directory, `${sanitize(bookId)}.json`);
-}
+};
 
 export const transcriptService = {
   async load(bookId: string): Promise<Transcript | null> {

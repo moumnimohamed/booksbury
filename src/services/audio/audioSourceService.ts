@@ -37,21 +37,21 @@ export class AudioSourceError extends Error {
 /** Picking and storing files needs the native file system. */
 export const supportsLocalFiles = Platform.OS !== 'web';
 
-function audioDirectory(): Directory {
+const audioDirectory = (): Directory => {
   const directory = new Directory(Paths.document, AUDIO_DIRECTORY);
   if (!directory.exists) directory.create({ intermediates: true, idempotent: true });
   return directory;
-}
+};
 
-function storedFile(fileName: string): File {
+const storedFile = (fileName: string): File => {
   return new File(Paths.document, AUDIO_DIRECTORY, fileName);
-}
+};
 
 const sanitize = (value: string): string => value.replace(/[^A-Za-z0-9_-]/g, '_');
 
 const isAbort = (error: unknown): boolean => error instanceof Error && error.name === 'AbortError';
 
-async function fetchChunk(url: string, start: number, end: number, signal?: AbortSignal): Promise<Uint8Array> {
+const fetchChunk = async (url: string, start: number, end: number, signal?: AbortSignal): Promise<Uint8Array> => {
   let lastError: unknown = null;
   for (let attempt = 1; attempt <= CHUNK_ATTEMPTS; attempt += 1) {
     try {
@@ -68,7 +68,7 @@ async function fetchChunk(url: string, start: number, end: number, signal?: Abor
   throw lastError instanceof AudioSourceError
     ? lastError
     : new AudioSourceError('The download was interrupted. Check your connection and try again.');
-}
+};
 
 export const audioSourceService = {
   /**

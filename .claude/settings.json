@@ -1,0 +1,24 @@
+{
+  "enabledMcpjsonServers": ["context7"],
+  "enabledPlugins": {
+    "figma@claude-plugins-official": true,
+    "superpowers@claude-plugins-official": true
+  },
+  "extraKnownMarketplaces": {
+    "claude-plugins-official": {
+      "source": {
+        "source": "github",
+        "repo": "anthropics/claude-plugins-official"
+      }
+    }
+  },
+  "permissions": {
+    "allow": ["mcp__claude_ai_Figma__get_design_context"],
+    "ask": [
+      "Bash(git commit)",
+      "Bash(git commit *)",
+      "Bash(git push)",
+      "Bash(git push *)"
+    ]
+  }
+}

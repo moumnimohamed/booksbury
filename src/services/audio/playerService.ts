@@ -11,6 +11,7 @@ import { playbackRepository } from '@/services/storage/playbackRepository';
 import { useLibraryStore } from '@/store/libraryStore';
 import { initialPlayerState, usePlayerStore } from '@/store/playerStore';
 import { useProgressStore } from '@/store/progressStore';
+import { useRewardStore } from '@/store/rewardStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { PLAYBACK_RATES, type Audiobook, type PlaybackRate } from '@/types/audiobook';
 import { findChapterIndex } from '@/utils/chapterParser';
@@ -61,6 +62,12 @@ class PlayerService {
   private wasPlaying = false;
   private lastPersistAt = 0;
   private lockScreenChapter = -1;
+  /**
+   * Chapter being listened to and the jump count at that time. When the next
+   * chapter starts with the same jump count, the chapter was heard to its end
+   * (not skipped), and it earns XP.
+   */
+  private chapterWatch: { bookId: string; chapterIndex: number; seekCount: number } | null = null;
   private lockScreenActive = false;
   private notificationsRequested = false;
 
@@ -109,7 +116,7 @@ class PlayerService {
     if (!book) return;
 
     const state = usePlayerStore.getState();
-    if (this.player && state.bookId === bookId && !state.error) {
+    if (this.player && state.bookId === bookId && !state.playbackError) {
       if (options.positionSec !== undefined) await this.seekTo(options.positionSec);
       if (options.autoplay) this.play();
       return;
@@ -119,8 +126,8 @@ class PlayerService {
     this.releasePlayer();
 
     const saved = useProgressStore.getState().progress[bookId];
-    const resumeFrom =
-      state.bookId === bookId ? state.positionSec : saved && !saved.finished ? saved.positionSec : 0;
+    const savedPosition = saved && !saved.finished ? saved.positionSec : 0;
+    const resumeFrom = state.bookId === bookId ? state.positionSec : savedPosition;
     const startAt = Math.max(0, options.positionSec ?? resumeFrom);
     const rate = state.bookId === bookId ? state.rate : useSettingsStore.getState().playbackRate;
 
@@ -139,7 +146,7 @@ class PlayerService {
     if (!uri) {
       usePlayerStore.setState({
         isBuffering: false,
-        error: book.audioSource
+        playbackError: book.audioSource
           ? 'The audio file of this book is missing. Attach it again.'
           : 'This book has no audio yet. Attach an audio file or link.',
       });
@@ -162,7 +169,7 @@ class PlayerService {
   }
 
   play(): void {
-    const { bookId, positionSec, durationSec, error } = usePlayerStore.getState();
+    const { bookId, positionSec, durationSec, playbackError: error } = usePlayerStore.getState();
     if (!bookId) return;
 
     // No native player yet (restored session), or the last attempt failed.
@@ -286,7 +293,7 @@ class PlayerService {
     if (state.bookId !== bookId) return;
     const wasPlaying = state.isPlaying;
     this.releasePlayer();
-    usePlayerStore.setState({ error: null, isPlaying: false, isLoaded: false });
+    usePlayerStore.setState({ playbackError: null, isPlaying: false, isLoaded: false });
     await this.open(bookId, { positionSec: state.positionSec, autoplay: wasPlaying });
   }
 
@@ -358,6 +365,8 @@ class PlayerService {
       this.updateLockScreen(book, chapterIndex);
     }
 
+    this.rewardFinishedChapter(book.id, chapterIndex, status);
+
     // Playback started by a headset button, the notification or the system
     // (after a call) never goes through play(). Make sure the media session
     // and its foreground service are active, or the OS may stop the audio
@@ -372,6 +381,16 @@ class PlayerService {
     const due = status.playing && Date.now() - this.lastPersistAt >= PERSIST_INTERVAL_MS;
     if (stopped || status.didJustFinish || due) void this.persist();
   };
+
+  private rewardFinishedChapter(bookId: string, chapterIndex: number, status: AudioStatus): void {
+    const { seekCount } = usePlayerStore.getState();
+    const watch = this.chapterWatch;
+    const isSameListen = watch !== null && watch.bookId === bookId && watch.seekCount === seekCount;
+    const reachedNext = isSameListen && chapterIndex === watch.chapterIndex + 1;
+    const reachedEnd = isSameListen && status.didJustFinish && chapterIndex === watch.chapterIndex;
+    if (reachedNext || reachedEnd) useRewardStore.getState().awardChapter(bookId, watch.chapterIndex);
+    if (status.playing || !isSameListen) this.chapterWatch = { bookId, chapterIndex, seekCount };
+  }
 
   private async finishLoading(): Promise<void> {
     const player = this.player;
@@ -444,7 +463,7 @@ class PlayerService {
 
   private fail(message: string): void {
     this.pendingPlay = false;
-    usePlayerStore.setState({ error: message, isPlaying: false, isBuffering: false });
+    usePlayerStore.setState({ playbackError: message, isPlaying: false, isBuffering: false });
     void this.persist();
   }
 

@@ -17,8 +17,8 @@ export const READER_MARGINS = ['narrow', 'normal', 'wide'] as const;
 export const READER_ALIGNS = ['left', 'justify'] as const;
 export const READER_PAGES = ['auto', 'white', 'beige', 'dark'] as const;
 
-/** App themes offered in Profile. "system" follows the phone's light or dark mode. */
-export const APP_THEMES = ['system', 'white', 'dark'] as const;
+/** App themes offered in Profile. "system" (Auto) follows the phone's light or dark mode. */
+export const APP_THEMES = ['light', 'dark', 'system'] as const;
 export type AppThemeName = (typeof APP_THEMES)[number];
 export const READER_FONT_SIZES = [14, 15, 16, 17, 18, 20, 22, 24, 26, 28] as const;
 
@@ -33,7 +33,7 @@ export type ReaderPrefs = {
 
 export const DEFAULT_READER_PREFS: ReaderPrefs = {
   font: 'sans',
-  fontSize: 17,
+  fontSize: 18,
   spacing: 'normal',
   margins: 'normal',
   align: 'left',
@@ -54,7 +54,11 @@ type SettingsState = {
   appTheme: AppThemeName;
   /** Language flashcards are translated to when tapped. */
   translateTo: string;
-  hydrated: boolean;
+  /** The mascot dial of DESIGN.md: bigger targets, more Dunkey, safe images, pause while selecting. */
+  kidsMode: boolean;
+  /** First name for the greeting on Home. Empty until given in Profile. */
+  learnerName: string;
+  isHydrated: boolean;
 };
 
 type SettingsActions = {
@@ -68,29 +72,33 @@ type SettingsActions = {
   resetReader: () => void;
   setAppTheme: (theme: AppThemeName) => void;
   setTranslateTo: (code: string) => void;
+  setKidsMode: (isKidsMode: boolean) => void;
+  setLearnerName: (name: string) => void;
   reset: () => void;
 };
 
 const defaults = {
   playbackRate: 1,
-  skipBackSec: 10,
-  skipForwardSec: 10,
+  skipBackSec: 15,
+  skipForwardSec: 30,
   favoriteGenres: [],
   onboarded: false,
   whisperModel: 'base',
   reader: DEFAULT_READER_PREFS,
-  appTheme: 'white',
+  appTheme: 'light',
   translateTo: deviceLanguage(),
-} satisfies Omit<SettingsState, 'hydrated'>;
+  kidsMode: false,
+  learnerName: '',
+} satisfies Omit<SettingsState, 'isHydrated'>;
 
-type Persisted = Omit<SettingsState, 'hydrated'>;
+type Persisted = Omit<SettingsState, 'isHydrated'>;
 
 /** User preferences, persisted with AsyncStorage. */
 export const useSettingsStore = create<SettingsState & SettingsActions>()(
   persist(
     (set) => ({
       ...defaults,
-      hydrated: false,
+      isHydrated: false,
       setPlaybackRate: (playbackRate) => set({ playbackRate }),
       setSkipBackSec: (skipBackSec) => set({ skipBackSec }),
       setSkipForwardSec: (skipForwardSec) => set({ skipForwardSec }),
@@ -101,8 +109,10 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()(
       resetReader: () => set({ reader: DEFAULT_READER_PREFS }),
       setAppTheme: (appTheme) => set({ appTheme }),
       setTranslateTo: (translateTo) => set({ translateTo }),
-      // Keeps the onboarding answer and the theme: deleting data should not change how the app looks.
-      reset: () => set((state) => ({ ...defaults, onboarded: state.onboarded, appTheme: state.appTheme })),
+      setKidsMode: (kidsMode) => set({ kidsMode }),
+      setLearnerName: (learnerName) => set({ learnerName: learnerName.trim() }),
+      // Keeps the onboarding answer, the theme and Kids mode: deleting data should not change how the app looks.
+      reset: () => set((state) => ({ ...defaults, onboarded: state.onboarded, appTheme: state.appTheme, kidsMode: state.kidsMode })),
     }),
     {
       name: storageKey('settings'),
@@ -111,14 +121,15 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()(
       // dropped painted covers. Version 5 added app themes: the reader page that
       // was "cream" by default now follows the theme. Version 6 removed the cream
       // theme and page: the app becomes white and a cream page becomes beige.
-      version: 6,
+      // Version 7 (Dunkey design) renamed the "white" theme to "light".
+      version: 7,
       migrate: (persisted, version) => {
         const { youtubeApiKey: _key, paintedCovers: _covers, ...rest } = (persisted ?? {}) as Record<string, unknown>;
         const reader = rest.reader as Partial<ReaderPrefs> | undefined;
         const savedPage = reader?.page as string | undefined;
         if (version < 5 && savedPage === 'cream') rest.reader = { ...reader, page: 'auto' };
         else if (savedPage === 'cream') rest.reader = { ...reader, page: 'beige' };
-        if (rest.appTheme === 'cream') rest.appTheme = 'white';
+        if (rest.appTheme === 'cream' || rest.appTheme === 'white') rest.appTheme = 'light';
         // People who used the app before onboarding existed skip it.
         return (version < 3 ? { ...rest, onboarded: true } : rest) as Partial<Persisted>;
       },
@@ -138,6 +149,8 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()(
         reader,
         appTheme,
         translateTo,
+        kidsMode,
+        learnerName,
       }): Persisted => ({
         playbackRate,
         skipBackSec,
@@ -148,16 +161,18 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()(
         reader,
         appTheme,
         translateTo,
+        kidsMode,
+        learnerName,
       }),
       onRehydrateStorage: () => () => {
-        useSettingsStore.setState({ hydrated: true });
+        useSettingsStore.setState({ isHydrated: true });
       },
     },
   ),
 );
 
 /** Resolves once the persisted settings have been read. */
-export function settingsReady(): Promise<void> {
+export const settingsReady = (): Promise<void> => {
   if (useSettingsStore.persist.hasHydrated()) return Promise.resolve();
   return new Promise((resolve) => {
     const unsubscribe = useSettingsStore.persist.onFinishHydration(() => {
@@ -165,4 +180,4 @@ export function settingsReady(): Promise<void> {
       resolve();
     });
   });
-}
+};
