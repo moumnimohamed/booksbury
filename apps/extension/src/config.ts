@@ -1,7 +1,7 @@
 /**
  * Appwrite project and Google client of this build. scripts/build.mjs fills them
  * from the env vars APPWRITE_ENDPOINT, APPWRITE_PROJECT_ID and GOOGLE_WEB_CLIENT_ID
- * (or chrome-extension/.env.local). They are public identifiers, not secrets:
+ * (or apps/extension/.env.local). They are public identifiers, not secrets:
  * Appwrite's row permissions keep each user's cards private.
  */
 
@@ -18,8 +18,11 @@ export const APPWRITE_PROJECT_ID = __APPWRITE_PROJECT_ID__ ?? 'REPLACE_WITH_APPW
 /** The Google "Web application" OAuth client, the same one as in Appwrite's Google provider. */
 export const GOOGLE_WEB_CLIENT_ID = __GOOGLE_WEB_CLIENT_ID__ ?? 'REPLACE_WITH_GOOGLE_WEB_CLIENT_ID';
 
-/** Names of the settings this build is missing, empty when it is ready to sign in. */
+/** Names of the settings this build is missing, empty when it is ready to log in with an email and a password. */
 export const missingConfig = (): string[] =>
-  Object.entries({ APPWRITE_ENDPOINT, APPWRITE_PROJECT_ID, GOOGLE_WEB_CLIENT_ID })
+  Object.entries({ APPWRITE_ENDPOINT, APPWRITE_PROJECT_ID })
     .filter(([, value]) => value.startsWith(PLACEHOLDER_PREFIX))
     .map(([name]) => name);
+
+/** Google sign-in is offered only once its client id is in the build, like in the app. */
+export const isGoogleConfigured = (): boolean => GOOGLE_WEB_CLIENT_ID !== '' && !GOOGLE_WEB_CLIENT_ID.startsWith(PLACEHOLDER_PREFIX);

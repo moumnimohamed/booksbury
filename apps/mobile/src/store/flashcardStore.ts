@@ -72,6 +72,9 @@ const KNOWN_INTERVAL_DAYS = 3;
 
 const newId = (): string => `card_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 
+/** Long enough to read what each AI answered. */
+const ERROR_TOAST_MS = 10_000;
+
 /**
  * Sends a card to the signed-in account (Appwrite is the source of truth).
  * Signed out, the card stays on the phone and is uploaded at the next sign-in.
@@ -207,6 +210,7 @@ export const useFlashcardStore = create<FlashcardState & FlashcardActions>()(
             const reasons = skippedSummary(error.failures);
             toast.info('Image services are busy', {
               description: reasons ? `${reasons}. We'll try again in a moment.` : "We'll add the picture for you in a moment.",
+              duration: ERROR_TOAST_MS,
             });
             setTimeout(() => {
               if (get().imageWaits[id]) void get().generateImage(id);
@@ -214,7 +218,10 @@ export const useFlashcardStore = create<FlashcardState & FlashcardActions>()(
             return;
           }
           const reasons = error instanceof CoverError ? skippedSummary(error.failures) : '';
-          toast.error('No picture this time', { description: reasons || (error instanceof Error ? error.message : 'The image could not be generated.') });
+          toast.error('No picture this time', {
+            description: reasons || (error instanceof Error ? error.message : 'The image could not be generated.'),
+            duration: ERROR_TOAST_MS,
+          });
         } finally {
           set((state) => ({ paintingImages: without(state.paintingImages, id) }));
         }

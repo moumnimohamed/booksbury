@@ -1,6 +1,6 @@
 ---
 paths:
-  - 'src/**/*.tsx'
+  - 'apps/mobile/src/**/*.tsx'
 ---
 
 # Theme tokens
@@ -55,7 +55,8 @@ Build screens from the base components in `src/components/ui/`, which take token
 - `success` and `danger` are functional only (a switch, a delete, a real error).
 - Glass (`Glass`) is only for floating layers: tab bar, player, selection bar, menus,
   toasts. Card content never sits on glass.
-- Borders (`border` prop, 1px `line`) before shadows. No gradients.
+- Borders (`border` prop, 1px `line`) before shadows. No gradients, except the drawn covers of
+  books without a picture (`coverGradients` in tokens.ts, DESIGN.md "Drawn covers").
 
 ## Shadows
 

@@ -5,7 +5,7 @@
 //   npm run watch   rebuilds on every change (reload the extension in chrome://extensions)
 //
 // The Appwrite and Google settings come from the env vars below, or from
-// chrome-extension/.env.local (KEY=VALUE lines, ignored by git). An env var wins
+// apps/extension/.env.local (KEY=VALUE lines, ignored by git). An env var wins
 // over the file. A missing one only warns: the popup then says the build is not set up.
 import { context, build } from 'esbuild';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -42,7 +42,9 @@ const readConfig = () => {
   for (const name of CONFIG_NAMES) {
     const value = (process.env[name] || fileValues[name] || '').trim();
     config[name] = value && !value.startsWith(PLACEHOLDER_PREFIX) ? value : undefined;
-    if (!config[name]) console.warn(`! ${name} is not set: Google sign-in stays off in this build. See README.`);
+    if (config[name]) continue;
+    if (name === 'GOOGLE_WEB_CLIENT_ID') console.log(`- ${name} is not set: the popup offers email and password only.`);
+    else console.warn(`! ${name} is not set: nobody can log in with this build. See README.`);
   }
   return config;
 };

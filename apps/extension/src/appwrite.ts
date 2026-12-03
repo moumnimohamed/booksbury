@@ -1,5 +1,6 @@
 /**
- * Appwrite for the background service worker: Google sign-in and the flashcards
+ * Appwrite for the background service worker: log-in (email and password, or
+ * Google once it is set up) and the flashcards
  * table, over the REST API with fetch. Only the background imports this file, so
  * the popup and the content script stay small and talk to it by messages.
  *
@@ -7,9 +8,9 @@
  * and an MV3 service worker has no window. The calls below mirror what the SDK
  * sends (react-native-appwrite 3.5.2, Client.call, Query, TablesDB.listRows).
  */
-import { APPWRITE_ENDPOINT, APPWRITE_PROJECT_ID, GOOGLE_WEB_CLIENT_ID, missingConfig } from './config';
+import { APPWRITE_ENDPOINT, APPWRITE_PROJECT_ID, GOOGLE_WEB_CLIENT_ID, isGoogleConfigured, missingConfig } from './config';
 import type { RecentCard, UserSummary } from './messages';
-import { DATABASE_ID, FLASHCARDS_TABLE_ID, MAX_TITLE, MAX_URL, type RemoteFlashcard } from './schema';
+import { DATABASE_ID, FLASHCARDS_TABLE_ID, MAX_TITLE, MAX_URL, type RemoteFlashcard } from '@booksbury/shared';
 
 const SESSION_KEY = 'appwriteSession';
 const FALLBACK_COOKIES_HEADER = 'X-Fallback-Cookies';
@@ -226,13 +227,37 @@ const deleteCurrentSession = async (fallbackCookies: string | null): Promise<voi
   }
 };
 
+/** Closes any session this extension still holds, so a new log-in never joins another account. */
+const dropPreviousSession = async (): Promise<void> => {
+  const previous = await readSession();
+  await deleteCurrentSession(previous?.fallbackCookies ?? null);
+  await clearSession();
+};
+
+/**
+ * Logs in with the email and password of a Dunkey account (the same accounts as
+ * the app): POST /account/sessions/email. The password goes to Appwrite only
+ * and is never stored.
+ */
+export const logInWithEmail = async (email: string, password: string): Promise<UserSummary> => {
+  const missing = missingConfig();
+  if (missing.length > 0) throw new MissingConfigError(missing);
+  await dropPreviousSession();
+  const { fallbackCookies } = await request('POST', '/account/sessions/email', { body: { email: email.trim(), password } });
+  const { data: account } = await request<AccountResponse>('GET', '/account', { fallbackCookies });
+  const user = summarizeAccount(account, null);
+  await writeSession({ fallbackCookies, user });
+  return user;
+};
+
 /**
  * Google sign-in through chrome.identity.launchWebAuthFlow (an ID token from the Google
  * web client), then into Appwrite with POST /account/sessions/id-token.
  */
-export const signIn = async (): Promise<UserSummary> => {
+export const signInWithGoogle = async (): Promise<UserSummary> => {
   const missing = missingConfig();
   if (missing.length > 0) throw new MissingConfigError(missing);
+  if (!isGoogleConfigured()) throw new MissingConfigError(['GOOGLE_WEB_CLIENT_ID']);
 
   const { idToken, nonce } = await requestGoogleIdToken();
   const claims = readIdTokenClaims(idToken);
@@ -240,9 +265,7 @@ export const signIn = async (): Promise<UserSummary> => {
 
   // Appwrite attaches a new ID token session to any session the request still carries,
   // so a leftover one (another account, a cookie) is dropped first.
-  const previous = await readSession();
-  await deleteCurrentSession(previous?.fallbackCookies ?? null);
-  await clearSession();
+  await dropPreviousSession();
 
   const { fallbackCookies } = await request('POST', '/account/sessions/id-token', { body: { provider: 'google', idToken, nonce } });
   const { data: account } = await request<AccountResponse>('GET', '/account', { fallbackCookies });

@@ -14,6 +14,8 @@ export type ChainFailure = {
   retryAfterSec: number | null;
   /** `true` when the service could not be reached at all (no network). */
   isOffline: boolean;
+  /** What the AI itself answered (its status and error text), when it said something. Shown after `message`. */
+  aiAnswer?: string | null;
 };
 
 /** Every service of the chain failed. */
@@ -127,11 +129,21 @@ export const runChain = async <P extends Named, R>(
  */
 export const skippedSummary = (failures: readonly ChainFailure[]): string =>
   failures
-    .map(({ provider, message }) => {
+    .map(({ provider, message, aiAnswer }) => {
       const reason = message.replace(/\.$/, '');
-      return `${provider}: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`;
+      const answer = aiAnswer ? ` (it answered: "${shortAnswer(aiAnswer)}")` : '';
+      return `${provider}: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}${answer}`;
     })
     .join(' · ');
+
+/** Longest piece of an AI's own error text shown in a toast. */
+const MAX_ANSWER_LENGTH = 160;
+
+/** An AI's error text on one line, cut to fit a toast. */
+export const shortAnswer = (text: string): string => {
+  const line = text.replace(/\s+/g, ' ').trim();
+  return line.length > MAX_ANSWER_LENGTH ? `${line.slice(0, MAX_ANSWER_LENGTH - 1).trimEnd()}…` : line;
+};
 
 type Size = { width: number; height: number };
 

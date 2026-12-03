@@ -29,39 +29,42 @@ functions, exports, handler naming: see `.claude/rules/code-conventions.md`.
 
 Full detail: `.claude/rules/file-naming.md`. Summary:
 
-- `src/app/`: expo-router routes only, re-exporting screens.
-- `src/screens/<Name>Screen.tsx`, `src/screens/book/` for one book's screens and sheets.
-- `src/components/<feature>/<PascalCase>.tsx`, flat, no barrel files.
-- `src/components/ui/<PascalCase>.tsx`: the base components of the Dunkey design system.
-- `src/theme/tokens.ts`: the design tokens.
-- Logic: `src/hooks/`, `src/store/` (Zustand), `src/services/<area>/`, `src/utils/` (pure),
-  `src/constants/`, `src/types/`.
+- The repo is an npm workspaces monorepo: the app is `apps/mobile`, the Chrome extension is
+  `apps/extension`, and code used by both (the Appwrite schema) is `packages/shared`, imported
+  as `@booksbury/shared`. Never copy shared code into an app, add it to `packages/shared`.
+- `apps/mobile/src/app/`: expo-router routes only, re-exporting screens.
+- `apps/mobile/src/screens/<Name>Screen.tsx`, `apps/mobile/src/screens/book/` for one book's screens and sheets.
+- `apps/mobile/src/components/<feature>/<PascalCase>.tsx`, flat, no barrel files.
+- `apps/mobile/src/components/ui/<PascalCase>.tsx`: the base components of the Dunkey design system.
+- `apps/mobile/src/theme/tokens.ts`: the design tokens.
+- Logic: `apps/mobile/src/hooks/`, `apps/mobile/src/store/` (Zustand), `apps/mobile/src/services/<area>/`, `apps/mobile/src/utils/` (pure),
+  `apps/mobile/src/constants/`, `apps/mobile/src/types/`.
 - Imports through the `@/` alias (`.claude/rules/import-aliases.md`).
-- Tests: `tests/<module>.test.mjs` with `node:test`.
+- Tests: `apps/mobile/tests/<module>.test.mjs` with `node:test`.
 
 ---
 
 ## 3. The design system — Dunkey
 
 Full detail: `DESIGN.md` (the design source of truth) and `.claude/rules/theme-tokens.md`.
-Summary: there is no UI library and no Tailwind. Tokens are in `src/theme/tokens.ts`
+Summary: there is no UI library and no Tailwind. Tokens are in `apps/mobile/src/theme/tokens.ts`
 (one hue, hard yellow `sun400`, on neutrals; `space`, `radius`, `typography`). Screens are
-built from the base components in `src/components/ui/` (`Screen`, `ScreenHeader`, `Box`,
+built from the base components in `apps/mobile/src/components/ui/` (`Screen`, `ScreenHeader`, `Box`,
 `Tap`, `Text`, `Button`, `IconButton`, `Icon`, `Chip`, `Tag`, `Card`, `Glass`,
 `ProgressBar`, `SegmentedControl`, `TextField`, `Sheet`, `Menu`, `Switch`...), which take
 tokens as props. What props do not cover goes in one module-level `StyleSheet.create`.
 Colours as values come from `useTheme()`, mascot-dial sizes from `useAudience()`.
 
-The mascot (`src/components/mascot/Dunkey.tsx`) and the rewards (`src/components/rewards/`,
+The mascot (`apps/mobile/src/components/mascot/Dunkey.tsx`) and the rewards (`apps/mobile/src/components/rewards/`,
 `useRewards()`) are part of the system: one mood per moment, one yellow thing per area.
 ---
 
 ## 4. State and data
 
-- App state lives in Zustand stores in `src/store/` (`libraryStore`, `playerStore`,
+- App state lives in Zustand stores in `apps/mobile/src/store/` (`libraryStore`, `playerStore`,
   `flashcardStore`, `settingsStore`...). Persisted stores use `persist` with AsyncStorage
   and a version number plus `migrate`/`merge` when the shape changes.
-- I/O goes through services in `src/services/`: audio playback (`playerService`, expo-audio
+- I/O goes through services in `apps/mobile/src/services/`: audio playback (`playerService`, expo-audio
   with lock-screen controls), YouTube metadata and captions, on-device speech-to-text
   (whisper.rn plus the `modules/audio-window` decoder), storage, covers (Pollinations),
   translation (google-translate-api-x).

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { cleanAudiobookTitle, findTitlePart } from '../src/utils/audiobookTitle.ts';
+import { cleanAudiobookTitle, findTitlePart, isFullRecording } from '../src/utils/audiobookTitle.ts';
 
 const LIBRIVOX = 'LibriVox Audiobooks';
 const GREATEST = 'Greatest AudioBooks';
@@ -68,4 +68,11 @@ test('findTitlePart reads the part and the number of parts', () => {
   assert.deepEqual(findTitlePart('ANNA KARENINA by Leo Tolstoy - Part 1 - FULL AudioBook'), { index: 1, total: null });
   assert.deepEqual(findTitlePart('A Room With A View (P2 of 2) AudioBook'), { index: 2, total: 2 });
   assert.equal(findTitlePart('Moby Dick by Herman Melville | Full Audiobook'), null);
+});
+
+test('isFullRecording skips summaries, analyses and reviews, in Arabic and English', () => {
+  assert.equal(isFullRecording('رواية مسموعة | رجال في الشمس - غسان كنفاني'), true);
+  assert.equal(isFullRecording('رجال في الشمس | غسان كنفاني - تلخيص وتحليل كامل'), false);
+  assert.equal(isFullRecording('Men in the Sun: book review'), false);
+  assert.equal(isFullRecording('Men in the Sun (full audiobook)'), true);
 });

@@ -1,6 +1,6 @@
 ---
 paths:
-  - 'src/**/*.tsx'
+  - 'apps/mobile/src/**/*.tsx'
 ---
 
 # Conditional rendering

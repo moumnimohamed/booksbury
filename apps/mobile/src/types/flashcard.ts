@@ -1,4 +1,4 @@
-import type { CardOrigin } from '../services/appwrite/schema';
+import type { CardOrigin } from '@booksbury/shared';
 
 import type { BookCover } from './audiobook';
 

@@ -1,6 +1,6 @@
 ---
 name: a11y-auditor
-description: 'MANDATORY for accessibility. FILE TRIGGERS: src/components/**, src/screens/** (any interactive or content-bearing component). ACTION TRIGGERS: accessibility audit, before a release, form review. Invoke BEFORE modifying a widely-used component (Cover, BookCard, TransportBar, TabBar, MiniPlayer, form fields).'
+description: 'MANDATORY for accessibility. FILE TRIGGERS: apps/mobile/src/components/**, apps/mobile/src/screens/** (any interactive or content-bearing component). ACTION TRIGGERS: accessibility audit, before a release, form review. Invoke BEFORE modifying a widely-used component (Cover, BookCard, TransportBar, TabBar, MiniPlayer, form fields).'
 tools: Read, Grep, Glob, Bash, Write
 model: opus
 ---
@@ -59,17 +59,17 @@ model, which is web-specific).
 ### Step 1: locate the files
 
 ```bash
-find src/components src/screens -name "*.tsx" | sort
+find apps/mobile/src/components apps/mobile/src/screens -name "*.tsx" | sort
 ```
 
 ### Step 2: pattern checks
 
 ```bash
 echo "--- Pressables and Taps without accessibilityLabel ---"
-grep -rln "<Pressable\|<Tap" src/components src/screens --include=*.tsx | \
+grep -rln "<Pressable\|<Tap" apps/mobile/src/components apps/mobile/src/screens --include=*.tsx | \
   xargs grep -L "accessibilityLabel" 2>/dev/null
 echo "--- Images drawn without Cover ---"
-grep -rn "from 'expo-image'" src/components src/screens --include=*.tsx
+grep -rn "from 'expo-image'" apps/mobile/src/components apps/mobile/src/screens --include=*.tsx
 ```
 
 Treat these as leads to inspect manually: a `Pressable` may get its label from a visible

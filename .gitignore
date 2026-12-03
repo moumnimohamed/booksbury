@@ -3,10 +3,11 @@
 # dependencies
 node_modules/
 
-# Chrome extension (chrome-extension/README.md)
-chrome-extension/node_modules/
-chrome-extension/dist/
-chrome-extension/key.pem
+# Chrome extension (apps/extension/README.md)
+apps/extension/node_modules/
+apps/extension/dist/
+apps/extension/key.pem
+apps/extension/.chrome-profile/
 
 # Expo
 .expo/
@@ -44,5 +45,5 @@ yarn-error.*
 example
 
 # generated native folders
-/ios
-/android
+apps/mobile/ios
+apps/mobile/android

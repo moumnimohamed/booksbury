@@ -1,7 +1,7 @@
-// Draws the toolbar and store icons: Dunkey's head on a hard yellow rounded square.
+// Draws the toolbar and store icons: Dunkey's head alone, on a transparent background.
 // Run with `npm run icons`. The PNGs are committed in static/icons/.
 //
-// Same approach as scripts/generate-app-icons.mjs at the repo root: the mascot's
+// Same approach as apps/mobile/scripts/generate-app-icons.mjs: the mascot's
 // shapes (viewBox 0 0 120 120) are rasterised by hand and written with zlib, so no
 // image library is needed.
 import { Buffer } from 'node:buffer';
@@ -15,6 +15,7 @@ const SIZES = [16, 32, 48, 128];
 /** Samples per pixel side. Small icons need many for clean edges. */
 const SAMPLES = 6;
 
+/** The fez. The only yellow left now that the icon has no background square. */
 const YELLOW = [255, 204, 0];
 const art = {
   coat: [154, 149, 140],
@@ -46,7 +47,8 @@ const FEZ = [
 ];
 
 /**
- * Back to front. On yellow the fez needs its ink outline. Below 32 px the
+ * Back to front. The ink outline keeps the fez readable on light and dark
+ * toolbars. Below 32 px the
  * nostrils, tassel and mouth are left out: they would only be noise.
  */
 const dunkey = (size) => {
@@ -117,17 +119,10 @@ const covers = (shape, x, y) => {
   return isInside;
 };
 
-/** Inside a square of side `size` with rounded corners of `radius`. */
-const insideRoundedSquare = (x, y, size, radius) => {
-  const cx = Math.min(Math.max(x, radius), size - radius);
-  const cy = Math.min(Math.max(y, radius), size - radius);
-  return Math.hypot(x - cx, y - cy) <= radius;
-};
-
 const render = (size) => {
   const shapes = dunkey(size);
-  const radius = size * 0.22;
-  const artHeight = size * 0.84;
+  // Without a square around it, the head fills the icon, with a hair of margin for the antialiasing.
+  const artHeight = size * 0.97;
   const scale = artHeight / ART_HEIGHT;
   const pixels = Buffer.alloc(size * size * 4);
 
@@ -141,10 +136,11 @@ const render = (size) => {
         for (let sx = 0; sx < SAMPLES; sx++) {
           const x = px + (sx + 0.5) / SAMPLES;
           const y = py + (sy + 0.5) / SAMPLES;
-          if (!insideRoundedSquare(x, y, size, radius)) continue;
           const artX = (x - size / 2) / scale + ART_CENTER[0];
           const artY = (y - size / 2) / scale + ART_CENTER[1];
-          const color = shapes.find((shape) => covers(shape, artX, artY))?.color ?? YELLOW;
+          // Outside the head the sample stays transparent.
+          const color = shapes.find((shape) => covers(shape, artX, artY))?.color;
+          if (!color) continue;
           red += color[0];
           green += color[1];
           blue += color[2];

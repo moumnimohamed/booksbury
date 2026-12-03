@@ -18,10 +18,22 @@
           <img class="mascot" src="dunkey.svg" alt="Dunkey the donkey" width="96" height="96" />
         </div>
         <h1 class="title">Catch words on any page</h1>
-        <p class="body">Select text, tap the yellow button, and study it later in the Dunkey app.</p>
+        <p class="body">Log in with your Dunkey account. Select text, tap the yellow button, and study it later in the app.</p>
         <p class="notice" id="pending-notice" hidden></p>
-        <button class="button button-primary" id="sign-in" type="button">Continue with Google</button>
+        <form class="log-in" id="log-in-form" novalidate>
+          <label class="field">
+            <span class="field-label">Email</span>
+            <input class="field-input" id="email" type="email" name="email" autocomplete="email" placeholder="name@example.com" required />
+          </label>
+          <label class="field">
+            <span class="field-label">Password</span>
+            <input class="field-input" id="password" type="password" name="password" autocomplete="current-password" placeholder="Your password" required />
+          </label>
+          <button class="button button-primary" id="log-in" type="submit">Log in</button>
+        </form>
+        <button class="button button-ghost button-wide" id="sign-in-google" type="button" hidden>Continue with Google</button>
         <p class="error" id="sign-in-error" role="alert" hidden></p>
+        <p class="hint">No account yet? Create one in the Dunkey app, then log in here.</p>
       </section>
 
       <section class="view" data-view="signed-in" hidden>

@@ -14,6 +14,7 @@ import {
 } from '@/utils/coverPrompt';
 
 import { toDataUri } from './http';
+import { CONNECTED_AI_PROVIDERS } from './connectedAis';
 import { IMAGE_PROVIDERS, ProviderError, type ImageProvider, type ImageRequest } from './imageProviders';
 
 /**
@@ -80,6 +81,10 @@ const toCoverError = (error: unknown): CoverError => {
   return new CoverError('No image service could paint an image right now. Try again later.', null, error.failures);
 };
 
+type PaintingSettings = { imageProviderOrder: readonly string[]; connectedAiIds: readonly string[]; isSafe: boolean };
+
+const CONNECTED_AI_IDS = new Set(CONNECTED_AI_PROVIDERS.map((provider) => provider.id));
+
 const newSeed = (): number => Math.floor(Math.random() * 1_000_000) + 1;
 
 const wait = (seconds: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
@@ -100,11 +105,21 @@ export const withRetry = async <T>(request: () => Promise<T>): Promise<T> => {
  * The AIs a painting tries, in order: the learner's order from Profile, without
  * the AIs that are not connected, and in Kids mode only the AIs that can filter
  * unsafe pictures. The first one is the AI that paints the next picture.
+ * Pure in its inputs, so a component that passes the settings it subscribes to
+ * re-renders when they change (the React Compiler caches what it cannot see change).
  */
-export const paintingOrder = (isSafe: boolean): ImageProvider[] =>
-  orderByIds(IMAGE_PROVIDERS, useSettingsStore.getState().imageProviderOrder).filter(
-    (service) => (service.isAvailable?.() ?? true) && (!isSafe || service.hasSafeFilter),
+export const paintingOrderFor = ({ imageProviderOrder, connectedAiIds, isSafe }: PaintingSettings): ImageProvider[] =>
+  orderByIds(IMAGE_PROVIDERS, imageProviderOrder).filter(
+    (service) =>
+      (CONNECTED_AI_IDS.has(service.id) ? connectedAiIds.includes(service.id) : (service.isAvailable?.() ?? true)) &&
+      (!isSafe || service.hasSafeFilter),
   );
+
+/** `paintingOrderFor` with the current settings, for code outside React. Components pass the settings they subscribe to. */
+export const paintingOrder = (isSafe: boolean): ImageProvider[] => {
+  const { imageProviderOrder, connectedAiIds } = useSettingsStore.getState();
+  return paintingOrderFor({ imageProviderOrder, connectedAiIds, isSafe });
+};
 
 /**
  * Paints an image from a prompt and stores it on the device as `baseName`
@@ -124,6 +139,7 @@ const paint = async (request: PaintRequest, baseName: string, seed: number): Pro
         message: error instanceof Error ? error.message : 'Unknown error',
         retryAfterSec: error instanceof ProviderError ? error.retryAfterSec : null,
         isOffline: error instanceof ProviderError && error.isOffline,
+        aiAnswer: error instanceof ProviderError ? error.aiAnswer : null,
       }),
     );
   } catch (error) {

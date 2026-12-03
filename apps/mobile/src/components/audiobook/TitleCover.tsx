@@ -1,10 +1,19 @@
 import BookOpen from 'lucide-react-native/icons/book-open';
-import type { DimensionValue } from 'react-native';
+import { useId } from 'react';
+import { StyleSheet, View, type DimensionValue } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
-import { Box } from '@/components/ui/Box';
-import { Icon } from '@/components/ui/Icon';
 import { Text } from '@/components/ui/Text';
 import { layout } from '@/constants/layout';
+import { coverGradients, coverText, radius, sizes, space } from '@/theme/tokens';
+import { gradientIndexFor } from '@/utils/coverGradient';
+
+const styles = StyleSheet.create({
+  cover: { borderRadius: radius.md, overflow: 'hidden', padding: space[3], gap: space[2] },
+  middle: { flex: 1, justifyContent: 'center' },
+  title: { color: coverText.title },
+  author: { color: coverText.author },
+});
 
 const TITLE_LINES = 5;
 const AUTHOR_LINES = 2;
@@ -17,33 +26,42 @@ type TitleCoverProps = {
 };
 
 /**
- * A plain cover drawn in the app: the title and author on a neutral card,
- * with the shape of a book cover. Shown for a suggested book until its AI
- * cover is painted. Decorative: the title is written next to it, so screen
- * readers skip it.
+ * A cover drawn in the app for a book without a picture: the title and
+ * author on a soft gradient, with the shape of a book cover. Each book gets
+ * its own gradient from `coverGradients`, the same one every time. The
+ * colours are fixed, so the dark text reads the same in both themes.
+ * Decorative: the title is written next to it, so screen readers skip it.
  */
 export const TitleCover = ({ title, author, width = '100%' }: TitleCoverProps) => {
+  // SVG ids are global on web: each cover needs its own.
+  const gradientId = `cover-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const gradient = coverGradients[gradientIndexFor(title, coverGradients.length)];
+
   return (
-    <Box
+    <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      bg="surface100"
-      radius="md"
-      border
-      p={3}
-      gap={2}
-      style={{ width, aspectRatio: layout.coverAspectRatio }}>
-      <Icon as={BookOpen} size={MARK_SIZE} color="inkSubtle" />
-      <Box flex justify="center">
-        <Text variant="headline" numberOfLines={TITLE_LINES}>
+      style={[styles.cover, { width, aspectRatio: layout.coverAspectRatio }]}>
+      <Svg style={StyleSheet.absoluteFill}>
+        <Defs>
+          <LinearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor={gradient.from} />
+            <Stop offset="1" stopColor={gradient.to} />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill={`url(#${gradientId})`} />
+      </Svg>
+      <BookOpen size={MARK_SIZE} color={coverText.author} strokeWidth={sizes.iconStroke} />
+      <View style={styles.middle}>
+        <Text variant="headline" numberOfLines={TITLE_LINES} style={styles.title}>
           {title}
         </Text>
-      </Box>
+      </View>
       {!!author && (
-        <Text variant="caption" color="inkMuted" numberOfLines={AUTHOR_LINES}>
+        <Text variant="caption" numberOfLines={AUTHOR_LINES} style={styles.author}>
           {author}
         </Text>
       )}
-    </Box>
+    </View>
   );
 };

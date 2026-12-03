@@ -1,4 +1,4 @@
-import type { CardOrigin, RemoteFlashcard } from '../services/appwrite/schema';
+import type { CardOrigin, RemoteFlashcard } from '@booksbury/shared';
 import type { Flashcard } from '../types/flashcard';
 
 /**

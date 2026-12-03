@@ -1,6 +1,6 @@
 ---
 paths:
-  - 'tests/**'
+  - 'apps/mobile/tests/**'
 ---
 
 # Testing

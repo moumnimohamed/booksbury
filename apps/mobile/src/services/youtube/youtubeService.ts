@@ -1,8 +1,9 @@
 import { YTNodes, type Innertube } from 'youtubei.js/react-native';
 
+import type { Genre } from '@/constants/categories';
 import { isOpenChannel, OPEN_CHANNELS, type OpenChannel } from '@/constants/openChannels';
 import { YouTubeError, type Transcript, type VideoMetadata } from '@/types/youtube';
-import { cleanAudiobookTitle, findTitlePart } from '@/utils/audiobookTitle';
+import { cleanAudiobookTitle, findTitlePart, isFullRecording } from '@/utils/audiobookTitle';
 import { parseCaptions } from '@/utils/captionParser';
 import { interleaveUnique, isSuggestibleBook } from '@/utils/openBooks';
 
@@ -218,6 +219,29 @@ export const youtubeService = {
       searchCache.set(cacheKey, videos);
       return videos;
     }, signal);
+  },
+
+  /**
+   * The first full recording of each famous book, in the order given, from
+   * all of YouTube (these books are not in the public domain, so they are not
+   * on the open channels). Summaries and reviews are skipped, and a book
+   * whose search fails is left out.
+   */
+  async searchFamousBooks(titles: readonly string[], signal?: AbortSignal): Promise<VideoMetadata[]> {
+    const found: VideoMetadata[] = [];
+    // One title after the other, so YouTube is not asked for many searches at once.
+    for (const title of titles) {
+      const results = await youtubeService.search(title, signal).catch(() => []);
+      const book = results.find((video) => isFullRecording(video.title) && !found.some((other) => other.videoId === video.videoId));
+      if (book) found.push(book);
+    }
+    if (found.length === 0) throw new YouTubeError('not-found', 'No book was found. Check your connection and try again.');
+    return found;
+  },
+
+  /** The books of a genre shelf: its famous books when it lists some, else the public-domain channels. */
+  searchGenre(genre: Genre, signal?: AbortSignal): Promise<VideoMetadata[]> {
+    return genre.famousTitles ? youtubeService.searchFamousBooks(genre.famousTitles, signal) : youtubeService.searchOpenBooks(genre.query, signal);
   },
 
   /** The best AAC audio stream of a video, with a URL ready to download. */

@@ -1,8 +1,15 @@
+import Sparkles from 'lucide-react-native/icons/sparkles';
+
+import { IconButton } from '@/components/ui/IconButton';
+import { CAN_EDIT_SUGGESTION_COVERS } from '@/constants/curation';
 import { coverService } from '@/services/cover/coverService';
-import { coverFor, useSuggestionCoverStore } from '@/store/suggestionCoverStore';
+import { requireAccount } from '@/store/authStore';
+import { coverFor, isPaintingCover, useSuggestionCoverStore } from '@/store/suggestionCoverStore';
 import type { VideoMetadata } from '@/types/youtube';
 
 import { BookCard } from './BookCard';
+
+const PAINT_BUTTON_SIZE = 36;
 
 type SuggestionCardProps = {
   video: VideoMetadata;
@@ -12,12 +19,22 @@ type SuggestionCardProps = {
 };
 
 /**
- * A suggested public-domain book: its AI cover once painted, its title drawn
- * as a cover until then. Never the video thumbnail, which is wide and shows
- * the channel's branding.
+ * A suggested book: its shared AI cover once painted, its title drawn as a
+ * cover until then. Never the video thumbnail, which is wide and shows the
+ * channel's branding. While the covers are being edited
+ * (CAN_EDIT_SUGGESTION_COVERS), a paint button paints a new cover and saves
+ * it for every learner.
  */
 export const SuggestionCard = ({ video, onPress, width, loading }: SuggestionCardProps) => {
   const cover = useSuggestionCoverStore(coverFor(video.videoId));
+  const isPainting = useSuggestionCoverStore(isPaintingCover(video.videoId));
+  const paint = useSuggestionCoverStore((state) => state.paint);
+
+  const handlePaint = (): void =>
+    requireAccount('Sign in to paint covers. They are saved for everyone.', () => {
+      void paint({ videoId: video.videoId, title: video.title, author: video.author });
+    });
+
   return (
     <BookCard
       title={video.title}
@@ -28,6 +45,19 @@ export const SuggestionCard = ({ video, onPress, width, loading }: SuggestionCar
       onPress={onPress}
       width={width}
       loading={loading}
+      coverAccessory={
+        CAN_EDIT_SUGGESTION_COVERS ? (
+          <IconButton
+            icon={Sparkles}
+            variant="glass"
+            size={PAINT_BUTTON_SIZE}
+            loading={isPainting}
+            disabled={isPainting}
+            onPress={handlePaint}
+            accessibilityLabel={cover ? `Paint a new cover for ${video.title}` : `Paint a cover for ${video.title}`}
+          />
+        ) : undefined
+      }
     />
   );
 };

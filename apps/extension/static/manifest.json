@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "description": "Select text on any page and add it to your Dunkey flashcards.",
   "minimum_chrome_version": "116",
-  "key": "REPLACE_WITH_EXTENSION_PUBLIC_KEY (run `npm run key`, see README; the build leaves this line out while it is a placeholder)",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAx1dvdhbZ1UoFWeFP62fYrU1Z5oJJU78ff7a39FeDj8pZ+qqsV+QUyS1EFd9pGCki011La7qojAMZeHgk56v8MupAyd4FamNxjTOH/sNDEaJg3HDyNSMbTj2PLR4t4CRNyErd9+XhIhHAJs/pFZleN/j8VvWOftPeQSkAE7XijjHN+0lsun+IJzZGRqMfklQjFSQK9t15FeadlqClkszIeODthk6kuYU8m+ZstSJPENiyNUaylfM9+CKV32WqVjcdrcaw6b9U86m1pY1ae3K32wDF/Fsa3BT3JZqaEuC/juVnFeUzQNdpbkwjsj6y2DLhwTZ/4Fo0N9w3gGxhIE7FOQIDAQAB",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
@@ -26,12 +26,24 @@
   },
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
-      "js": ["content.js"],
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
       "run_at": "document_idle",
       "all_frames": false
     }
   ],
-  "permissions": ["contextMenus", "identity", "storage", "activeTab", "scripting"],
-  "host_permissions": ["https://*.cloud.appwrite.io/*"]
+  "permissions": [
+    "contextMenus",
+    "identity",
+    "storage",
+    "activeTab",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://*.cloud.appwrite.io/*"
+  ]
 }

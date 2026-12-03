@@ -1,6 +1,6 @@
 /**
- * The shape of the flashcards in Appwrite, shared by the app and the Chrome
- * extension (chrome-extension/src/schema.ts mirrors it). Appwrite is the
+ * The shape of the flashcards in Appwrite, shared by the Dunkey app
+ * (apps/mobile) and the Chrome extension (apps/extension). Appwrite is the
  * source of truth for flashcards. The phone keeps a copy so cards show offline.
  *
  * TablesDB:  database `dunkey`, table `flashcards`, one row per card (row id = card id)
@@ -65,7 +65,7 @@ export type RemoteFlashcard = {
   imageProvider: string | null;
   /** Seed of the painting, 0 for a picked photo. */
   imageSeed: number | null;
-  /** Review schedule (src/utils/srs.ts). `null` until the first review. */
+  /** Review schedule (apps/mobile/src/utils/srs.ts). `null` until the first review. */
   intervalDays: number | null;
   dueAt: number | null;
   reviewedAt: number | null;

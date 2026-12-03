@@ -29,7 +29,7 @@ import { Text } from '@/components/ui/Text';
 import { useAudience } from '@/hooks/useAudience';
 import { useBottomSpace } from '@/hooks/useBottomSpace';
 import { useNow } from '@/hooks/useNow';
-import { coverService, paintingOrder } from '@/services/cover/coverService';
+import { coverService, paintingOrderFor } from '@/services/cover/coverService';
 import { languageName } from '@/services/translation/translationService';
 import { useFlashcardStore } from '@/store/flashcardStore';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -233,11 +233,10 @@ export const FlashcardList = () => {
   const now = useNow();
   const cards = useFlashcardStore((state) => state.cards);
   const dueCards = dueCount(cards, now);
-  // Read so the tag follows a change of order, a newly connected AI or Kids mode.
   const kidsMode = useSettingsStore((state) => state.kidsMode);
-  useSettingsStore((state) => state.imageProviderOrder);
-  useSettingsStore((state) => state.connectedAiIds);
-  const nextPainter = paintingOrder(kidsMode)[0];
+  const imageProviderOrder = useSettingsStore((state) => state.imageProviderOrder);
+  const connectedAiIds = useSettingsStore((state) => state.connectedAiIds);
+  const nextPainter = paintingOrderFor({ imageProviderOrder, connectedAiIds, isSafe: kidsMode })[0];
 
   // Leaving the list stops a sentence being read.
   useEffect(() => () => useSpeechStore.getState().stop(), []);

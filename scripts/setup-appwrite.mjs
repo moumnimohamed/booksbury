@@ -2,13 +2,13 @@
 // `flashcards` table with its columns and index, and the `card-images` bucket.
 // Safe to run again: what already exists is left as it is.
 //
-// Usage: put APPWRITE_API_KEY in .env.local (ignored by git), then run
-// `npm run appwrite:setup` from the project folder. The endpoint and project id
+// Usage: put APPWRITE_API_KEY in apps/mobile/.env.local (ignored by git), then run
+// `npm run appwrite:setup` from the repo root. The endpoint and project id
 // come from the app's EXPO_PUBLIC_APPWRITE_* lines in the same file, unless
 // APPWRITE_ENDPOINT and APPWRITE_PROJECT_ID are set. The key needs the
 // databases.write and buckets.write scopes.
 //
-// The ids and sizes mirror src/services/appwrite/schema.ts.
+// The ids and sizes mirror packages/shared/src/schema.ts.
 
 import { AppwriteException, Client, Compression, OrderBy, Permission, Role, Storage, TablesDB, TablesDBIndexType } from 'node-appwrite';
 
@@ -26,7 +26,7 @@ const APPWRITE_ENDPOINT = process.env.APPWRITE_ENDPOINT || process.env.EXPO_PUBL
 const APPWRITE_PROJECT_ID = process.env.APPWRITE_PROJECT_ID || process.env.EXPO_PUBLIC_APPWRITE_PROJECT_ID;
 const APPWRITE_API_KEY = process.env.APPWRITE_API_KEY;
 if (!APPWRITE_ENDPOINT || !APPWRITE_PROJECT_ID || !APPWRITE_API_KEY) {
-  console.error('Missing settings. Put APPWRITE_API_KEY (and the EXPO_PUBLIC_APPWRITE_* lines) in .env.local, see .env.example.');
+  console.error('Missing settings. Put APPWRITE_API_KEY (and the EXPO_PUBLIC_APPWRITE_* lines) in apps/mobile/.env.local, see apps/mobile/.env.example.');
   process.exit(1);
 }
 
@@ -147,10 +147,20 @@ await ensure(
     }),
 );
 
-// Covers of the suggested books, shared by every learner. Anyone may read,
-// signed-in users may create, and nobody may change or delete from the app,
-// so the first cover saved for a book stays. The free plan allows one bucket,
-// so the cover files go in card-images, each one readable by anyone.
+// Covers of the suggested books, shared by every learner. Anyone may read and
+// signed-in users may create. While the covers are painted by hand
+// (CAN_EDIT_SUGGESTION_COVERS in src/constants/curation.ts), signed-in users
+// may also replace them. Set this to false when the covers are done and run
+// the script again: after that, nobody can change them from the app.
+// The free plan allows one bucket, so the cover files go in card-images,
+// each one readable by anyone.
+const ALLOW_SUGGESTION_COVER_EDITS = true;
+const suggestionCoverPermissions = [
+  Permission.read(Role.any()),
+  Permission.create(Role.users()),
+  ...(ALLOW_SUGGESTION_COVER_EDITS ? [Permission.update(Role.users())] : []),
+];
+
 await ensure(
   `table ${SUGGESTION_COVERS_TABLE_ID}`,
   () => tables.getTable({ databaseId: DATABASE_ID, tableId: SUGGESTION_COVERS_TABLE_ID }),
@@ -159,10 +169,12 @@ await ensure(
       databaseId: DATABASE_ID,
       tableId: SUGGESTION_COVERS_TABLE_ID,
       name: 'Suggestion covers',
-      permissions: [Permission.read(Role.any()), Permission.create(Role.users())],
+      permissions: suggestionCoverPermissions,
       rowSecurity: false,
     }),
 );
+await tables.updateTable({ databaseId: DATABASE_ID, tableId: SUGGESTION_COVERS_TABLE_ID, permissions: suggestionCoverPermissions });
+console.log(`= ${SUGGESTION_COVERS_TABLE_ID}: covers can ${ALLOW_SUGGESTION_COVER_EDITS ? '' : 'not '}be replaced from the app`);
 
 await ensureColumn(SUGGESTION_COVERS_TABLE_ID, 'videoId', varchar(32, true));
 await ensureColumn(SUGGESTION_COVERS_TABLE_ID, 'title', varchar(MAX_TITLE));

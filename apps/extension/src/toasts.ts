@@ -1,5 +1,5 @@
 import type { AddResult, Toast } from './messages';
-import { MAX_CARD_TEXT } from './schema';
+import { MAX_CARD_TEXT } from '@booksbury/shared';
 
 const SNIPPET_LENGTH = 70;
 

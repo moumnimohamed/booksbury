@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: 'RECOMMENDED for React Native/Expo code review. Two modes: local review before commit/PR, GitHub PR review. TRIGGERS ACTIONS: before a significant commit, PR review, quality audit. TRIGGERS FILES: src/services/**, src/store/**, src/components/** (except ui), src/screens/**, src/app/**.'
+description: 'RECOMMENDED for React Native/Expo code review. Two modes: local review before commit/PR, GitHub PR review. TRIGGERS ACTIONS: before a significant commit, PR review, quality audit. TRIGGERS FILES: apps/mobile/src/services/**, apps/mobile/src/store/**, apps/mobile/src/components/** (except ui), apps/mobile/src/screens/**, apps/mobile/src/app/**.'
 tools: Read, Grep, Glob, Bash
 model: opus
 ---

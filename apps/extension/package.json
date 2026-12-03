@@ -1,5 +1,5 @@
 {
-  "name": "dunkey-chrome-extension",
+  "name": "@booksbury/extension",
   "version": "1.0.0",
   "private": true,
   "description": "Select text on any page and add it to your Dunkey flashcards.",
@@ -9,12 +9,16 @@
     "watch": "node scripts/build.mjs --watch",
     "icons": "node scripts/generate-icons.mjs",
     "key": "node scripts/generate-key.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "chrome": "node scripts/open-chrome.mjs"
   },
   "devDependencies": {
     "@fontsource/nunito": "^5.3.0",
     "@types/chrome": "^0.3.9",
     "esbuild": "0.28.2",
     "typescript": "~6.0.3"
+  },
+  "dependencies": {
+    "@booksbury/shared": "*"
   }
 }

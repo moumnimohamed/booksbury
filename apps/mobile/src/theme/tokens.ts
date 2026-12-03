@@ -156,5 +156,31 @@ export const readerPages = {
   dark: { background: '#121110', text: '#f6f1e6', muted: '#a69d8b', isDark: true },
 } as const;
 
+/**
+ * Gradients of the covers the app draws for books without a picture
+ * (DESIGN.md, "Drawn covers"): light and warm, around the sun yellow, with a
+ * few soft mint, sky and lilac ends. Each goes from the top-left to the
+ * bottom-right corner. Fixed in both themes, so the text keeps the same
+ * contrast: ink at least 7:1 and the author at least 5:1 on every stop
+ * (tests/coverGradient.test.mjs).
+ */
+export const coverGradients = [
+  { from: '#FFE259', to: '#FFA751' },
+  { from: '#FFF6B7', to: '#F6D365' },
+  { from: '#FDE2B4', to: '#F9A87A' },
+  { from: '#FFD194', to: '#F5A65B' },
+  { from: '#FCEFB4', to: '#B7E4C7' },
+  { from: '#FFF1C1', to: '#A8D8EA' },
+  { from: '#FFE3D8', to: '#F4A9A8' },
+  { from: '#FFF4D6', to: '#CDB4DB' },
+  { from: '#F1F7B5', to: '#A8D5BA' },
+  { from: '#FFD86F', to: '#FC8A62' },
+  { from: '#FFEFBA', to: '#E7C6A0' },
+  { from: '#FBE7A1', to: '#9FD3C7' },
+] as const;
+
+/** Text and mark colours on a drawn cover. Fixed, like the gradients. */
+export const coverText = { title: '#1f1b14', author: '#3d372c' } as const;
+
 /** iPhone-style text selection handles and caret in the reader. */
 export const selectionColors = { handle: '#1f1b14', handleOnDark: '#ffcc00' } as const;

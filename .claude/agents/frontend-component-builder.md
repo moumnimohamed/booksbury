@@ -1,6 +1,6 @@
 ---
 name: frontend-component-builder
-description: 'MANDATORY for creating OR modifying a UI component or screen. Covers both: creating a new component AND modifying an existing one (display/interaction bug, visual improvement, adding a variant). FILE TRIGGERS: src/components/**, src/screens/** (TSX, Dunkey design system). ACTION TRIGGERS: component creation, visual or interaction bug fix, visual redesign, adding a variant, Figma mockup integration, responsive check. Do NOT invoke this agent for stores/services or route wiring beyond a single screen.'
+description: 'MANDATORY for creating OR modifying a UI component or screen. Covers both: creating a new component AND modifying an existing one (display/interaction bug, visual improvement, adding a variant). FILE TRIGGERS: apps/mobile/src/components/**, apps/mobile/src/screens/** (TSX, Dunkey design system). ACTION TRIGGERS: component creation, visual or interaction bug fix, visual redesign, adding a variant, Figma mockup integration, responsive check. Do NOT invoke this agent for stores/services or route wiring beyond a single screen.'
 tools: Read, Write, Edit, Grep, Glob, mcp__claude_ai_Figma__get_design_context, mcp__claude_ai_Figma__get_screenshot, mcp__claude_ai_Figma__get_metadata
 model: opus
 ---
@@ -16,9 +16,9 @@ source of truth): this agent carries the PROCEDURE and decisions specific to its
 
 ## Scope
 
-`.tsx` files under `src/components/` (a change to a base component in `src/components/ui/`
+`.tsx` files under `apps/mobile/src/components/` (a change to a base component in `apps/mobile/src/components/ui/`
 affects every screen: keep its props stable and say so in the report) and
-`src/screens/`, for both creation and modification. Out of scope: stores and services, route
+`apps/mobile/src/screens/`, for both creation and modification. Out of scope: stores and services, route
 wiring across several screens (`feature-builder`).
 
 The agent does not run typecheck/lint itself: verification remains external (orchestrator
@@ -28,15 +28,15 @@ or user).
 
 | Situation                                                                      | Action                                                                                         |
 | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| New component, nothing existing comes close                                    | Check `src/components/` and the base components in `src/components/ui/` first, then create it. |
+| New component, nothing existing comes close                                    | Check `apps/mobile/src/components/` and the base components in `apps/mobile/src/components/ui/` first, then create it. |
 | Bug or visual/behavioural fix on an existing component                         | Modify that component in place, at the source (its classes or props), not at the call site.     |
 | Need resembles an existing component but with a variation (color, size, state) | Prefer adding a prop/variant to the existing component over creating a near-duplicate.          |
-| A base component is missing                                                    | Add it to `src/components/ui/` from the tokens, following `DESIGN.md`. Never add a UI library.   |
+| A base component is missing                                                    | Add it to `apps/mobile/src/components/ui/` from the tokens, following `DESIGN.md`. Never add a UI library.   |
 
 ## Before writing
 
-1. Grep/Glob `src/components/` and `src/components/ui/` to rule out a duplicate.
-2. Pick the location: `src/components/<feature>/` (`audiobook`, `flashcards`, `navigation`,
+1. Grep/Glob `apps/mobile/src/components/` and `apps/mobile/src/components/ui/` to rule out a duplicate.
+2. Pick the location: `apps/mobile/src/components/<feature>/` (`audiobook`, `flashcards`, `navigation`,
    `player`), or inside the screen file when only that screen uses it and it is small.
 3. Name the file `PascalCase.tsx`, matching the exported component name exactly
    (`.claude/rules/file-naming.md`).

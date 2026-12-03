@@ -1,8 +1,8 @@
 ---
 paths:
-  - 'src/components/**'
-  - 'src/screens/**'
-  - 'src/app/**'
+  - 'apps/mobile/src/components/**'
+  - 'apps/mobile/src/screens/**'
+  - 'apps/mobile/src/app/**'
 ---
 
 # Component file scope

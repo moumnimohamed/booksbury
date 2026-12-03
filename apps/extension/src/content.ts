@@ -5,7 +5,7 @@
  */
 import { cleanCardText } from './cardText';
 import { askBackground, type AddResult, type Toast, type ToContent } from './messages';
-import { MAX_CARD_TEXT } from './schema';
+import { MAX_CARD_TEXT } from '@booksbury/shared';
 import { FLOATING_BUTTON_KEY, readFloatingButtonEnabled } from './settings';
 import { toastForResult } from './toasts';
 

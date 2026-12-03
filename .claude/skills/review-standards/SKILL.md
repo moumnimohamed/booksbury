@@ -10,7 +10,7 @@ description: React Native/Expo code review standards for booksbury. Checklist, b
 ### 1. Design system
 
 The screen follows `DESIGN.md`. It is built from the base components of
-`src/components/ui/` and the tokens of `src/theme/tokens.ts`: no hex colour, font family
+`apps/mobile/src/components/ui/` and the tokens of `apps/mobile/src/theme/tokens.ts`: no hex colour, font family
 or raw font size at the call site, no hand-written shadow, no new parallel styling system
 (no UI library, no Tailwind). Yellow is rare (one yellow action in view), text on yellow
 is `onSun`, listening progress is ink, `danger` and `success` are functional only, glass
@@ -24,8 +24,8 @@ style. Reference: `.claude/rules/type-definitions.md`.
 
 ### 3. Data, services and third parties
 
-Screens and components go through stores (`src/store/`), hooks and services
-(`src/services/`), not raw `fetch`. Anything sent to a third party (Pollinations, the
+Screens and components go through stores (`apps/mobile/src/store/`), hooks and services
+(`apps/mobile/src/services/`), not raw `fetch`. Anything sent to a third party (Pollinations, the
 translation endpoint, YouTube) is a deliberate choice, documented in the service and the
 README. Persisted stores bump their version and migrate when their shape changes.
 
@@ -68,7 +68,7 @@ service is limited to what the feature needs. No unsanitized HTML rendering.
 ### 9. Testing
 
 A change that adds non-trivial pure logic (parsing, merging, search, time maths) comes with
-a `node:test` file in `tests/`, matching the existing files' shape. No new
+a `node:test` file in `apps/mobile/tests/`, matching the existing files' shape. No new
 component-testing dependency introduced as a side effect of an unrelated change.
 Reference: `.claude/rules/testing.md`.
 

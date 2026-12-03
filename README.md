@@ -4,7 +4,7 @@ Dunkey turns YouTube audiobook videos into audiobooks with chapters and a transc
 
 It reads the title, description and timestamps of a video, builds a chapter list, and plays the book with a background audio player that remembers where you stopped. While you listen, the text follows the voice. Select a word or a sentence and it becomes a flashcard, reviewed later with spaced repetition.
 
-Browsing works without an account. Listening, making flashcards and catching words need a Google sign-in, because the flashcards live in your account (Appwrite) and follow you to every phone and to the Chrome extension (`chrome-extension/`), which turns text selected on any website into a card.
+Browsing works without an account. Listening, making flashcards and catching words need a Google sign-in, because the flashcards live in your account (Appwrite) and follow you to every phone and to the Chrome extension (`apps/extension/`), which turns text selected on any website into a card.
 
 ## Requirements
 
@@ -13,6 +13,8 @@ Browsing works without an account. Listening, making flashcards and catching wor
 - A development build. Background audio and lock screen controls rely on native configuration, so Expo Go is not enough.
 
 ## Getting started
+
+The repo is an npm workspaces monorepo: the app in `apps/mobile`, the Chrome extension in `apps/extension`, and the code both share in `packages/shared`. Run `npm install` once at the repo root. It installs every workspace into one `node_modules` and links `@booksbury/shared` into both apps.
 
 ```bash
 npm install
@@ -25,14 +27,16 @@ npm run ios
 npm start
 ```
 
-Other scripts:
+Every script below runs from the repo root. Each workspace also has its own scripts (`cd apps/mobile && npm start` works too).
 
 | Script | What it does |
 | --- | --- |
-| `npm run lint` | ESLint with the Expo config |
-| `npm run typecheck` | Strict TypeScript check |
+| `npm run lint` | ESLint with the Expo config, on the app |
+| `npm run typecheck` | Strict TypeScript check of every workspace |
 | `npm test` | Unit tests for the chapter, caption and URL parsers, the time helpers, the speech-to-text windows, the cover prompts, the review scheduling and the XP, level and streak rules |
 | `npm run web` | Browser preview, useful for layout work |
+| `npm run extension:build` | Builds the Chrome extension into `apps/extension/dist` (`extension:watch` rebuilds on change) |
+| `npm run appwrite:setup` | Creates the Appwrite database, tables and bucket (see Appwrite setup) |
 
 ## How a book is made
 
@@ -50,13 +54,13 @@ Dunkey uses [youtubei.js](https://github.com/LuanRT/YouTube.js) to talk to Inner
 | What | How |
 | --- | --- |
 | Metadata | Title, channel, full description, duration and thumbnail from the `VISIONOS` client. The publish date comes from a second, best-effort call with the `WEB` client. |
-| Home and Search | Suggestions come only from channels that publish public-domain LibriVox recordings (`src/constants/openChannels.ts`): the official LibriVox channel and Greatest AudioBooks. Each genre searches inside these channels (`getChannel(id).search(...)`), keeps videos over 20 minutes and shows 5 per genre. Titles are cleaned ("Moby Dick by Herman Melville \| Full Audiobook" becomes the title and the author). Results are cached for the session. A pasted link still imports any video, with a notice when it is not from an open channel. |
+| Home and Search | Suggestions come from channels that publish public-domain LibriVox recordings (`apps/mobile/src/constants/openChannels.ts`): the official LibriVox channel and Greatest AudioBooks. Each genre searches inside these channels (`getChannel(id).search(...)`), keeps videos over 20 minutes and shows 5 per genre. Titles are cleaned ("Moby Dick by Herman Melville \| Full Audiobook" becomes the title and the author). Results are cached for the session. One exception: the "Palestine" genre lists famous Arabic books about Palestine (Kanafani, Radwa Ashour, Mourid Barghouti, Ibrahim Nasrallah, Emile Habibi). They are not in the public domain, so each title is searched on all of YouTube and its first full recording is kept, skipping summaries and reviews (`famousTitles` in `apps/mobile/src/constants/categories.ts`). A pasted link still imports any video, with a notice when it is not from an open channel. |
 | Audio | The AAC (m4a) audio track of the video, downloaded into the app's documents folder in 10 MB ranged requests. It is stored as a regular file source. |
 | Text | The captions of the video (written ones first, speech recognition otherwise), stored as one JSON file per book in `transcripts/`. Shown in the reader, where tapping a line plays from there. |
 
 Things to know:
 
-- Innertube is undocumented and changes without notice. In November 2026 only the `VISIONOS` client served whole audio files without a proof of origin (PO) token. `WEB`, `IOS` and `ANDROID_VR` were cut off after the first megabyte. If downloads start failing with 403, change `STREAM_CLIENT` in `src/services/youtube/innertube.ts` first.
+- Innertube is undocumented and changes without notice. In November 2026 only the `VISIONOS` client served whole audio files without a proof of origin (PO) token. `WEB`, `IOS` and `ANDROID_VR` were cut off after the first megabyte. If downloads start failing with 403, change `STREAM_CLIENT` in `apps/mobile/src/services/youtube/innertube.ts` first.
 - Stream URLs are protected by a transform taken from YouTube's player script. youtubei.js extracts it, and `innertube.ts` runs it with the Function constructor, which Hermes supports.
 - `react-native-url-polyfill` replaces the built-in React Native `URL`, which youtubei.js relies on heavily.
 - Downloading YouTube content breaks YouTube's terms of service. Only download what you have the right to keep.
@@ -78,7 +82,7 @@ Known limitation: lock screen "next track" and "previous track" buttons are not 
 
 ### Persistence
 
-The player service is a module-level singleton (`src/services/audio/playerService.ts`). It does not depend on any screen being mounted.
+The player service is a module-level singleton (`apps/mobile/src/services/audio/playerService.ts`). It does not depend on any screen being mounted.
 
 The position is written to storage:
 
@@ -116,21 +120,21 @@ Profile > Pictures > Connect an AI (also the last onboarding step) lists 16 paid
 | China | Alibaba Qwen, ByteDance Seedream, Zhipu GLM |
 | Others | xAI Grok, Krea, Picsart, Photoroom, Freepik (Magnific), Runway |
 
-The list also names the products that cannot be connected and why: Midjourney (no API), Adobe Firefly (enterprise contract only), Canva (OAuth through a server), DALL·E (retired, replaced by ChatGPT's model), Remini, Lensa and Pixlr (no generation API). Fotor is left out because its size and template ids are not documented. The vendor calls are in `src/services/cover/connectedAis.ts`. Each was checked to refuse a fake key, but none has painted a real picture in tests yet (no paid keys), so the first real call of each one is still to be confirmed.
+The list also names the products that cannot be connected and why: Midjourney (no API), Adobe Firefly (enterprise contract only), Canva (OAuth through a server), DALL·E (retired, replaced by ChatGPT's model), Remini, Lensa and Pixlr (no generation API). Fotor is left out because its size and template ids are not documented. The vendor calls are in `apps/mobile/src/services/cover/connectedAis.ts`. Each was checked to refuse a fake key, but none has painted a real picture in tests yet (no paid keys), so the first real call of each one is still to be confirmed.
 
 Kids mode only uses the AIs that can filter unsafe pictures: AI Horde and the connected AIs whose vendors describe moderation (ChatGPT, Gemini, Ideogram, Stability, FLUX Pro, Runway, Leonardo). The prompt asks for a flat design vector scene that fills the whole picture, edge to edge (sky across the top, ground across the bottom), with bold vibrant colours and no outlines. It also tells the AI to avoid circles, badges and empty backgrounds, which these models tend to draw when asked for something "minimal". Each image is downloaded once and kept on the device.
 
 - Flashcards: "Paint a photo" in the card's "…" menu, or "Generate" in the flashcard form. The text of the card is sent to the service.
 - Books: the sparkles button on a Library row, or "Generate cover" in the book's "…" menu. The title and author are sent to the service, and the title is painted on the cover in bold rounded lettering. The cover is tall, like the covers on screen. "Use video thumbnail" goes back to the thumbnail and deletes the file.
 - A book without a generated cover shows its whole video thumbnail over a blurred copy of itself, so nothing is cropped.
-- Suggested books on Home and Search get a tall AI cover with their title, not the YouTube thumbnail. These covers are shared by every learner in Appwrite (the suggestion_covers table, files in card-images readable by anyone): a signed-in phone paints the ones nobody painted yet, one at a time in the background (favourite genres first), and uploads each one. Every other phone reads them. When every suggestion has a cover, nothing more is painted. Covers of your own library books are only painted when you ask. Until a cover is ready, a cover drawn by the app shows the title and author. Adding a suggestion to the library keeps its cover. With free AIs only this takes days (a few pictures a day plus AI Horde's queue), with a connected AI a few minutes.
+- Suggested books on Home and Search get a tall AI cover with their title, not the YouTube thumbnail. These covers are shared by every learner in Appwrite (the `suggestion_covers` table, files in `card-images` readable by anyone) and every phone reads them. They are painted by hand: while `CAN_EDIT_SUGGESTION_COVERS` (apps/mobile/src/constants/curation.ts) is `true`, each suggestion card has a sparkle button that paints a new cover and replaces the shared one. Nothing is painted in the background. When the covers are done, set it to `false`, set `ALLOW_SUGGESTION_COVER_EDITS` to `false` in scripts/setup-appwrite.mjs and run `npm run appwrite:setup`, so the covers can no longer be changed from the app. Until a book has a cover, the app draws one with its title and author. Covers of your own library books are only painted when you ask.
 - The name of the AI is kept on each image (`provider`).
 - When every service is busy, the app waits and goes through the chain once more if the wait is short, and shows a calm notice otherwise.
 - The text sent in the prompt goes to whichever AI is tried. On AI Horde, volunteers run the computers that paint the image.
 - Left out of the free chain on purpose: Pollinations (poor pictures), services that need a developer account key (Together AI, Hugging Face Inference), closed services (Kavel), models whose licence is not open source (Stable Diffusion 3.5, FLUX.1 dev), and the Qwen-Image demo, which refuses visitors without an account.
 - The Hugging Face demos are public pages run by the model makers. Their inputs can change without notice, which would make that AI fail and the next one take over.
 
-The prompts and sizes are in `src/utils/coverPrompt.ts`. The AIs are in `src/services/cover/imageProviders.ts` (add one by putting it in `IMAGE_PROVIDERS`), and the "try the next one" logic is in `src/utils/imageProviderChain.ts`.
+The prompts and sizes are in `apps/mobile/src/utils/coverPrompt.ts`. The AIs are in `apps/mobile/src/services/cover/imageProviders.ts` (add one by putting it in `IMAGE_PROVIDERS`), and the "try the next one" logic is in `apps/mobile/src/utils/imageProviderChain.ts`.
 
 ## Account and flashcard sync
 
@@ -139,18 +143,18 @@ The backend is [Appwrite](https://appwrite.io) (open source, BSD-3), on Appwrite
 - The sign-in sheet has "Create account" (name, email, password of at least 8 characters) and "Log in". Appwrite keeps the session, and the app reads it at launch.
 - Google sign-in is built but hidden: the "Continue with Google" button appears once `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` is set. The phone then signs in with Google natively (`@react-native-google-signin`) and hands Google's ID token to Appwrite (`account.createIdTokenSession`). Apple sign-in can follow the same path later. The setup steps for Google are below.
 - Password reset is not built yet: Appwrite sends a link that needs a web page to land on.
-- Appwrite is the source of truth for flashcards: the `flashcards` table of the `dunkey` database, one row per card. Pictures go to the `card-images` bucket. The ids and columns are in `src/services/appwrite/schema.ts`.
+- Appwrite is the source of truth for flashcards: the `flashcards` table of the `dunkey` database, one row per card. Pictures go to the `card-images` bucket. The ids and columns are in `packages/shared/src/schema.ts`.
 - The app keeps a local copy (AsyncStorage plus the image files) for speed and offline use. It reads the whole list at sign-in and when the app comes back to the foreground, and follows live changes with Appwrite Realtime, so cards made in Chrome or on another phone appear by themselves. Pictures made elsewhere are downloaded once.
 - The cards made on the phone before the first sign-in are uploaded once.
 - Signing out removes the cards from the phone. They come back on the next sign-in.
 - Row and file security: any signed-in user may create, and each card and picture gets read, update and delete permissions for its owner only. The bucket accepts images up to 5 MB.
-- The code is in `src/services/appwrite/` (client, sign-in, sync), `src/utils/flashcardRemote.ts` (the mapping, tested) and `src/hooks/useAccountSync.ts`.
+- The code is in `apps/mobile/src/services/appwrite/` (client, sign-in, sync), `apps/mobile/src/utils/flashcardRemote.ts` (the mapping, tested) and `apps/mobile/src/hooks/useAccountSync.ts`.
 
 ### Appwrite setup (once)
 
 1. Appwrite console: create a project. Under Overview > Platforms, add an Android app (and later an Apple app), with the id `com.booksbury.app`.
-2. Create a server API key (Overview > API keys) with the `databases.write` and `buckets.write` scopes. Put it in `.env.local` as `APPWRITE_API_KEY=...`, next to the endpoint and project ID, then create the database, table and bucket from the project folder with `npm run appwrite:setup`. The script can run again safely. `.env.local` is ignored by git. Remove the key from it once the setup is done.
-3. Copy `.env.example` to `.env.local` and fill in the Appwrite endpoint and project ID.
+2. Create a server API key (Overview > API keys) with the `databases.write` and `buckets.write` scopes. Put it in `apps/mobile/.env.local` as `APPWRITE_API_KEY=...`, next to the endpoint and project ID, then create the database, table and bucket from the repo root with `npm run appwrite:setup`. The script can run again safely. `.env.local` is ignored by git. Remove the key from it once the setup is done.
+3. Copy `apps/mobile/.env.example` to `apps/mobile/.env.local` and fill in the Appwrite endpoint and project ID.
 4. Rebuild the development build (`npm run android` or `npm run ios`). The Appwrite SDK is a native module, so Expo Go cannot run it. The app reads `.env.local` when it is built.
 
 Email and password accounts need nothing more: Appwrite turns them on by default (Auth > Settings).
@@ -159,13 +163,13 @@ Email and password accounts need nothing more: Appwrite turns them on by default
 
 1. Google Cloud console > Credentials: create a "Web application" OAuth client, an Android client for `com.booksbury.app` with the SHA-1 of your debug and release keys (`keytool -list -v -keystore android/app/debug.keystore -alias androiddebugkey -storepass android`, or `eas credentials`), and an iOS client for `com.booksbury.app`.
 2. Appwrite console > Auth > Settings > Google: enter the web client's ID and secret, turn on native sign-in, and add the Android and iOS client IDs as native client IDs.
-3. Set `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` (and `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`) in `.env.local`. In `app.json`, replace `REPLACE_WITH_IOS_CLIENT_ID` in `iosUrlScheme` with the reversed iOS client ID. Rebuild: the "Continue with Google" button then appears in the sign-in sheet.
+3. Set `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` (and `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`) in `apps/mobile/.env.local`. In `apps/mobile/app.json`, replace `REPLACE_WITH_IOS_CLIENT_ID` in `iosUrlScheme` with the reversed iOS client ID. Rebuild: the "Continue with Google" button then appears in the sign-in sheet.
 
 The endpoint and project ID identify the project and are not secrets. The session and the permissions protect the data.
 
 ## Chrome extension
 
-`chrome-extension/` holds a Chrome extension (Manifest V3) that adds text selected on any website to your flashcards: right-click > "Add to Dunkey flashcards", or the small Dunkey button that appears next to a selection. It writes to the same Appwrite table, so the card shows up in the app at once. Build and setup steps are in `chrome-extension/README.md`.
+`apps/extension/` holds a Chrome extension (Manifest V3) that adds text selected on any website to your flashcards: right-click > "Add to Dunkey flashcards", or the small Dunkey button that appears next to a selection. It writes to the same Appwrite table, so the card shows up in the app at once. Build and setup steps are in `apps/extension/README.md`.
 
 ## Speech-to-text
 
@@ -186,7 +190,19 @@ Native Android builds can fail with `ninja: error: mkdir(...): No such file or d
 ## Project structure
 
 ```text
-DESIGN.md       The Dunkey design system: the source of truth for every screen
+DESIGN.md         The Dunkey design system: the source of truth for every screen
+package.json      Workspace root: npm workspaces and the scripts that call into them
+scripts/
+  setup-appwrite.mjs  Creates the Appwrite backend shared by the app and the extension
+packages/
+  shared/         @booksbury/shared: the Appwrite schema (ids, row types, size limits)
+apps/
+  extension/      The Chrome extension that adds selected text as flashcards
+  mobile/         The Expo app (the folders below are inside it)
+```
+
+```text
+apps/mobile/
 src/
   app/          Routes (Expo Router). Each file only re-exports a screen.
   screens/      Screen components
@@ -201,8 +217,9 @@ src/
   constants/    Static data (genres, layout sizes)
 modules/
   audio-window/ Local Expo module: decodes a window of audio to 16 kHz WAV
-chrome-extension/ The Chrome extension that adds selected text as flashcards
+scripts/        generate-app-icons.mjs
 tests/          Unit tests
+metro.config.js Resolves @booksbury/shared from its folder (see the note in the file)
 ```
 
 ## Design
@@ -213,16 +230,16 @@ The app follows the Dunkey design system, written down in [DESIGN.md](DESIGN.md)
 
 There is no design dependency. Everything is React Native `StyleSheet` styles reading tokens. The one UI helper from a package is [sonner-native](https://github.com/gunnartorfis/sonner-native) for toasts: it manages the queue, stacking and swipe to dismiss, and `ToastHost` dresses the toasts in the tokens. Call `toast.success`, `toast.info` or `toast.error` from anywhere.
 
-- `src/theme/tokens.ts` holds the tokens of DESIGN.md: light and dark colours, `space`, `radius`, `typography`, `sizes`.
+- `apps/mobile/src/theme/tokens.ts` holds the tokens of DESIGN.md: light and dark colours, `space`, `radius`, `typography`, `sizes`.
 - `useTheme()` returns the theme chosen in Profile (Light, Dark, or Auto, which follows the phone). `useAudience()` returns the mascot dial: Kids mode makes touch targets 56px instead of 48px and Dunkey bigger.
-- `src/components/ui/` holds the base components: `Screen`, `ScreenHeader`, `Box`, `Tap`, `Text`, `Button`, `IconButton`, `Icon`, `Chip`, `Tag`, `Card`, `Glass`, `ProgressBar`, `SegmentedControl`, `TextField`, `Sheet`, `Menu`, `Switch`, `Spinner`, `Divider`, `ToastHost`. They take tokens as props: `<Box row gap={3} p={4} bg="surface100" radius="lg">`, `<Text variant="headline" color="inkMuted">`.
+- `apps/mobile/src/components/ui/` holds the base components: `Screen`, `ScreenHeader`, `Box`, `Tap`, `Text`, `Button`, `IconButton`, `Icon`, `Chip`, `Tag`, `Card`, `Glass`, `ProgressBar`, `SegmentedControl`, `TextField`, `Sheet`, `Menu`, `Switch`, `Spinner`, `Divider`, `ToastHost`. They take tokens as props: `<Box row gap={3} p={4} bg="surface100" radius="lg">`, `<Text variant="headline" color="inkMuted">`.
 - Icons come from [lucide-react-native](https://lucide.dev), imported one file per icon (`lucide-react-native/icons/play`) so only the icons in use are bundled. `Icon` draws them at 24px with a 2.2px stroke.
 - `Glass` blurs what is behind it on iOS (expo-blur). Android has no live blur without wrapping the whole screen, so glass layers use the stronger fill there.
-- Dunkey (`src/components/mascot/Dunkey.tsx`) is a geometric SVG placeholder with four moods (chill, happy, cheer, sleepy), meant to brief an illustrator.
+- Dunkey (`apps/mobile/src/components/mascot/Dunkey.tsx`) is a geometric SVG placeholder with four moods (chill, happy, cheer, sleepy), meant to brief an illustrator.
 
 ### Navigation
 
-Four tabs in a floating glass bar (the active tab is a yellow pill), with the mini player above it. On iOS 26 and later the app keeps the system navigation in Liquid Glass instead: the native tab bar (expo-router NativeTabs) with the mini player as its bottom accessory, and native headers with glass buttons (Stack.Toolbar). The switch is `usesLiquidGlass` in `src/constants/glass.ts`, and `ScreenHeader` handles both cases.
+Four tabs in a floating glass bar (the active tab is a yellow pill), with the mini player above it. On iOS 26 and later the app keeps the system navigation in Liquid Glass instead: the native tab bar (expo-router NativeTabs) with the mini player as its bottom accessory, and native headers with glass buttons (Stack.Toolbar). The switch is `usesLiquidGlass` in `apps/mobile/src/constants/glass.ts`, and `ScreenHeader` handles both cases.
 
 | Tab or screen | Content |
 | --- | --- |
@@ -241,12 +258,12 @@ Menus (chapters, book options, reader menu, text search, Profile choices) are `S
 
 ### Review, XP, levels and streaks
 
-- Review scheduling is in `src/utils/srs.ts`. A new card comes back after 1 day (Hard), 3 days (Good) or 7 days (Easy). Later, the interval grows by 1.2, 2.5 or 4 times. "Again" brings the card back in 10 minutes. A card never reviewed is due at once.
-- XP is in `src/utils/rewards.ts` and `src/store/rewardStore.ts`: 10 per reviewed card, 5 per card created, 25 per chapter listened to its end (a skipped chapter earns nothing, and each chapter pays once). Levels: Foal, Trotter (100 XP), Scholar donkey (300), Caravan leader (700), then one level every 600 XP.
+- Review scheduling is in `apps/mobile/src/utils/srs.ts`. A new card comes back after 1 day (Hard), 3 days (Good) or 7 days (Easy). Later, the interval grows by 1.2, 2.5 or 4 times. "Again" brings the card back in 10 minutes. A card never reviewed is due at once.
+- XP is in `apps/mobile/src/utils/rewards.ts` and `apps/mobile/src/store/rewardStore.ts`: 10 per reviewed card, 5 per card created, 25 per chapter listened to its end (a skipped chapter earns nothing, and each chapter pays once). Levels: Foal, Trotter (100 XP), Scholar donkey (300), Caravan leader (700), then one level every 600 XP.
 - A streak counts the days in a row with some XP. It survives until the end of the next day. After a missed day the chip turns neutral and Dunkey is sleepy, without blame.
 - Kids mode (Profile) is the mascot dial of DESIGN.md: bigger touch targets, a bigger Dunkey with speech bubbles, playback pauses while selecting text, and generated images use the safe-content filter of the image service.
 
-The app icon (Dunkey on white) and the splash image (Dunkey on the brand yellow) are drawn by `npm run icons` (`scripts/generate-app-icons.mjs`), which mirrors the shapes of `Dunkey.tsx`. Run it again when the mascot changes.
+The app icon (Dunkey on white) and the splash image (Dunkey on the brand yellow) are drawn by `npm run icons -w @booksbury/mobile` (`apps/mobile/scripts/generate-app-icons.mjs`), which mirrors the shapes of `Dunkey.tsx`. Run it again when the mascot changes.
 
 Not built yet, because they need services that are still open decisions: "Define" on a selected word, and a daily quota for generated images.
 

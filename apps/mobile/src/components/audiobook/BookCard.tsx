@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ProgressBar } from '@/components/ui/ProgressBar';
@@ -15,6 +16,7 @@ const styles = StyleSheet.create({
   busy: { alignItems: 'center', justifyContent: 'center', borderRadius: radius.md },
   texts: { gap: 2 },
   progress: { marginTop: space[1] },
+  accessory: { position: 'absolute', top: space[2], right: space[2] },
 });
 
 type BookCardProps = {
@@ -36,10 +38,12 @@ type BookCardProps = {
   width?: number;
   /** Shows a spinner on the cover and ignores taps, while the book is being added. */
   loading?: boolean;
+  /** A small button over the top-right corner of the cover. */
+  coverAccessory?: ReactNode;
 };
 
 /** Tall cover with the title under it, then the author or the listening progress. */
-export const BookCard = ({ title, author, coverUri, coverFill, hasTitleCover = false, onPress, progress = 0, progressLabel, width, loading = false }: BookCardProps) => {
+export const BookCard = ({ title, author, coverUri, coverFill, hasTitleCover = false, onPress, progress = 0, progressLabel, width, loading = false, coverAccessory }: BookCardProps) => {
   const { colors } = useTheme();
   const cardWidth = width ?? layout.bookCardWidth;
 
@@ -62,6 +66,7 @@ export const BookCard = ({ title, author, coverUri, coverFill, hasTitleCover = f
             <Spinner color="ink" />
           </View>
         )}
+        {!!coverAccessory && <View style={styles.accessory}>{coverAccessory}</View>}
       </View>
       <View style={styles.texts}>
         <Text variant="label" numberOfLines={1}>

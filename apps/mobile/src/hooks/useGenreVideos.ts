@@ -6,7 +6,7 @@ import type { VideoMetadata } from '@/types/youtube';
 
 import { useAsyncTask, type AsyncTaskState } from './useAsyncTask';
 
-/** Public-domain audiobooks of a genre, with a way to retry after an error. */
+/** The audiobooks of a genre shelf, with a way to retry after an error. */
 export const useGenreVideos = (genreKey: string): { state: AsyncTaskState<VideoMetadata[]>; retry: () => void } => {
   const { state, run } = useAsyncTask<VideoMetadata[]>();
   const [fetchAttempt, setFetchAttempt] = useState(0);
@@ -14,7 +14,7 @@ export const useGenreVideos = (genreKey: string): { state: AsyncTaskState<VideoM
   useEffect(() => {
     const genre = genreByKey(genreKey);
     if (!genre) return;
-    void run((signal) => youtubeService.searchOpenBooks(genre.query, signal));
+    void run((signal) => youtubeService.searchGenre(genre, signal));
   }, [genreKey, fetchAttempt, run]);
 
   return { state, retry: () => setFetchAttempt((value) => value + 1) };

@@ -29,6 +29,8 @@ export type PopupState = {
   pendingText: string | null;
   /** Build settings still missing (see config.ts), empty when sign-in can work. */
   missingConfig: string[];
+  /** `true` when this build has a Google client id, so the popup offers Google too. */
+  isGoogleAvailable: boolean;
 };
 
 export type SignInResult = { ok: true; user: UserSummary; savedPendingText: string | null } | { ok: false; message: string };
@@ -38,7 +40,8 @@ export type RecentCardsResult = { ok: true; cards: RecentCard[] } | { ok: false;
 export type ToBackground =
   | { type: 'dunkey/add-selection'; text: string }
   | { type: 'dunkey/get-state' }
-  | { type: 'dunkey/sign-in' }
+  | { type: 'dunkey/log-in'; email: string; password: string }
+  | { type: 'dunkey/sign-in-google' }
   | { type: 'dunkey/sign-out' }
   | { type: 'dunkey/recent-cards' };
 

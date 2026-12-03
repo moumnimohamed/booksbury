@@ -23,7 +23,15 @@ Rules
 - Text on yellow is always `on-sun` (near-black). Yellow is never used for text or icons on white (1.5:1). In light theme, emphasis text is `ink`.
 - Progress for listening uses `ink`. Yellow is kept for rewards (XP, streak).
 - `success` and `danger` exist only for functional signals (a delete, a real error, a switch). They never decorate. The review buttons are neutral, yellow (Good) and ink (Easy).
-- Prefer a 1px `line` border over shadows. No gradients, no chunky bases.
+- Prefer a 1px `line` border over shadows. No gradients, no chunky bases. The one exception is the drawn covers below.
+
+## Drawn covers
+
+A book without a picture gets a cover drawn by the app: its title in `headline` and its author in `caption`, on a soft diagonal gradient (top-left to bottom-right). The gradients are `coverGradients` in `apps/mobile/src/theme/tokens.ts`: twelve light, warm pairs around the sun yellow (lemon, honey, apricot, peach, coral), with a few cool ends (mint, sky, lilac, sage) so a shelf does not look like one colour. They were made in the spirit of the gradient collections on coolors.co.
+
+- Each book always gets the same gradient, picked from its title (`apps/mobile/src/utils/coverGradient.ts`), so neighbours on a shelf usually differ.
+- The colours are fixed in both themes, like the reader pages. The text is `coverText`: the title at 7:1 or better and the author at 4.5:1 or better on every stop (`apps/mobile/tests/coverGradient.test.mjs`).
+- Gradients stay on these covers only. Cards, buttons and screens keep flat colours.
 
 ## Glassmorphism, kept quiet
 
@@ -78,7 +86,7 @@ Rounded 24px line icons, 2 to 2.2px stroke, round caps and joins, current text c
 
 - Final app name and mascot name (working name: Dunkey).
 - Final mascot illustration: the SVG in the app is a placeholder brief.
-- AI image provider and daily quota. The style is decided: a full-frame flat design vector scene, never a round badge (`src/utils/coverPrompt.ts`). The AIs and their order are set in Profile > Pictures.
+- AI image provider and daily quota. The style is decided: a full-frame flat design vector scene, never a round badge (`apps/mobile/src/utils/coverPrompt.ts`). The AIs and their order are set in Profile > Pictures.
 - Icon set to adopt (or commission).
 
 ---
@@ -275,13 +283,13 @@ There is no UI library and no Tailwind. Everything is React Native `StyleSheet` 
 
 | Spec | Code |
 | --- | --- |
-| Colour, spacing, radius, type, shadow, size tokens | `src/theme/tokens.ts` (camelCase names: `surface-0` is `surface0`, `ink-muted` is `inkMuted`) |
-| Current theme (light or dark) | `useTheme()` in `src/hooks/useTheme.ts` |
-| Mascot dial (kids or adults) | `useAudience()` in `src/hooks/useAudience.ts`, switched by Kids mode in Profile |
-| Base components | `src/components/ui/` (`Box`, `Text`, `Tap`, `Button`, `IconButton`, `Icon`, `Chip`, `Tag`, `Card`, `Glass`, `ProgressBar`, `SegmentedControl`, `TextField`, `Sheet`, `Menu`, `Screen`, `ScreenHeader`, `Spinner`, `Divider`, `Switch`, `ToastHost`) |
-| Mascot | `src/components/mascot/Dunkey.tsx`, `SpeechBubble.tsx` |
-| Gamification | `src/components/rewards/`, logic in `src/utils/rewards.ts` and `src/store/rewardStore.ts` |
-| Review scheduling (Again / Hard / Good / Easy) | `src/utils/srs.ts`, `src/store/flashcardStore.ts` |
+| Colour, spacing, radius, type, shadow, size tokens | `apps/mobile/src/theme/tokens.ts` (camelCase names: `surface-0` is `surface0`, `ink-muted` is `inkMuted`) |
+| Current theme (light or dark) | `useTheme()` in `apps/mobile/src/hooks/useTheme.ts` |
+| Mascot dial (kids or adults) | `useAudience()` in `apps/mobile/src/hooks/useAudience.ts`, switched by Kids mode in Profile |
+| Base components | `apps/mobile/src/components/ui/` (`Box`, `Text`, `Tap`, `Button`, `IconButton`, `Icon`, `Chip`, `Tag`, `Card`, `Glass`, `ProgressBar`, `SegmentedControl`, `TextField`, `Sheet`, `Menu`, `Screen`, `ScreenHeader`, `Spinner`, `Divider`, `Switch`, `ToastHost`) |
+| Mascot | `apps/mobile/src/components/mascot/Dunkey.tsx`, `SpeechBubble.tsx` |
+| Gamification | `apps/mobile/src/components/rewards/`, logic in `apps/mobile/src/utils/rewards.ts` and `apps/mobile/src/store/rewardStore.ts` |
+| Review scheduling (Again / Hard / Good / Easy) | `apps/mobile/src/utils/srs.ts`, `apps/mobile/src/store/flashcardStore.ts` |
 | Icons | `lucide-react-native`, one import per icon, drawn through `Icon` with a 2.2 stroke |
 
 Differences from the spec, on purpose:

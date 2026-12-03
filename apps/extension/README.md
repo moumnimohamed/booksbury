@@ -16,13 +16,14 @@ If you add a card while signed out, Dunkey keeps it for the browser session, ope
 
 You need Node.js 22 or later and Google Chrome.
 
+The extension is one workspace of the monorepo. Install once from the repo root, then build from there or from this folder:
+
 ```sh
-cd chrome-extension
-npm install
-npm run build
+npm install                 # at the repo root, installs every workspace
+npm run extension:build     # or: cd apps/extension && npm run build
 ```
 
-Then open `chrome://extensions`, turn on Developer mode, click "Load unpacked" and pick the `chrome-extension/dist` folder.
+Then open `chrome://extensions`, turn on Developer mode, click "Load unpacked" and pick the `apps/extension/dist` folder.
 
 The build works without any settings, but sign-in stays off and the popup says the build is not set up until you follow the one-time setup below.
 
@@ -56,15 +57,15 @@ The Google redirect URI and the Appwrite platform are both tied to the extension
 npm run key
 ```
 
-This creates `chrome-extension/key.pem` (the private half, ignored by git, keep a copy somewhere safe), writes the matching public key into `"key"` in `static/manifest.json` and prints the extension id (32 letters from a to p) and the redirect URI `https://<extension-id>.chromiumapp.org/`. Run `npm run build`, reload the extension in `chrome://extensions` and check that the id on its card matches the printed one.
+This creates `apps/extension/key.pem` (the private half, ignored by git, keep a copy somewhere safe), writes the matching public key into `"key"` in `static/manifest.json` and prints the extension id (32 letters from a to p) and the redirect URI `https://<extension-id>.chromiumapp.org/`. Run `npm run build`, reload the extension in `chrome://extensions` and check that the id on its card matches the printed one.
 
 The build leaves `"key"` out of `dist/manifest.json` while it is still the placeholder, because Chrome refuses to load a manifest with an invalid key. For a quick try you can skip this step: load `dist/` unpacked once and read the id from the extension card. That id only holds for that folder on that machine.
 
 ### 2. Prepare the Appwrite project
 
 1. Create the database, table and bucket from the repo root if they do not exist yet: `npm run appwrite:setup` (see `scripts/setup-appwrite.mjs`).
-2. In the Appwrite console, open the project and add a platform of type Web. Set its hostname to the bare extension id from step 1 (no `chrome-extension://` in front, the field takes a hostname). Requests from the extension's service worker carry the origin `chrome-extension://<extension-id>`, and Appwrite refuses unknown origins with `general_unknown_origin` ("Invalid Origin. Register your new client"). To be confirmed on a live project: an Appwrite forum thread reports that the bare id is accepted and that the scheme forms are rejected, but the docs do not say so. A hostname of `*` is reported to work as a stopgap, keep it to a development project.
-3. Open Auth > Settings (or Auth > OAuth2 providers), open Google, and fill in the client id and secret of the Google web client from step 3. The extension signs in with a Google ID token (`POST /account/sessions/id-token`), which Appwrite only accepts when native sign-in is on for the provider. That setting is separate from the browser OAuth toggle. To be confirmed in the console: the exact label of that switch.
+2. In the Appwrite console, open the project > Overview > Platforms > Add platform, and pick Web (there is no separate extension type, and the framework it asks for does not matter). Enter the bare extension id from step 1 as the hostname (no `chrome-extension://` in front). The console then shows a starter guide for a web app (`.env`, `pnpm dev`): it is not needed for the extension. Requests from the extension carry the origin `chrome-extension://<extension-id>`, and until it is registered Appwrite refuses them. Checked on a live project in December 2026: the answer was 403 `general_unknown_origin`, "Invalid Origin. Register your new client (<extension-id>) as a new Web (Chrome Extension) platform on your project console dashboard".
+3. Open Auth > Settings (or Auth > OAuth2 providers), open Google, and fill in the client id and secret of the Google web client from step 3. The extension signs in with a Google ID token (`POST /account/sessions/id-token`), which Appwrite only accepts when native sign-in is on for the provider. That setting is separate from the browser OAuth toggle. To be confirmed in the console: the exact label of that switch. Only needed for Google sign-in: email and password work without it.
 
 ### 3. Set up the Google client
 
@@ -76,7 +77,7 @@ The build leaves `"key"` out of `dist/manifest.json` while it is still the place
 
 ### 4. Build with the settings
 
-Copy `.env.example` to `.env.local` in `chrome-extension/` and fill it in:
+Copy `.env.example` to `.env.local` in `apps/extension/` and fill it in:
 
 ```sh
 APPWRITE_ENDPOINT=https://fra.cloud.appwrite.io/v1
@@ -90,14 +91,16 @@ The manifest allows Appwrite Cloud (`https://*.cloud.appwrite.io/*`) in `host_pe
 
 ## How sign-in works
 
-1. The popup asks the background worker to sign in. The worker opens Google's account picker with `chrome.identity.launchWebAuthFlow`, asking for an ID token (`response_type=id_token`) with a random nonce, and Google redirects to `https://<extension-id>.chromiumapp.org/#id_token=...`.
-2. The worker checks the nonce in the token, then calls `POST /account/sessions/id-token` with `{ provider: 'google', idToken, nonce }`. Appwrite checks the token against the Google client of its provider and creates (or finds) the user by email, so the phone and the extension share one account.
-3. Appwrite's answer carries the session in the `X-Fallback-Cookies` header, the same fallback the official SDKs use when cookies are not an option. The worker keeps it in `chrome.storage.local` and sends it back as the `X-Fallback-Cookies` header on every call (with `credentials: 'include'` as well). It survives the worker being stopped and Chrome restarting.
-4. Signing out calls `DELETE /account/sessions/current` and clears the stored session. A call answered with 401 by a session that `GET /account` also refuses clears it too, and the popup shows the sign-in again.
+The extension uses the same Appwrite accounts as the Dunkey app.
+
+1. Email and password, the default. The popup sends them to the background worker, which calls `POST /account/sessions/email` and then `GET /account`. The password goes to Appwrite only and is never stored. There is no sign-up in the extension: an account is created in the app. Appwrite turns email and password accounts on by default (Auth > Settings).
+2. Google, once `GOOGLE_WEB_CLIENT_ID` is set. The button then shows under the form. The worker opens Google's account picker with `chrome.identity.launchWebAuthFlow`, asking for an ID token (`response_type=id_token`) with a random nonce, and Google redirects to `https://<extension-id>.chromiumapp.org/#id_token=...`. The worker checks the nonce in the token, then calls `POST /account/sessions/id-token` with `{ provider: 'google', idToken, nonce }`. Appwrite checks the token against the Google client of its provider and creates (or finds) the user by email.
+3. Either way, any session the extension still holds is closed first, so a new log-in never joins another account. Appwrite's answer carries the session in the `X-Fallback-Cookies` header, the same fallback the official SDKs use when cookies are not an option. The worker keeps it in `chrome.storage.local` and sends it back as the `X-Fallback-Cookies` header on every call (with `credentials: 'include'` as well). It survives the worker being stopped and Chrome restarting.
+4. Signing out calls `DELETE /account/sessions/current` and clears the stored session. A call answered with 401 by a session that `GET /account` also refuses clears it too, and the popup shows the log-in again.
 
 ## How cards reach the app
 
-Each card is one row in the `flashcards` table of the `dunkey` database, the same contract as the app (`src/services/appwrite/schema.ts`, mirrored in `src/schema.ts` here). The row id looks like `web_<time>_<random>` and the row gets read, update and delete permissions for its owner only (`user:<uid>`). The extension writes:
+Each card is one row in the `flashcards` table of the `dunkey` database, the same contract as the app (`packages/shared/src/schema.ts`, imported by both as `@booksbury/shared`). The row id looks like `web_<time>_<random>` and the row gets read, update and delete permissions for its owner only (`user:<uid>`). The extension writes:
 
 | Column | Value |
 | --- | --- |
@@ -111,7 +114,7 @@ Each card is one row in the `flashcards` table of the `dunkey` database, the sam
 | `intervalDays`, `dueAt`, `reviewedAt` | `null` (the card is new, the app schedules it after the first review) |
 | `createdAt`, `updatedAt` | `Date.now()` |
 
-Sign in to the Dunkey app with the same Google account and the cards appear in Library > Flashcards.
+Log in to the Dunkey app with the same account and the cards appear in Library > Flashcards.
 
 ## Privacy
 
@@ -127,7 +130,7 @@ The popup loads your Google profile photo from Google's servers (its address com
 | `src/appwrite.ts` | Small Appwrite REST client over `fetch`: Google ID token sign-in, session storage, the flashcards table. |
 | `src/content.ts` | Floating button and toasts, in a closed Shadow DOM so page styles and the extension never affect each other. |
 | `src/popup.ts`, `static/popup.html`, `static/popup.css` | The toolbar popup. It talks to the background by messages and holds no Appwrite code. |
-| `src/schema.ts` | Copy of the app's Appwrite contract. Keep it in sync with `src/services/appwrite/schema.ts`. |
+| `@booksbury/shared` | The Appwrite contract shared with the app (`packages/shared/src/schema.ts` at the repo root). |
 | `src/config.ts` | Appwrite endpoint, project id and Google client id, filled in by the build. |
 | `scripts/build.mjs` | esbuild bundles the three entry points into `dist/` (ESM for the worker, IIFE for the content script and popup), injects the settings and copies `static/` and the fonts. |
 

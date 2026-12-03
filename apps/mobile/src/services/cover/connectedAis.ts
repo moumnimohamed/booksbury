@@ -96,12 +96,18 @@ const verifyWithEmptyPost = (url: string, headers: Record<string, string>): Prom
  * AI gets a wait. `isBilling` recognises the company's own "no credit" codes.
  */
 export const failFromResponse = (response: Response, message: string | undefined, isBilling = false): ProviderError => {
-  if (response.status === 401 || isKeyRefusal(message)) return new ProviderError('Your key was refused. Check it in Profile > Connect an AI.');
-  if (response.status === 402 || isBilling || isQuotaExhausted(message)) {
-    return new ProviderError('Your account cannot pay for images yet: add credit or turn on billing for this key.');
+  // The AI's own words go with our explanation, so the learner can read what it actually said.
+  const aiAnswer = message ? `${response.status} ${message}` : `${response.status}`;
+  if (response.status === 401 || isKeyRefusal(message)) {
+    return new ProviderError('Your key was refused. Check it in Profile > Connect an AI.', { aiAnswer });
   }
-  if (response.status === 429) return new ProviderError('It is busy right now.', { retryAfterSec: retryAfterOf(response, BUSY_RETRY_SEC) });
-  return new ProviderError(message ?? `It refused (${response.status}).`);
+  if (response.status === 402 || isBilling || isQuotaExhausted(message)) {
+    return new ProviderError('Your account cannot pay for images yet: add credit or turn on billing for this key.', { aiAnswer });
+  }
+  if (response.status === 429) {
+    return new ProviderError('It is busy right now.', { retryAfterSec: retryAfterOf(response, BUSY_RETRY_SEC), aiAnswer });
+  }
+  return new ProviderError(`It refused (${response.status}).`, { aiAnswer });
 };
 
 /** `failFromResponse` with the message and billing codes read from the JSON answer. */

@@ -1,7 +1,7 @@
 ---
 paths:
-  - 'src/**/*.ts'
-  - 'src/**/*.tsx'
+  - 'apps/mobile/src/**/*.ts'
+  - 'apps/mobile/src/**/*.tsx'
 ---
 
 # Type definitions

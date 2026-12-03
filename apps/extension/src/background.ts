@@ -7,18 +7,19 @@ import {
   AppwriteError,
   currentUser,
   GoogleSignInError,
+  logInWithEmail,
   MissingConfigError,
   OfflineError,
   readRecentCards,
   SignedOutError,
-  signIn,
+  signInWithGoogle,
   signOut,
   type CardSource,
 } from './appwrite';
 import { cleanCardText } from './cardText';
-import { missingConfig } from './config';
+import { isGoogleConfigured, missingConfig } from './config';
 import type { AddResult, PopupState, RecentCardsResult, SignInResult, Toast, ToastTone, ToBackground, ToContent } from './messages';
-import { MAX_CARD_TEXT, MAX_TITLE } from './schema';
+import { MAX_CARD_TEXT, MAX_TITLE } from '@booksbury/shared';
 import { toastForResult } from './toasts';
 
 const MENU_ID = 'dunkey-add-selection';
@@ -54,6 +55,10 @@ const describeError = (error: unknown): string => {
   if (error instanceof MissingConfigError) return NOT_SET_UP;
   if (error instanceof GoogleSignInError) return message;
   if (error instanceof AppwriteError) {
+    // Log-in answers, in the words the app uses (src/utils/accountForm.ts).
+    if (error.type === 'user_invalid_credentials') return 'Wrong email or password.';
+    if (error.type === 'user_blocked') return 'This account is blocked.';
+    if (error.type === 'general_rate_limit_exceeded') return 'Too many tries. Wait a minute, then try again.';
     // Appwrite checks the request origin against the project's platforms.
     if (error.type === 'general_unknown_origin') return 'Appwrite does not know this extension yet. Add it as a Web platform (see the README).';
     if (error.type.includes('provider_disabled')) return 'Google sign-in is off in Appwrite (Auth > Google).';
@@ -162,12 +167,14 @@ const handleMessage = async (message: ToBackground, sender: chrome.runtime.Messa
         user: await currentUser(),
         pendingText: (await readPendingCard())?.text ?? null,
         missingConfig: missingConfig(),
+        isGoogleAvailable: isGoogleConfigured(),
       };
       return state;
     }
-    case 'dunkey/sign-in': {
+    case 'dunkey/log-in':
+    case 'dunkey/sign-in-google': {
       try {
-        const user = await signIn();
+        const user = message.type === 'dunkey/log-in' ? await logInWithEmail(message.email, message.password) : await signInWithGoogle();
         const result: SignInResult = { ok: true, user, savedPendingText: await savePendingCard() };
         return result;
       } catch (error) {

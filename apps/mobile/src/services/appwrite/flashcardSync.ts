@@ -8,7 +8,7 @@ import type { Flashcard } from '@/types/flashcard';
 import { applyRemoteChange, cardsMissingImage, cardsToUpload, fromRemote, toRemote } from '@/utils/flashcardRemote';
 
 import { appwriteClient, appwriteStorage, appwriteTables } from './appwrite';
-import { CARD_IMAGES_BUCKET_ID, DATABASE_ID, FLASHCARDS_TABLE_ID, type RemoteFlashcard } from './schema';
+import { CARD_IMAGES_BUCKET_ID, DATABASE_ID, FLASHCARDS_TABLE_ID, type RemoteFlashcard } from '@booksbury/shared';
 
 /**
  * Keeps the learner's flashcards in Appwrite, the source of truth: a TablesDB

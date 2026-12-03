@@ -1,7 +1,7 @@
 /**
- * The toolbar popup. It holds no Appwrite code: the background worker signs in
- * and reads the cards, so a sign-in finishes even if the Google window closes
- * the popup.
+ * The toolbar popup. It holds no Appwrite code: the background worker logs in
+ * and reads the cards, so a Google sign-in finishes even if the Google window
+ * closes the popup. Email and password are the same as the Dunkey app's account.
  */
 import { askBackground, type PopupState, type RecentCard, type RecentCardsResult, type SignInResult, type UserSummary } from './messages';
 import { readFloatingButtonEnabled, writeFloatingButtonEnabled } from './settings';
@@ -18,7 +18,11 @@ const byId = <T extends HTMLElement>(id: string): T => {
 };
 
 const popup = byId<HTMLElement>('popup');
-const signInButton = byId<HTMLButtonElement>('sign-in');
+const logInForm = byId<HTMLFormElement>('log-in-form');
+const emailInput = byId<HTMLInputElement>('email');
+const passwordInput = byId<HTMLInputElement>('password');
+const logInButton = byId<HTMLButtonElement>('log-in');
+const googleButton = byId<HTMLButtonElement>('sign-in-google');
 const signInError = byId<HTMLParagraphElement>('sign-in-error');
 const pendingNotice = byId<HTMLParagraphElement>('pending-notice');
 const savedNotice = byId<HTMLParagraphElement>('saved-notice');
@@ -134,29 +138,77 @@ const renderSignedIn = (user: UserSummary, savedPendingText: string | null) => {
 };
 
 const describeMissingConfig = (names: string[]): string =>
-  `This build is not set up yet. Set ${names.join(', ')} in chrome-extension/.env.local, run npm run build and reload the extension (see the README).`;
+  `This build is not set up yet. Set ${names.join(', ')} in apps/extension/.env.local, run npm run build and reload the extension (see the README).`;
+
+/** Good enough to catch typos. Appwrite checks the address itself too. */
+const EMAIL_PATTERN = /^[^s@]+@[^s@]+.[^s@]+$/;
+
+let isGoogleAvailable = false;
+
+const setBusy = (isBusy: boolean) => {
+  logInButton.disabled = isBusy;
+  googleButton.disabled = isBusy;
+  emailInput.disabled = isBusy;
+  passwordInput.disabled = isBusy;
+};
 
 const renderSignedOut = (pendingText: string | null, missingConfig: string[]) => {
   const isConfigured = missingConfig.length === 0;
   showMessage(signInError, isConfigured ? null : describeMissingConfig(missingConfig));
-  showMessage(pendingNotice, pendingText && isConfigured ? `Sign in and “${snippet(pendingText, 40)}” is saved.` : null);
-  signInButton.disabled = !isConfigured;
-  signInButton.textContent = 'Continue with Google';
+  showMessage(pendingNotice, pendingText && isConfigured ? `Log in and “${snippet(pendingText, 40)}” is saved.` : null);
+  setBusy(!isConfigured);
+  logInButton.textContent = 'Log in';
+  googleButton.hidden = !isGoogleAvailable;
+  passwordInput.value = '';
   showView('signed-out');
+  if (isConfigured) emailInput.focus();
 };
 
-const handleSignIn = async () => {
-  signInButton.disabled = true;
-  signInButton.textContent = 'Opening Google…';
-  showMessage(signInError, null);
-  const result = await askBackground<SignInResult>({ type: 'dunkey/sign-in' });
+const finishSignIn = (result: SignInResult, resetLabel: () => void) => {
   if (result.ok) {
+    passwordInput.value = '';
     renderSignedIn(result.user, result.savedPendingText);
     return;
   }
-  signInButton.disabled = false;
-  signInButton.textContent = 'Continue with Google';
+  setBusy(false);
+  resetLabel();
   showMessage(signInError, result.message);
+};
+
+const handleLogIn = async (event: SubmitEvent) => {
+  event.preventDefault();
+  const email = emailInput.value.trim();
+  const password = passwordInput.value;
+  const isEmailValid = EMAIL_PATTERN.test(email);
+  emailInput.setAttribute('aria-invalid', String(!isEmailValid));
+  passwordInput.setAttribute('aria-invalid', String(password.length === 0));
+  if (!isEmailValid) {
+    showMessage(signInError, 'Enter an email address like name@example.com.');
+    emailInput.focus();
+    return;
+  }
+  if (password.length === 0) {
+    showMessage(signInError, 'Enter your password.');
+    passwordInput.focus();
+    return;
+  }
+  setBusy(true);
+  logInButton.textContent = 'Logging in…';
+  showMessage(signInError, null);
+  const result = await askBackground<SignInResult>({ type: 'dunkey/log-in', email, password });
+  finishSignIn(result, () => {
+    logInButton.textContent = 'Log in';
+  });
+};
+
+const handleGoogle = async () => {
+  setBusy(true);
+  googleButton.textContent = 'Opening Google…';
+  showMessage(signInError, null);
+  const result = await askBackground<SignInResult>({ type: 'dunkey/sign-in-google' });
+  finishSignIn(result, () => {
+    googleButton.textContent = 'Continue with Google';
+  });
 };
 
 const handleSignOut = async () => {
@@ -168,11 +220,13 @@ const handleSignOut = async () => {
 
 const start = async () => {
   if (new URLSearchParams(location.search).get('view') === 'tab') document.body.classList.add('is-tab');
-  signInButton.addEventListener('click', () => void handleSignIn());
+  logInForm.addEventListener('submit', (event) => void handleLogIn(event));
+  googleButton.addEventListener('click', () => void handleGoogle());
   signOutButton.addEventListener('click', () => void handleSignOut());
   floatingToggle.addEventListener('change', () => void writeFloatingButtonEnabled(floatingToggle.checked));
 
   const state = await askBackground<PopupState>({ type: 'dunkey/get-state' });
+  isGoogleAvailable = state.isGoogleAvailable;
   if (state.user) renderSignedIn(state.user, null);
   else renderSignedOut(state.pendingText, state.missingConfig);
 };

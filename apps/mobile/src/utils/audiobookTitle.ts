@@ -253,3 +253,9 @@ export const cleanAudiobookTitle = (rawTitle: string, channelName?: string): Boo
   author = fixNameCase(author);
   return { title: title || tidy(rawTitle) || rawTitle, author };
 };
+
+/** Words of a video about a book rather than the book itself: a summary, an analysis, a review. */
+const NOT_THE_BOOK = /تلخيص|ملخص|تحليل|مراجعة|قراءة في|\bsummary\b|\banalysis\b|\breview\b/i;
+
+/** `false` for a summary, an analysis or a review of a book, which a famous-books shelf skips. */
+export const isFullRecording = (rawTitle: string): boolean => !NOT_THE_BOOK.test(rawTitle);

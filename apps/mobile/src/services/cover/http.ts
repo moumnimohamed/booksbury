@@ -25,12 +25,15 @@ export type GeneratedImage = {
 export class ProviderError extends Error {
   readonly retryAfterSec: number | null;
   readonly isOffline: boolean;
+  /** What the AI itself answered (status and error text), shown to the learner after our explanation. */
+  readonly aiAnswer: string | null;
 
-  constructor(message: string, options: { retryAfterSec?: number | null; isOffline?: boolean } = {}) {
+  constructor(message: string, options: { retryAfterSec?: number | null; isOffline?: boolean; aiAnswer?: string | null } = {}) {
     super(message);
     this.name = 'ProviderError';
     this.retryAfterSec = options.retryAfterSec ?? null;
     this.isOffline = options.isOffline ?? false;
+    this.aiAnswer = options.aiAnswer ?? null;
   }
 }
 

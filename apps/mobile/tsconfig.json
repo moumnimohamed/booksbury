@@ -10,7 +10,7 @@
         "./assets/*"
       ],
       "whisper.rn/index": [
-        "./node_modules/whisper.rn/lib/typescript/index.d.ts"
+        "../../node_modules/whisper.rn/lib/typescript/index.d.ts"
       ]
     }
   },
@@ -26,7 +26,6 @@
     "metro.config.js",
     "jest.config.js",
     "android",
-    "ios",
-    "chrome-extension"
+    "ios"
   ]
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { ChainError, fitSize, moveAmongShown, moveItem, orderByIds, rotate, runChain, skippedSummary, withFirst } from '../src/utils/imageProviderChain.ts';
+import { ChainError, fitSize, moveAmongShown, moveItem, orderByIds, rotate, runChain, shortAnswer, skippedSummary, withFirst } from '../src/utils/imageProviderChain.ts';
 
 test('withFirst puts a connected AI before the saved order, without repeating it', () => {
   assert.deepEqual(withFirst(['flux', 'horde', 'chatgpt'], ['chatgpt']), ['chatgpt', 'flux', 'horde']);
@@ -206,4 +206,28 @@ test('skippedSummary names each skipped AI with its reason, in lower case and wi
   ];
   assert.equal(skippedSummary(failures), 'FLUX.1 schnell: its free allowance is used up for now · Z-Image Turbo: it could not paint this image');
   assert.equal(skippedSummary([]), '');
+});
+
+test('skippedSummary adds what the AI itself answered, when it said something', () => {
+  const failures = [
+    {
+      providerId: 'gemini',
+      provider: 'Gemini',
+      message: 'Your account cannot pay for images yet: add credit or turn on billing for this key.',
+      retryAfterSec: null,
+      isOffline: false,
+      aiAnswer: '429 Rate limit exceeded for model gemini-nano-banana-2.1 (limit: 0 requests per day on Free Tier).',
+    },
+  ];
+  assert.equal(
+    skippedSummary(failures),
+    'Gemini: your account cannot pay for images yet: add credit or turn on billing for this key (it answered: "429 Rate limit exceeded for model gemini-nano-banana-2.1 (limit: 0 requests per day on Free Tier).")',
+  );
+});
+
+test('shortAnswer keeps an AI answer on one line and cuts a long one', () => {
+  assert.equal(shortAnswer('  400\n  Bad   request '), '400 Bad request');
+  const long = shortAnswer('x'.repeat(500));
+  assert.equal(long.length, 160);
+  assert.ok(long.endsWith('…'));
 });
