@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dunkey</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="popup" id="popup" aria-busy="true">
+      <section class="view view-loading" data-view="loading">
+        <img class="mascot mascot-loading" src="dunkey.svg" alt="" width="56" height="56" />
+      </section>
+
+      <section class="view" data-view="signed-out" hidden>
+        <div class="hero">
+          <p class="bubble">Yalla! Catch some words.</p>
+          <img class="mascot" src="dunkey.svg" alt="Dunkey the donkey" width="96" height="96" />
+        </div>
+        <h1 class="title">Catch words on any page</h1>
+        <p class="body">Select text, tap the yellow button, and study it later in the Dunkey app.</p>
+        <p class="notice" id="pending-notice" hidden></p>
+        <button class="button button-primary" id="sign-in" type="button">Continue with Google</button>
+        <p class="error" id="sign-in-error" role="alert" hidden></p>
+      </section>
+
+      <section class="view" data-view="signed-in" hidden>
+        <header class="profile">
+          <span class="avatar" id="avatar" aria-hidden="true"></span>
+          <div class="profile-text">
+            <p class="profile-name" id="user-name"></p>
+            <p class="profile-email" id="user-email"></p>
+          </div>
+          <img class="mascot mascot-corner" src="dunkey.svg" alt="" width="40" height="40" />
+        </header>
+
+        <p class="notice" id="saved-notice" role="status" hidden></p>
+
+        <label class="setting" for="floating-toggle">
+          <span class="setting-label">Show the Dunkey button on selections</span>
+          <input class="switch" id="floating-toggle" type="checkbox" role="switch" />
+        </label>
+
+        <section class="cards" aria-labelledby="cards-heading">
+          <h2 class="section-title" id="cards-heading">Latest cards</h2>
+          <ol class="card-list" id="card-list"></ol>
+          <p class="empty" id="cards-empty" hidden>Nothing caught yet. Go read!</p>
+          <p class="error" id="cards-error" role="alert" hidden></p>
+        </section>
+
+        <div class="app-row">
+          <span class="app-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20"><rect x="6" y="2.5" width="12" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="2" /><path d="M10.5 18h3" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+          </span>
+          <div>
+            <p class="app-title">Open the Dunkey app</p>
+            <p class="app-hint">Your cards wait in Library › Flashcards.</p>
+          </div>
+        </div>
+
+        <button class="button button-ghost" id="sign-out" type="button">Sign out</button>
+      </section>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>

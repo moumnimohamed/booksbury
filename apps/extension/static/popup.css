@@ -1,0 +1,482 @@
+/* Dunkey look (DESIGN.md at the repo root): one hard yellow on neutrals. */
+
+@font-face {
+  font-family: Nunito;
+  font-weight: 500;
+  font-display: swap;
+  src: url('fonts/nunito-500.woff2') format('woff2');
+}
+@font-face {
+  font-family: Nunito;
+  font-weight: 700;
+  font-display: swap;
+  src: url('fonts/nunito-700.woff2') format('woff2');
+}
+@font-face {
+  font-family: Nunito;
+  font-weight: 800;
+  font-display: swap;
+  src: url('fonts/nunito-800.woff2') format('woff2');
+}
+
+:root {
+  --surface-0: #ffffff;
+  --surface-100: #f5f4f1;
+  --surface-200: #e9e7e2;
+  --line: #e6e3dc;
+  --line-strong: #8c8270;
+  --ink: #1f1b14;
+  --ink-muted: #5b5345;
+  --ink-subtle: #746a59;
+  --sun-100: #fff8d9;
+  --sun-400: #ffcc00;
+  --sun-pressed: #e6b800;
+  --on-sun: #2a2000;
+  --success: #1d7048;
+  --danger: #b53d27;
+  --glass-tint-sun: rgba(255, 204, 0, 0.18);
+  --shadow-card: 0 1px 2px rgba(20, 18, 14, 0.06);
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-xl: 32px;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface-0: #121110;
+    --surface-100: #1c1b19;
+    --surface-200: #2a2825;
+    --line: #34312c;
+    --line-strong: #857b69;
+    --ink: #f6f1e6;
+    --ink-muted: #c7bead;
+    --ink-subtle: #a69d8b;
+    --sun-100: #2b2510;
+    --success: #5fd39a;
+    --danger: #ff9a85;
+    --glass-tint-sun: rgba(255, 204, 0, 0.14);
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--surface-0);
+  color: var(--ink);
+  font-family: Nunito, ui-rounded, 'SF Pro Rounded', 'Segoe UI', system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+  -webkit-font-smoothing: antialiased;
+}
+
+p,
+h1,
+h2,
+ol {
+  margin: 0;
+}
+
+.popup {
+  width: 360px;
+  padding: 16px;
+}
+
+/* popup.html?view=tab: the sign-in page opened when the toolbar popup cannot be. */
+body.is-tab {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background: var(--surface-100);
+}
+body.is-tab .popup {
+  background: var(--surface-0);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.view-loading {
+  min-height: 160px;
+  align-items: center;
+  justify-content: center;
+}
+
+.mascot-loading {
+  animation: nod 900ms ease-in-out infinite alternate;
+}
+
+@keyframes nod {
+  to {
+    transform: rotate(-6deg) translateY(-2px);
+  }
+}
+
+/* Signed out */
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding-top: 8px;
+}
+
+.bubble {
+  position: relative;
+  padding: 8px 16px;
+  border-radius: var(--radius-xl);
+  background: var(--glass-tint-sun);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 800;
+}
+.bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 12px;
+  height: 12px;
+  background: inherit;
+  transform: translateX(-50%) rotate(45deg);
+  border-radius: 2px;
+}
+
+.title {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.body {
+  color: var(--ink-muted);
+  text-align: center;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* Buttons */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+.button:focus-visible,
+.switch:focus-visible,
+.card-source a:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.button:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.button-primary {
+  width: 100%;
+  background: var(--sun-400);
+  color: var(--on-sun);
+}
+.button-primary:hover:not(:disabled) {
+  background: var(--sun-pressed);
+}
+
+.button-ghost {
+  min-height: 40px;
+  align-self: center;
+  background: transparent;
+  color: var(--ink-muted);
+  border-color: var(--line);
+}
+.button-ghost:hover:not(:disabled) {
+  background: var(--surface-100);
+  color: var(--ink);
+}
+
+.notice {
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--sun-100);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+}
+
+.error {
+  color: var(--danger);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Signed in */
+
+.profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.avatar {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-200);
+  color: var(--ink);
+  font-weight: 800;
+}
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profile-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.profile-name {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-email {
+  color: var(--ink-subtle);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mascot-corner {
+  flex: none;
+}
+
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: var(--surface-100);
+  cursor: pointer;
+}
+
+.setting-label {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+}
+
+/* The app's Switch: surface-200 track off, success track on, white thumb. */
+.switch {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 44px;
+  height: 26px;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--surface-200);
+  border: 1px solid var(--line);
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(20, 18, 14, 0.25);
+  transition: transform 150ms ease;
+}
+.switch:checked {
+  background: var(--success);
+  border-color: var(--success);
+}
+.switch:checked::after {
+  transform: translateX(18px);
+}
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.section-title {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 800;
+  color: var(--ink-muted);
+}
+
+.card-list {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.card {
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-0);
+  box-shadow: var(--shadow-card);
+}
+
+.card-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.card-source {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+  color: var(--ink-subtle);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+}
+.card-source-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card-source a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 2px;
+}
+.card-source a:hover {
+  color: var(--ink);
+}
+.card-time {
+  flex: none;
+}
+
+.card-skeleton {
+  height: 66px;
+  border-radius: var(--radius-md);
+  background: var(--surface-100);
+  animation: pulse 1s ease-in-out infinite alternate;
+}
+
+@keyframes pulse {
+  to {
+    opacity: 0.5;
+  }
+}
+
+.empty {
+  padding: 16px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-md);
+  color: var(--ink-muted);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.app-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.app-icon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--surface-100);
+  color: var(--ink);
+}
+
+.app-title {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 800;
+}
+
+.app-hint {
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

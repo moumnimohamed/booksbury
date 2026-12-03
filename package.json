@@ -10,6 +10,7 @@
     "@expo/ui": "~58.0.29",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/slider": "5.2.1",
+    "@react-native-google-signin/google-signin": "^17.0.0",
     "buffer": "^6.0.3",
     "expo": "~58.0.26",
     "expo-asset": "~58.0.21",
@@ -26,6 +27,7 @@
     "expo-keep-awake": "~58.0.4",
     "expo-linking": "~58.0.17",
     "expo-router": "~58.0.32",
+    "expo-secure-store": "~58.0.3",
     "expo-speech": "~58.0.4",
     "expo-splash-screen": "~58.0.14",
     "expo-status-bar": "~58.0.5",
@@ -37,6 +39,7 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.1",
+    "react-native-appwrite": "^3.5.2",
     "react-native-gesture-handler": "~3.3.0",
     "react-native-reanimated": "4.7.1",
     "react-native-safe-area-context": "~5.11.1",
@@ -45,6 +48,7 @@
     "react-native-url-polyfill": "^4.0.0",
     "react-native-web": "~0.21.4",
     "react-native-worklets": "0.13.0",
+    "sonner-native": "^0.27.0",
     "whisper.rn": "0.7.4",
     "youtubei.js": "^18.3.0",
     "zustand": "^5.1.0"
@@ -53,6 +57,7 @@
     "@types/react": "~19.3.0",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
+    "node-appwrite": "^32.6.0",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -63,7 +68,8 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"tests/*.test.mjs\"",
-    "icons": "node scripts/generate-app-icons.mjs"
+    "icons": "node scripts/generate-app-icons.mjs",
+    "appwrite:setup": "node --env-file-if-exists=.env.local scripts/setup-appwrite.mjs"
   },
   "private": true
 }

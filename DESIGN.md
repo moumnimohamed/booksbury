@@ -78,7 +78,7 @@ Rounded 24px line icons, 2 to 2.2px stroke, round caps and joins, current text c
 
 - Final app name and mascot name (working name: Dunkey).
 - Final mascot illustration: the SVG in the app is a placeholder brief.
-- AI image provider and daily quota. The style is decided: flat vector, like Dunkey (`src/utils/coverPrompt.ts`).
+- AI image provider and daily quota. The style is decided: a full-frame flat design vector scene, never a round badge (`src/utils/coverPrompt.ts`). The AIs and their order are set in Profile > Pictures.
 - Icon set to adopt (or commission).
 
 ---
@@ -288,6 +288,7 @@ Differences from the spec, on purpose:
 
 - iOS 26 and later keep Apple's native Liquid Glass tab bar and headers (`usesLiquidGlass`). The Dunkey glass tab bar with the yellow pill is used on Android and older iOS.
 - Android has no live blur: glass layers use the stronger fill there.
+- Toasts are drawn by the sonner-native package as white bordered cards at the top, not as glass. `info` is a calm notice, `error` is the only one in the danger colour.
 - "Define" and the daily image quota are not built: they need services that are still open decisions.
 - The selection bar sits above the player instead of floating over the selected words, because the native text selection does not report its position.
 - The reader keeps its text settings (size, spacing, margins, font, page colour).

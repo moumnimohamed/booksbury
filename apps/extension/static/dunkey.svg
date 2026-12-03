@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Dunkey the donkey">
+  <!-- Same shapes as the "happy" Dunkey of the app (src/components/mascot/Dunkey.tsx, scripts/generate-app-icons.mjs). -->
+  <g transform="rotate(-12 42 46)">
+    <ellipse cx="42" cy="24" rx="9" ry="24" fill="#9a958c"/>
+    <ellipse cx="42" cy="26" rx="4.5" ry="16" fill="#e7c9b5"/>
+  </g>
+  <g transform="rotate(12 78 46)">
+    <ellipse cx="78" cy="24" rx="9" ry="24" fill="#9a958c"/>
+    <ellipse cx="78" cy="26" rx="4.5" ry="16" fill="#e7c9b5"/>
+  </g>
+  <ellipse cx="60" cy="68" rx="31" ry="36" fill="#9a958c"/>
+  <ellipse cx="60" cy="90" rx="25" ry="19" fill="#f3e9d2"/>
+  <circle cx="52" cy="87" r="2.4" fill="#7f7a71"/>
+  <circle cx="68" cy="87" r="2.4" fill="#7f7a71"/>
+  <polygon points="47,36 51,17 69,17 73,36" fill="#ffcc00" stroke="#1f1b14" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M60 17 L75 23" stroke="#1f1b14" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="76" cy="25" r="2.6" fill="#1f1b14"/>
+  <ellipse cx="47" cy="62" rx="6" ry="6.5" fill="#ffffff"/>
+  <ellipse cx="73" cy="62" rx="6" ry="6.5" fill="#ffffff"/>
+  <circle cx="47.5" cy="62.5" r="3.4" fill="#1f1b14"/>
+  <circle cx="73.5" cy="62.5" r="3.4" fill="#1f1b14"/>
+  <path d="M50 95 Q60 104 70 95" fill="none" stroke="#1f1b14" stroke-width="2.4" stroke-linecap="round"/>
+</svg>

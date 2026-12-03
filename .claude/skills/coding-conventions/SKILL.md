@@ -67,7 +67,10 @@ The mascot (`src/components/mascot/Dunkey.tsx`) and the rewards (`src/components
   translation (google-translate-api-x).
 - Screens and components call stores and hooks, not `fetch` directly.
 - Async work shows a loading state (a `Spinner`, `ButtonSpinner`) and surfaces failures
-  (inline error text or `showToast()` from `src/store/toastStore.ts`), never silently. A
+  (a toast, or inline text next to a form field), never silently. Toasts come from
+  `sonner-native`: `toast.success(...)` when something worked, `toast.info(...)` for a calm
+  notice, `toast.error(...)` for a real failure, each with a short title and an optional
+  `description`. They work from screens, stores and services. `ToastHost` styles them. A
   service wait (the image queue) is a calm neutral notice, not an error.
 
 ---
