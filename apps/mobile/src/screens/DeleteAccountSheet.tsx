@@ -1,0 +1,130 @@
+import Trash2 from 'lucide-react-native/icons/trash-2';
+import { useState } from 'react';
+import { ScrollView } from 'react-native';
+import { toast } from 'sonner-native';
+
+import { Dunkey } from '@/components/mascot/Dunkey';
+import { Box } from '@/components/ui/Box';
+import { Button } from '@/components/ui/Button';
+import { Sheet } from '@/components/ui/Sheet';
+import { Text } from '@/components/ui/Text';
+import { TextField } from '@/components/ui/TextField';
+import { deleteAccount } from '@/services/appwrite/accountDeletion';
+import { isEmailSignatureValid } from '@/utils/accountForm';
+import { errorMessage } from '@/utils/errors';
+
+const DUNKEY_SIZE = 64;
+
+/** What goes with the account, said before anything is deleted. */
+const LOST: readonly string[] = [
+  'Your account and your sign-in',
+  'Every flashcard and its picture, also the ones added from Chrome',
+  'Your progress, words gained, history and stats',
+  'Your weekly reminder',
+  'The books, audio and settings on this phone',
+];
+
+type DeleteAccountSheetProps = {
+  isOpen: boolean;
+  onClose: () => void;
+  /** The account's email: the learner types it again as a signature. */
+  email: string;
+  /** Called once the account is deleted in Appwrite: the phone is cleared there. */
+  onDeleted: () => Promise<void>;
+};
+
+/**
+ * The last step before deleting an account for good: what will be lost, and
+ * the learner's email typed again as a signature. "Delete forever" stays off
+ * until it matches. Nothing on the phone is cleared unless Appwrite deleted
+ * the account, so a failure can be tried again.
+ */
+export const DeleteAccountSheet = ({ isOpen, onClose, email, onDeleted }: DeleteAccountSheetProps) => {
+  const [typedEmail, setTypedEmail] = useState('');
+  const [isDeleting, setIsDeleting] = useState(false);
+  const isSigned = isEmailSignatureValid(typedEmail, email);
+
+  const handleClose = (): void => {
+    // The deletion runs on: closing now would hide whether it worked.
+    if (isDeleting) return;
+    setTypedEmail('');
+    onClose();
+  };
+
+  const handleDelete = async (): Promise<void> => {
+    if (!isSigned || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      await deleteAccount();
+    } catch (error) {
+      setIsDeleting(false);
+      toast.error('Account not deleted', { description: errorMessage(error, 'Check your connection and try again.') });
+      return;
+    }
+    await onDeleted();
+    setIsDeleting(false);
+    toast.success('Account deleted', { description: 'Everything is gone. Bslama!' });
+    onClose();
+  };
+
+  return (
+    <Sheet isOpen={isOpen} onClose={handleClose}>
+      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <Box px={4} pt={1} pb={4} gap={4}>
+          <Box row align="center" gap={3}>
+            <Dunkey mood="sleepy" size={DUNKEY_SIZE} />
+            <Box flex gap={1}>
+              <Text variant="title" accessibilityRole="header">
+                Delete your account?
+              </Text>
+              <Text color="danger" variant="label">
+                This cannot be undone.
+              </Text>
+            </Box>
+          </Box>
+
+          <Box gap={2}>
+            <Text variant="label" color="inkMuted">
+              You will lose
+            </Text>
+            {LOST.map((line) => (
+              <Box key={line} row gap={2}>
+                <Text color="inkMuted">•</Text>
+                <Text flex>{line}</Text>
+              </Box>
+            ))}
+            <Text variant="caption" color="inkSubtle">
+              The covers you painted for the suggested books stay: every learner sees them.
+            </Text>
+          </Box>
+
+          <TextField
+            label={`Type ${email} to confirm`}
+            value={typedEmail}
+            onChangeText={setTypedEmail}
+            placeholder={email}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="off"
+            editable={!isDeleting}
+            accessibilityLabel={`Type your email, ${email}, to confirm`}
+          />
+
+          <Box gap={2}>
+            <Button
+              variant="ink"
+              full
+              icon={Trash2}
+              label="Delete forever"
+              loading={isDeleting}
+              disabled={!isSigned || isDeleting}
+              onPress={() => void handleDelete()}
+            />
+            <Button variant="ghost" full label="Cancel" disabled={isDeleting} onPress={handleClose} />
+          </Box>
+        </Box>
+      </ScrollView>
+    </Sheet>
+  );
+};

@@ -109,6 +109,32 @@ export const logInWithEmail = async (email: string, password: string): Promise<v
   }
 };
 
+/**
+ * Changes the account's email. Appwrite asks for the current password, so a
+ * phone left unlocked cannot hand the account to someone else.
+ */
+export const changeEmail = async (newEmail: string, password: string): Promise<void> => {
+  assertConfigured();
+  try {
+    setUser(toSignedInUser(await appwriteAccount.updateEmail({ email: newEmail.trim(), password })));
+  } catch (error) {
+    if (error instanceof AppwriteException && error.code === 401) throw new SignInError('Your password is wrong.');
+    if (error instanceof AppwriteException && error.code === 409) throw new SignInError('Another account already uses this email.');
+    throw toSignInError(error, 'The email was not changed. Try again.');
+  }
+};
+
+/** Changes the account's password, after checking the current one. */
+export const changePassword = async (currentPassword: string, newPassword: string): Promise<void> => {
+  assertConfigured();
+  try {
+    await appwriteAccount.updatePassword({ password: newPassword, oldPassword: currentPassword });
+  } catch (error) {
+    if (error instanceof AppwriteException && error.code === 401) throw new SignInError('Your current password is wrong.');
+    throw toSignInError(error, 'The password was not changed. Try again.');
+  }
+};
+
 /** Creates an account with an email and password, then logs in to it. */
 export const signUpWithEmail = async (name: string, email: string, password: string): Promise<void> => {
   assertConfigured();

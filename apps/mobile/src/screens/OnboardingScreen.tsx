@@ -18,10 +18,12 @@ import { Sheet } from '@/components/ui/Sheet';
 import { Text } from '@/components/ui/Text';
 import { GENRES } from '@/constants/categories';
 import { useTheme } from '@/hooks/useTheme';
+import { useLearnerName } from '@/hooks/useLearnerName';
 import { useAuthStore } from '@/store/authStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { warmUpSuggestionCovers } from '@/store/suggestionCoverStore';
 import { radius, space } from '@/theme/tokens';
+import { cheer } from '@/utils/learnerName';
 
 import { ConnectAiForm } from './ConnectAiForm';
 import { ConnectAiList } from './ConnectAiList';
@@ -76,6 +78,7 @@ export const OnboardingScreen = () => {
   const { edit } = useLocalSearchParams<{ edit?: string }>();
   const isEditing = edit === '1';
   const user = useAuthStore((state) => state.user);
+  const learnerName = useLearnerName();
   const openSignInSheet = useAuthStore((state) => state.openSignInSheet);
   const savedGenres = useSettingsStore((state) => state.favoriteGenres);
   const connectedAiCount = useSettingsStore((state) => state.connectedAiIds.length);
@@ -114,7 +117,7 @@ export const OnboardingScreen = () => {
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.welcome}>
           <Box align="center" gap={4}>
             <Dunkey mood="cheer" size={WELCOME_DUNKEY} />
-            <SpeechBubble text="Yalla! Lie back and learn." dunkeyAt="below" />
+            <SpeechBubble text={`${cheer('Yalla', learnerName)} Lie back and learn.`} dunkeyAt="below" />
           </Box>
           <Box gap={2}>
             <Text variant="display" align="center" accessibilityRole="header">
@@ -168,7 +171,7 @@ export const OnboardingScreen = () => {
           <Box row align="center" gap={3}>
             <Dunkey mood="happy" size={72} />
             <Box flex>
-              <SpeechBubble text="I paint your covers. Mzyan!" />
+              <SpeechBubble text={`I paint your covers. ${cheer('Mzyan', learnerName)}`} />
             </Box>
           </Box>
           <Text color="inkMuted">
@@ -199,7 +202,7 @@ export const OnboardingScreen = () => {
         <Box row align="center" gap={3}>
           <Dunkey mood={hasPickedGenres ? 'cheer' : 'happy'} />
           <Box flex>
-            <SpeechBubble text={hasPickedGenres ? 'Mzyan! Good taste.' : 'Yalla! Pick your genres.'} />
+            <SpeechBubble text={hasPickedGenres ? `${cheer('Mzyan', learnerName)} Good taste.` : `${cheer('Yalla', learnerName)} Pick your genres.`} />
           </Box>
         </Box>
         <Box row wrap gap={3}>

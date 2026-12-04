@@ -33,6 +33,12 @@ A book without a picture gets a cover drawn by the app: its title in `headline` 
 - The colours are fixed in both themes, like the reader pages. The text is `coverText`: the title at 7:1 or better and the author at 4.5:1 or better on every stop (`apps/mobile/tests/coverGradient.test.mjs`).
 - Gradients stay on these covers only. Cards, buttons and screens keep flat colours.
 
+## Swipe review and progress
+
+- While a card is dragged, a stamp fades in. Right: "Remember" in `sun400` with `onSun` text, the one yellow element of the screen, because remembering is a reward. Left: "Not yet" in `ink` with `onInk` text. Never `danger`: missing a word is not an error, and Dunkey never shames.
+- Under the deck, two round buttons do the same as a swipe: "Not yet" neutral, "Remember" ink.
+- Progress charts follow the rule of the rewards. New words known are yellow bars (`sun400`), and the words still to remember are an ink line with a faint ink area under it. Axes and rules are `line`, axis text is `caption` in `inkMuted`.
+
 ## Glassmorphism, kept quiet
 
 Glass is only for the layers that float: tab bar, audio player, the selection popover and menus. Build it from `glass-fill` + `blur-glass` + a 1px `glass-stroke` + `shadow-glass`. Over pictures use `glass-fill-strong`. Never put card content on glass.

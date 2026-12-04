@@ -15,6 +15,7 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Sheet } from '@/components/ui/Sheet';
 import { Text } from '@/components/ui/Text';
 import { TextField } from '@/components/ui/TextField';
+import { currentLearnerName } from '@/hooks/useLearnerName';
 import { isGoogleSignInAvailable, logInWithEmail, signInWithGoogle, signUpWithEmail } from '@/services/appwrite/authService';
 import { useAuthStore } from '@/store/authStore';
 import { space } from '@/theme/tokens';
@@ -63,9 +64,10 @@ export const SignInSheet = () => {
 
   /** Closes the sheet, greets the learner and carries on with what they started. */
   const finishSignIn = (): void => {
-    const { pendingAction, user } = useAuthStore.getState();
+    const { pendingAction } = useAuthStore.getState();
     handleClose();
-    toast.success(user?.name ? `Salam ${user.name}!` : 'Signed in', { description: 'Your cards are saved to your account.' });
+    const name = currentLearnerName();
+    toast.success(name ? `Salam ${name}!` : 'Signed in', { description: 'Your cards are saved to your account.' });
     pendingAction?.();
   };
 

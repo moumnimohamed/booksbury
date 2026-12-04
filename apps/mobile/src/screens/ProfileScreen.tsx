@@ -2,7 +2,10 @@ import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import type { LucideIcon } from 'lucide-react-native';
 import AlignLeft from 'lucide-react-native/icons/align-left';
+import Award from 'lucide-react-native/icons/award';
+import Bell from 'lucide-react-native/icons/bell';
 import Bookmark from 'lucide-react-native/icons/bookmark';
+import ChartColumn from 'lucide-react-native/icons/chart-column';
 import ChevronLeft from 'lucide-react-native/icons/chevron-left';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import Gauge from 'lucide-react-native/icons/gauge';
@@ -18,6 +21,7 @@ import RotateCcw from 'lucide-react-native/icons/rotate-ccw';
 import RotateCw from 'lucide-react-native/icons/rotate-cw';
 import Smile from 'lucide-react-native/icons/smile';
 import Trash2 from 'lucide-react-native/icons/trash-2';
+import UserCog from 'lucide-react-native/icons/user-cog';
 import UserRound from 'lucide-react-native/icons/user-round';
 import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
@@ -41,33 +45,28 @@ import { Text } from '@/components/ui/Text';
 import { TextField } from '@/components/ui/TextField';
 import { useAudience } from '@/hooks/useAudience';
 import { useBottomSpace } from '@/hooks/useBottomSpace';
+import { useLearnerName } from '@/hooks/useLearnerName';
 import { useRewards } from '@/hooks/useRewards';
-import { audioSourceService } from '@/services/audio/audioSourceService';
-import { playerService } from '@/services/audio/playerService';
-import { removeAllAiKeys } from '@/services/cover/connectedAis';
-import { coverService } from '@/services/cover/coverService';
 import { IMAGE_PROVIDERS } from '@/services/cover/imageProviders';
 import { signOut } from '@/services/appwrite/authService';
-import { clearNamespace } from '@/services/storage/keyValueStore';
-import { transcriptService } from '@/services/transcript/transcriptService';
+import { clearLocalData } from '@/services/storage/localData';
 import { languageName } from '@/services/translation/translationService';
-import { youtubeService } from '@/services/youtube/youtubeService';
 import { useAuthStore } from '@/store/authStore';
 import { useFlashcardStore } from '@/store/flashcardStore';
+import { useLearningStore } from '@/store/learningStore';
 import { useLibraryStore } from '@/store/libraryStore';
-import { useProgressStore } from '@/store/progressStore';
-import { useRewardStore } from '@/store/rewardStore';
 import { APP_THEMES, useSettingsStore, type AppThemeName } from '@/store/settingsStore';
-import { useSuggestionCoverStore } from '@/store/suggestionCoverStore';
-import { useTranscriptStore } from '@/store/transcriptStore';
 import { sizes, space } from '@/theme/tokens';
 import { confirmDestructive } from '@/utils/confirm';
 import { errorMessage } from '@/utils/errors';
 import { orderByIds } from '@/utils/imageProviderChain';
+import { cheer } from '@/utils/learnerName';
+import { reminderLabel } from '@/utils/reminder';
 
 import { ConnectAiForm } from './ConnectAiForm';
 import { ConnectAiList } from './ConnectAiList';
 import { ImageProviderOrderSheet } from './ImageProviderOrderSheet';
+import { ReminderSheet } from './ReminderSheet';
 import { SettingChoiceSheet, type SettingChoiceKey } from './SettingChoiceSheet';
 
 const styles = StyleSheet.create({
@@ -90,7 +89,7 @@ type ProfileMood = Exclude<DunkeyMood, 'cheer'>;
 /** What Dunkey says in Kids mode. He never blames a missed day. */
 const DUNKEY_LINES: Record<ProfileMood, string> = {
   sleepy: 'I missed you yesterday.',
-  happy: 'Mzyan! Nice one today.',
+  happy: 'Nice one today.',
   chill: 'Relax. Just listen.',
 };
 
@@ -164,11 +163,14 @@ export const ProfileScreen = () => {
   const settings = useSettingsStore();
   const bookCount = useLibraryStore((state) => state.order.length);
   const user = useAuthStore((state) => state.user);
+  const learnerName = useLearnerName();
   const openSignInSheet = useAuthStore((state) => state.openSignInSheet);
   const [openChoice, setOpenChoice] = useState<SettingChoiceKey | null>(null);
   const [isNameSheetOpen, setIsNameSheetOpen] = useState(false);
   const [learnerNameDraft, setLearnerNameDraft] = useState('');
   const [isOrderSheetOpen, setIsOrderSheetOpen] = useState(false);
+  const [isReminderSheetOpen, setIsReminderSheetOpen] = useState(false);
+  const reminder = useLearningStore((state) => state.reminder);
   const [isConnectSheetOpen, setIsConnectSheetOpen] = useState(false);
   const [connectingAiId, setConnectingAiId] = useState<string | null>(null);
   const firstImageProvider = orderByIds(IMAGE_PROVIDERS, settings.imageProviderOrder)[0];
@@ -181,7 +183,7 @@ export const ProfileScreen = () => {
   const mood = dunkeyMood();
 
   const handleOpenNameSheet = (): void => {
-    setLearnerNameDraft(settings.learnerName);
+    setLearnerNameDraft(settings.learnerName || (learnerName ?? ''));
     setIsNameSheetOpen(true);
   };
   const handleCloseNameSheet = (): void => setIsNameSheetOpen(false);
@@ -207,42 +209,24 @@ export const ProfileScreen = () => {
     });
     if (!isConfirmed) return;
     try {
+      // Swipes still waiting are sent while the session is open.
+      await useLearningStore.getState().flush();
       await signOut();
-      // The cards belong to the account: the next person on this phone starts empty.
+      // The cards and their progress belong to the account: the next person on this phone starts empty.
       useFlashcardStore.getState().clear();
+      useLearningStore.getState().clear();
     } catch (error) {
       toast.error('Not signed out', { description: errorMessage(error, 'Try again.') });
     }
   };
 
-  const clearData = async (): Promise<void> => {
-    await playerService.stop();
-    if (useAuthStore.getState().user) await signOut().catch(() => null);
-    Object.values(useLibraryStore.getState().books).forEach((book) => {
-      audioSourceService.discard(book.audioSource);
-      coverService.discard(book.cover);
-    });
-    useFlashcardStore.getState().clear();
-    useRewardStore.getState().clear();
-    transcriptService.clear();
-    useTranscriptStore.setState({ transcripts: {}, transcriptErrors: {} });
-    youtubeService.clearCache();
-    useLibraryStore.getState().clear();
-    useProgressStore.getState().clear();
-    useSuggestionCoverStore.getState().clear();
-    await removeAllAiKeys();
-    settings.reset();
-    await clearNamespace();
-  };
-
   const handleConfirmClear = async (): Promise<void> => {
     const isConfirmed = await confirmDestructive({
-      title: 'Delete everything?',
-      message:
-        'Books, audio files, text, flashcards, covers, progress, XP, your streak, settings and the keys of your connected AIs are removed from this device, and you are signed out. The flashcards in your account are kept.',
+      title: 'Delete the data on this phone?',
+      message: 'Books, audio files, text, flashcards, covers, progress, XP, your streak, settings and the keys of your connected AIs are removed from this phone.',
       confirmLabel: 'Delete',
     });
-    if (isConfirmed) await clearData();
+    if (isConfirmed) await clearLocalData();
   };
 
   return (
@@ -259,17 +243,17 @@ export const ProfileScreen = () => {
           <Box row align="center" gap={4}>
             <Dunkey mood={mood} />
             <Box flex gap={2}>
-              {isKids && <SpeechBubble text={DUNKEY_LINES[mood]} />}
+              {isKids && <SpeechBubble text={mood === 'happy' ? `${cheer('Mzyan', learnerName)} ${DUNKEY_LINES.happy}` : DUNKEY_LINES[mood]} />}
               <Tap
                 row
                 align="center"
                 gap={2}
                 hitSlop={space[3]}
                 onPress={handleOpenNameSheet}
-                accessibilityLabel={settings.learnerName ? `Your name, ${settings.learnerName}` : 'Add your name'}
+                accessibilityLabel={learnerName ? `Your name, ${learnerName}` : 'Add your name'}
                 accessibilityHint="Opens a field to change it">
-                <Text variant="headline" color={settings.learnerName ? 'ink' : 'inkMuted'} numberOfLines={1} style={styles.learnerName}>
-                  {settings.learnerName || 'Your name'}
+                <Text variant="headline" color={learnerName ? 'ink' : 'inkMuted'} numberOfLines={1} style={styles.learnerName}>
+                  {learnerName ?? 'Your name'}
                 </Text>
                 <Icon as={Pencil} size={16} color="inkSubtle" />
               </Tap>
@@ -345,6 +329,19 @@ export const ProfileScreen = () => {
           />
         </SettingsGroup>
 
+        <SettingsGroup title="Learning">
+          <SettingsRow icon={ChartColumn} title="Progress" onPress={() => router.push('/stats')} />
+          <Divider inset={ROW_TEXT_INSET} />
+          <SettingsRow icon={Award} title="Words gained" onPress={() => router.push('/words-gained')} />
+          <Divider inset={ROW_TEXT_INSET} />
+          <SettingsRow
+            icon={Bell}
+            title="Weekly reminder"
+            value={reminder.isEnabled ? reminderLabel(reminder.weekday, reminder.time) : 'Off'}
+            onPress={() => setIsReminderSheetOpen(true)}
+          />
+        </SettingsGroup>
+
         <SettingsGroup title="Pictures">
           <SettingsRow
             icon={ListOrdered}
@@ -363,8 +360,14 @@ export const ProfileScreen = () => {
 
         <SettingsGroup title="This device">
           <SettingsRow icon={Bookmark} title="Books" value={String(bookCount)} />
-          <Divider inset={ROW_TEXT_INSET} />
-          <SettingsRow icon={Trash2} title="Delete all data" isDanger onPress={() => void handleConfirmClear()} />
+        </SettingsGroup>
+
+        <SettingsGroup title="Manage account">
+          {user ? (
+            <SettingsRow icon={UserCog} title="Email, password and profile" onPress={() => router.push('/account')} />
+          ) : (
+            <SettingsRow icon={Trash2} title="Delete data on this phone" isDanger onPress={() => void handleConfirmClear()} />
+          )}
         </SettingsGroup>
 
         <Text variant="caption" color="inkSubtle" align="center">
@@ -392,6 +395,9 @@ export const ProfileScreen = () => {
           <Button variant="primary" full label="Save" onPress={handleSaveName} />
         </Box>
       </Sheet>
+
+      {/* Mounted only while open, so it starts from the saved reminder each time. */}
+      {isReminderSheetOpen && <ReminderSheet isOpen onClose={() => setIsReminderSheetOpen(false)} />}
 
       <Sheet isOpen={isOrderSheetOpen} onClose={() => setIsOrderSheetOpen(false)}>
         <ImageProviderOrderSheet />

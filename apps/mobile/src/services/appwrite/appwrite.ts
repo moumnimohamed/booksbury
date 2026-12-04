@@ -1,4 +1,4 @@
-import { Account, Client, Storage, TablesDB } from 'react-native-appwrite';
+import { Account, Client, Functions, Storage, TablesDB } from 'react-native-appwrite';
 
 /**
  * The Appwrite project of Dunkey, read once from `.env.local` (see
@@ -22,3 +22,4 @@ if (isAppwriteConfigured) {
 export const appwriteAccount = new Account(appwriteClient);
 export const appwriteTables = new TablesDB(appwriteClient);
 export const appwriteStorage = new Storage(appwriteClient);
+export const appwriteFunctions = new Functions(appwriteClient);

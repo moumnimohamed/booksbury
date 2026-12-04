@@ -105,6 +105,17 @@ const listAllCards = async (): Promise<CardRow[]> => {
 };
 
 /**
+ * Deletes every card of the signed-in account and its picture, read from
+ * Appwrite so cards added in Chrome or on another phone go too. Used when the
+ * account is deleted: only the owner's session can find exactly their rows.
+ */
+export const deleteAllCards = async (): Promise<void> => {
+  for (const row of await listAllCards()) {
+    await deleteCard({ id: row.$id, image: row.imageFileId ? { url: '', fileName: null, seed: 0, remoteFileId: row.imageFileId } : null });
+  }
+};
+
+/**
  * The first time an account signs in on this phone, the cards made on the
  * phone before (without an account) are uploaded. After that, Appwrite alone
  * decides which cards exist: a card deleted on another device stays deleted.

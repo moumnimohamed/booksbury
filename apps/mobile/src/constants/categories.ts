@@ -10,6 +10,12 @@ export type Genre = {
    * order. `query` is then unused.
    */
   famousTitles?: readonly string[];
+  /**
+   * For a genre of chosen public-domain books: each title is searched in the
+   * public-domain channels and its first result is kept, in this order.
+   * `query` is then unused.
+   */
+  openTitles?: readonly string[];
 };
 
 export const GENRES: readonly Genre[] = [
@@ -24,6 +30,37 @@ export const GENRES: readonly Genre[] = [
   { key: 'scifi', label: 'Sci-fi', query: 'science fiction' },
   { key: 'children', label: 'Children', query: 'children' },
   { key: 'philosophy', label: 'Philosophy', query: 'philosophy' },
+  {
+    key: 'autobiography',
+    label: 'Autobiography',
+    query: 'autobiography',
+    // Famous life stories in the public domain, from the open channels.
+    openTitles: [
+      'Autobiography of Benjamin Franklin',
+      'Narrative of the Life of Frederick Douglass',
+      'The Story of My Life Helen Keller',
+      'Up From Slavery Booker T. Washington',
+      "Mark Twain's Autobiography",
+      'Autobiography of a Yogi',
+      'Confessions of Saint Augustine',
+    ],
+  },
+  {
+    key: 'arabic',
+    label: 'Arabic',
+    query: 'arabic',
+    // Public-domain books from the open channels, read in Arabic first. LibriVox
+    // has one book read in Arabic (Kalila wa Dimna): English readings of Arab
+    // authors fill the rest of the shelf.
+    openTitles: [
+      'كليلة ودمنة Kalila wa dimna',
+      'Kahlil Gibran The Prophet',
+      'The Travels of Ibn Batuta',
+      'Ibn Tufail The Improvement of Human Reason',
+      'The Arabian Nights Entertainments Andrew Lang',
+      'Kahlil Gibran The Madman',
+    ],
+  },
   {
     key: 'palestine',
     label: 'Palestine',

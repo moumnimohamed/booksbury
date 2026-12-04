@@ -1,104 +1,147 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import Check from 'lucide-react-native/icons/check';
+import X from 'lucide-react-native/icons/x';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { StyleSheet, View } from 'react-native';
 
-import { RatingRow } from '@/components/flashcards/RatingRow';
-import { ReviewCard } from '@/components/flashcards/ReviewCard';
+import { NextCard, SwipeCard } from '@/components/flashcards/SwipeCard';
 import { Dunkey } from '@/components/mascot/Dunkey';
 import { SpeechBubble } from '@/components/mascot/SpeechBubble';
-import { XpChip } from '@/components/rewards/XpChip';
 import { Box } from '@/components/ui/Box';
 import { Button } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/IconButton';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { Screen } from '@/components/ui/Screen';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { Text } from '@/components/ui/Text';
 import { useAudience } from '@/hooks/useAudience';
 import { useGoBack } from '@/hooks/useGoBack';
+import { useLearnerName } from '@/hooks/useLearnerName';
+import { requireAccount, useAuthStore } from '@/store/authStore';
 import { useFlashcardStore } from '@/store/flashcardStore';
+import { newSessionId, useLearningStore } from '@/store/learningStore';
 import { useSpeechStore } from '@/store/speechStore';
-import { space } from '@/theme/tokens';
 import type { Flashcard } from '@/types/flashcard';
-import { allCardIdsOldestFirst, dueCardIds, type Rating } from '@/utils/srs';
+import { buildDeck, KNOWN_AFTER, type DeckMode, type SwipeResult } from '@/utils/learning';
+import { cheer } from '@/utils/learnerName';
+import { XP } from '@/utils/rewards';
+
+import { ReminderSheet } from './ReminderSheet';
 
 const styles = StyleSheet.create({
-  actions: { justifyContent: 'center' },
+  deck: { flex: 1 },
   stats: { alignSelf: 'stretch' },
 });
 
-/** How long the "+10 XP" chip stays before the next card comes: celebrations stay short. */
-const XP_CHIP_MS = 900;
-/** Dunkey next to the card in Kids mode, small enough to leave the card its room. */
+/** Dunkey next to the deck in Kids mode, small enough to leave the card its room. */
 const COACH_SIZE = 56;
+const BUTTON_SIZE = 64;
+
+type SessionResults = { remembered: number; notYet: number; gainedIds: string[] };
+
+type StatBoxProps = { value: string; label: string; isReward?: boolean };
+
+const StatBox = ({ value, label, isReward = false }: StatBoxProps) => (
+  <Box flex center p={4} bg="surface100" radius="lg">
+    <Text variant="title" color={isReward ? 'sunText' : 'ink'}>
+      {value}
+    </Text>
+    <Text variant="caption" color="inkMuted" align="center">
+      {label}
+    </Text>
+  </Box>
+);
 
 /**
- * Review the flashcards that are due, one at a time: tap to flip, then rate
- * Again, Hard, Good or Easy. Each rating schedules the card and earns XP. A
- * card rated Again comes back at the end of the session. Opens as a
- * full-screen page that slides up.
+ * The swipe review: one card at a time, right for "I remember", left for
+ * "not yet", or the two buttons. Each card shows once per session. Three
+ * sessions in a row remembered make a word known: it leaves the deck and joins
+ * the words gained. `?deck=weekly` opens only the words to review (the weekly
+ * reminder's link). Opens as a full-screen page that slides up.
  */
 export const StudyScreen = () => {
+  const router = useRouter();
   const goBack = useGoBack();
-  const { isKids, touch } = useAudience();
+  const { isKids } = useAudience();
+  const { deck: deckParam } = useLocalSearchParams<{ deck?: string }>();
+  const deckMode: DeckMode = deckParam === 'weekly' ? 'weekly' : 'all';
+  const isSignedIn = useAuthStore((state) => !!state.user);
+  const learnerName = useLearnerName();
   const cards = useFlashcardStore((state) => state.cards);
+  const progress = useLearningStore((state) => state.progress);
+  const isReminderPromptShown = useLearningStore((state) => state.reminder.isPromptShown);
+  const swipe = useLearningStore((state) => state.swipe);
+  const swipeCardRef = useRef<ComponentRef<typeof SwipeCard>>(null);
 
   // Closing the review stops a sentence being read.
   useEffect(() => () => useSpeechStore.getState().stop(), []);
 
-  // The due cards are picked when the session starts, so ratings do not reshuffle it.
-  const [sessionQueue, setSessionQueue] = useState<string[]>(() => dueCardIds(cards, Date.now()));
+  // Picked once when the session starts, so swipes do not reshuffle it.
+  const [sessionId] = useState(newSessionId);
+  const [sessionDeck] = useState<string[]>(() => buildDeck(cards, progress, deckMode));
   const [sessionIndex, setSessionIndex] = useState(0);
-  const [sessionXp, setSessionXp] = useState(0);
   const [isCardFlipped, setIsCardFlipped] = useState(false);
-  const [xpBurst, setXpBurst] = useState<{ id: number; amount: number } | null>(null);
-
-  const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (advanceTimer.current) clearTimeout(advanceTimer.current);
-    },
-    [],
-  );
+  const [sessionResults, setSessionResults] = useState<SessionResults>({ remembered: 0, notYet: 0, gainedIds: [] });
+  const [isReminderDismissed, setIsReminderDismissed] = useState(false);
 
   const cardsById = useMemo(() => new Map(cards.map((card) => [card.id, card])), [cards]);
-  const deck = sessionQueue.map((id) => cardsById.get(id)).filter((card): card is Flashcard => card !== undefined);
+  const deck = sessionDeck.map((id) => cardsById.get(id)).filter((card): card is Flashcard => card !== undefined);
   const current = deck[sessionIndex];
+  const next = deck[sessionIndex + 1];
+  const isSessionDone = deck.length > 0 && !current;
 
-  const handleFlip = (): void => setIsCardFlipped((isFlipped) => !isFlipped);
+  // The first finished session offers the weekly reminder, once.
+  const isReminderSheetOpen = isSessionDone && !isReminderPromptShown && !isReminderDismissed;
 
-  const handleRate = (rating: Rating): void => {
-    // The timer doubles as a lock: a second tap before the next card comes is ignored.
-    if (!current || advanceTimer.current) return;
+  const handleSwiped = (result: SwipeResult): void => {
+    if (!current) return;
     useSpeechStore.getState().stop();
-    const earnedXp = useFlashcardStore.getState().review(current.id, rating);
-    setSessionXp((xp) => xp + earnedXp);
-    if (rating === 'again') setSessionQueue((queue) => [...queue, current.id]);
-    setXpBurst({ id: sessionIndex, amount: earnedXp });
-    advanceTimer.current = setTimeout(() => {
-      advanceTimer.current = null;
-      setXpBurst(null);
-      setIsCardFlipped(false);
-      setSessionIndex((index) => index + 1);
-    }, XP_CHIP_MS);
-  };
-
-  const handleReviewAll = (): void => {
-    setSessionQueue(allCardIdsOldestFirst(cards));
-    setSessionIndex(0);
-    setSessionXp(0);
+    const change = swipe(current.id, result, sessionId);
+    setSessionResults((results) => ({
+      remembered: results.remembered + (result === 'right' ? 1 : 0),
+      notYet: results.notYet + (result === 'left' ? 1 : 0),
+      gainedIds: change?.event.becameKnown ? [...results.gainedIds, current.id] : results.gainedIds,
+    }));
     setIsCardFlipped(false);
+    setSessionIndex((index) => index + 1);
   };
 
-  const header = <ScreenHeader leading="collapse" title={current ? `${sessionIndex + 1} / ${deck.length}` : 'Review'} />;
+  const handleButton = (result: SwipeResult): void => swipeCardRef.current?.swipe(result);
+
+  const handleStudyAll = (): void => router.replace('/study');
+
+  const handleCloseReminderSheet = (): void => {
+    setIsReminderDismissed(true);
+    useLearningStore.getState().setReminder({ isPromptShown: true });
+  };
+
+  const headerTitle = (): string => {
+    if (current) return `${sessionIndex + 1} / ${deck.length}`;
+    return deckMode === 'weekly' ? 'Weekly review' : 'Study';
+  };
+  const header = <ScreenHeader leading="collapse" title={headerTitle()} />;
+
+  if (!isSignedIn) {
+    return (
+      <Screen header={header}>
+        <Box flex center gap={3} px={5}>
+          <Dunkey mood="chill" />
+          <Text variant="headline" align="center">
+            Log in to study
+          </Text>
+          <Text color="inkMuted" align="center">
+            What you remember is saved to your account, so you never start again.
+          </Text>
+          <Button variant="primary" label="Log in" onPress={() => requireAccount('Log in to study. Your progress is saved to your account.', () => undefined)} />
+        </Box>
+      </Screen>
+    );
+  }
 
   if (cards.length === 0) {
     return (
       <Screen header={header}>
         <Box flex center gap={3} px={5}>
-          {isKids && (
-            <Box>
-              <SpeechBubble text="Catch a word first." dunkeyAt="below" />
-            </Box>
-          )}
           <Dunkey mood="chill" />
           <Text variant="headline" align="center">
             No flashcards yet
@@ -112,55 +155,58 @@ export const StudyScreen = () => {
   }
 
   if (deck.length === 0) {
+    const isWeekly = deckMode === 'weekly';
     return (
       <Screen header={header}>
         <Box flex center gap={3} px={5}>
-          {isKids && (
-            <Box>
-              <SpeechBubble text="Nothing to do. Mzyan!" dunkeyAt="below" />
-            </Box>
-          )}
-          <Dunkey mood="chill" />
+          <Dunkey mood="cheer" />
           <Text variant="headline" align="center">
-            Nothing due right now
+            {isWeekly ? 'Nothing to review this week' : 'You know every card'}
           </Text>
           <Text color="inkMuted" align="center">
-            Your cards come back when it is time. You can still go through all of them.
+            {isWeekly ? `Every word you missed is back on track. ${cheer('Mzyan', learnerName)}` : 'Catch new words while you listen, or look at the ones you gained.'}
           </Text>
-          <Button variant="neutral" label="Review all cards" onPress={handleReviewAll} />
+          {isWeekly ? (
+            <Button variant="neutral" label="Study all cards" onPress={handleStudyAll} />
+          ) : (
+            <Button variant="neutral" label="Words gained" onPress={() => router.replace('/words-gained')} />
+          )}
         </Box>
       </Screen>
     );
   }
 
   if (!current) {
-    // A card rated Again sits twice in the queue.
-    const reviewedCount = new Set(sessionQueue).size;
+    const swiped = sessionResults.remembered + sessionResults.notYet;
+    const gained = sessionResults.gainedIds.map((id) => cardsById.get(id)?.text).filter((text): text is string => !!text);
     return (
       <Screen header={header}>
         <Box flex center gap={5} px={5}>
           <Dunkey mood="cheer" />
           <Text variant="display" align="center">
-            Mzyan!
+            {cheer('Mzyan', learnerName)}
           </Text>
           <Box row gap={3} style={styles.stats}>
-            <Box flex center p={4} bg="surface100" radius="lg">
-              <Text variant="title">{reviewedCount}</Text>
-              <Text variant="caption" color="inkMuted">
-                {reviewedCount === 1 ? 'card reviewed' : 'cards reviewed'}
-              </Text>
-            </Box>
-            <Box flex center p={4} bg="surface100" radius="lg">
-              <Text variant="title" color="sunText">
-                +{sessionXp}
-              </Text>
-              <Text variant="caption" color="inkMuted">
-                XP earned
-              </Text>
-            </Box>
+            <StatBox value={String(sessionResults.remembered)} label="remembered" />
+            <StatBox value={String(sessionResults.notYet)} label="not yet" />
+            <StatBox value={`+${swiped * XP.review}`} label="XP earned" isReward />
           </Box>
-          <Button variant="primary" full label="Done" onPress={goBack} />
+          {gained.length > 0 && (
+            <Box gap={1} align="center">
+              <Text variant="label" color="inkMuted">
+                {gained.length === 1 ? 'Word gained' : `${gained.length} words gained`}
+              </Text>
+              <Text variant="headline" align="center" numberOfLines={3}>
+                {gained.join(' · ')}
+              </Text>
+            </Box>
+          )}
+          <Box gap={2} style={styles.stats}>
+            <Button variant="primary" full label="Done" onPress={goBack} />
+            <Button variant="ghost" full label="See my progress" onPress={() => router.replace('/stats')} />
+          </Box>
         </Box>
+        <ReminderSheet isOpen={isReminderSheetOpen} onClose={handleCloseReminderSheet} isFirstTime />
       </Screen>
     );
   }
@@ -169,25 +215,41 @@ export const StudyScreen = () => {
     <Screen header={header}>
       <Box flex gap={4} px={4} pb={4}>
         <ProgressBar value={sessionIndex / deck.length} accessibilityLabel={`Card ${sessionIndex + 1} of ${deck.length}`} />
-        <ReviewCard
-          // A new key gives each card a fresh front, also when the same card comes back after Again.
-          key={`${current.id}-${sessionIndex}`}
-          card={current}
-          isFlipped={isCardFlipped}
-          onFlip={handleFlip}
-        />
+        <View style={styles.deck}>
+          {!!next && <NextCard key={next.id} card={next} />}
+          <SwipeCard
+            // A new key per card: each one starts centred, front side up.
+            key={current.id}
+            ref={swipeCardRef}
+            card={current}
+            isFlipped={isCardFlipped}
+            onFlip={() => setIsCardFlipped((isFlipped) => !isFlipped)}
+            onSwiped={handleSwiped}
+          />
+        </View>
         {isKids && (
           <Box row align="center" gap={2}>
             <Dunkey mood="happy" size={COACH_SIZE} />
-            <SpeechBubble text={isCardFlipped ? 'How did it go?' : 'Guess first. Yalla!'} />
+            <SpeechBubble text={`Swipe right if you remember it. ${cheer('Yalla', learnerName)}`} />
           </Box>
         )}
-        {/* The answer is shown before the ratings: rating a card you did not check teaches nothing. */}
-        <Box style={[styles.actions, { minHeight: touch + space[2] }]}>
-          {!!xpBurst && <XpChip key={xpBurst.id} amount={xpBurst.amount} />}
-          {!xpBurst && isCardFlipped && <RatingRow intervalDays={current.intervalDays ?? 0} onRate={handleRate} />}
-          {!xpBurst && !isCardFlipped && <Button variant="neutral" full label="Show answer" onPress={handleFlip} />}
+        <Box row align="center" justify="center" gap={6}>
+          <Box align="center" gap={1}>
+            <IconButton icon={X} variant="neutral" size={BUTTON_SIZE} onPress={() => handleButton('left')} accessibilityLabel="Not yet" />
+            <Text variant="caption" color="inkMuted">
+              Not yet
+            </Text>
+          </Box>
+          <Box align="center" gap={1}>
+            <IconButton icon={Check} variant="ink" size={BUTTON_SIZE} onPress={() => handleButton('right')} accessibilityLabel="I remember" />
+            <Text variant="caption" color="inkMuted">
+              Remember
+            </Text>
+          </Box>
         </Box>
+        <Text variant="caption" color="inkSubtle" align="center">
+          {`Remember a word in ${KNOWN_AFTER} sessions in a row and it is yours.`}
+        </Text>
       </Box>
     </Screen>
   );

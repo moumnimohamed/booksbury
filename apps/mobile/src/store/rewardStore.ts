@@ -4,7 +4,9 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { toast } from 'sonner-native';
 
 import { storageKey } from '@/services/storage/keyValueStore';
+import { currentLearnerName } from '@/hooks/useLearnerName';
 import { XP, dayKey, levelFor, recordActivity, type RewardKind, type Streak } from '@/utils/rewards';
+import { cheer } from '@/utils/learnerName';
 
 /** Finished chapters remembered so each one pays once. Old ones drop off the end. */
 const MAX_REWARDED_CHAPTERS = 500;
@@ -37,7 +39,7 @@ export const useRewardStore = create<RewardState & RewardActions>()(
         set({ totalXp: nextXp, ...recordActivity({ streakDays, lastActiveDay }, dayKey(Date.now())) });
 
         const reached = levelFor(nextXp);
-        if (reached.level > levelFor(totalXp).level) toast.success(`Level ${reached.level}: ${reached.title}`, { description: 'Mzyan!' });
+        if (reached.level > levelFor(totalXp).level) toast.success(`Level ${reached.level}: ${reached.title}`, { description: cheer('Mzyan', currentLearnerName()) });
         return XP[kind];
       },
 

@@ -1,10 +1,13 @@
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { toast } from 'sonner-native';
 
 import { restoreSession } from '@/services/appwrite/authService';
 import { uploadPhoneCardsOnce, watchCards } from '@/services/appwrite/flashcardSync';
+import { fetchAllProgress, fetchSettings } from '@/services/appwrite/learningSync';
 import { useAuthStore } from '@/store/authStore';
 import { useFlashcardStore } from '@/store/flashcardStore';
+import { useLearningStore } from '@/store/learningStore';
 import { warmUpSuggestionCovers } from '@/store/suggestionCoverStore';
 
 /**
@@ -43,9 +46,25 @@ export const useAccountSync = (): void => {
     };
     void start();
 
+    const syncLearning = async (): Promise<void> => {
+      try {
+        const [progress, settings] = await Promise.all([fetchAllProgress(uid), fetchSettings(uid)]);
+        if (isActive) useLearningStore.getState().mergeRemote(progress, settings);
+      } catch {
+        // Offline: the phone's progress stays, and the queue is sent when the network is back.
+        void useLearningStore.getState().flush();
+      }
+    };
+    void syncLearning();
+    // Swipes made offline are sent as soon as the app is used again.
+    const appStateSubscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void useLearningStore.getState().flush();
+    });
+
     return () => {
       isActive = false;
       unsubscribe?.();
+      appStateSubscription.remove();
     };
   }, [uid]);
 };

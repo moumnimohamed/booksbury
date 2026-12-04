@@ -73,6 +73,81 @@ export type RemoteFlashcard = {
   updatedAt: number;
 };
 
+/**
+ * Learning with swipes. A card without a progress row is `new`. Three right
+ * swipes in three sessions in a row make it `known` (apps/mobile/src/utils/learning.ts).
+ *
+ * card_progress  one row per card (row id = card id), owner only
+ * review_events  one row per swipe, append only (row id made on the phone, so a retry cannot duplicate it)
+ * daily_stats    one row per user and day (`<userId>_<YYYYMMDD>`), written by the review-stats function only
+ * user_settings  one row per user (row id = user id), the weekly reminder
+ */
+export const CARD_PROGRESS_TABLE_ID = 'card_progress';
+export const REVIEW_EVENTS_TABLE_ID = 'review_events';
+export const DAILY_STATS_TABLE_ID = 'daily_stats';
+export const USER_SETTINGS_TABLE_ID = 'user_settings';
+
+/** `new` is never stored: it is a card with no progress row yet. */
+export type CardStatus = 'new' | 'learning' | 'to_review' | 'known';
+export type StoredCardStatus = Exclude<CardStatus, 'new'>;
+export const STORED_CARD_STATUSES: readonly StoredCardStatus[] = ['learning', 'to_review', 'known'];
+
+/** right = "I remember", left = "not yet", reset = a known word sent back to learning. */
+export type ReviewResult = 'right' | 'left' | 'reset';
+export const REVIEW_RESULTS: readonly ReviewResult[] = ['right', 'left', 'reset'];
+
+export type RemoteCardProgress = {
+  userId: string;
+  cardId: string;
+  status: StoredCardStatus;
+  /** Right swipes in a row, one per session at most. A left swipe resets it. */
+  correctStreak: number;
+  rightCount: number;
+  wrongCount: number;
+  /** The session of the last swipe, so one session counts once. */
+  lastSessionId: string | null;
+  lastReviewedAt: number | null;
+  /** When the card became known, or `null`. */
+  knownAt: number | null;
+  updatedAt: number;
+};
+
+export type RemoteReviewEvent = {
+  userId: string;
+  cardId: string;
+  result: ReviewResult;
+  sessionId: string;
+  statusAfter: StoredCardStatus;
+  becameKnown: boolean;
+  /** The learner's local day, `YYYY-MM-DD`, so the stats follow their timezone. */
+  day: string;
+  createdAt: number;
+};
+
+export type RemoteDailyStats = {
+  userId: string;
+  day: string;
+  reviewed: number;
+  remembered: number;
+  forgotten: number;
+  becameKnown: number;
+  /** Cards learning or to review after the day's last swipe. */
+  toRememberAtEnd: number;
+};
+
+export type RemoteUserSettings = {
+  reminderEnabled: boolean;
+  /** 1 = Monday ... 7 = Sunday. */
+  reminderWeekday: number;
+  /** `HH:MM`, 24-hour. */
+  reminderTime: string;
+  /** IANA time zone of the phone, like `Africa/Casablanca`. */
+  timezone: string;
+  /** The reminder popup was shown once, after the first finished session. */
+  reminderPromptShown: boolean;
+  updatedAt: number;
+};
+
 /** Longest card text accepted, in characters. The `text` column has the same size. */
 export const MAX_CARD_TEXT = 2000;
 /** Longest title or book title kept. */

@@ -1,6 +1,8 @@
 // Creates what Dunkey needs in an Appwrite project: the `dunkey` database, the
-// `flashcards` table with its columns and index, and the `card-images` bucket.
-// Safe to run again: what already exists is left as it is.
+// `flashcards` table with its columns and index, the `card-images` bucket, the
+// suggestion covers, and the learning tables (card progress, review events,
+// daily stats, user settings). Safe to run again: what already exists is left
+// as it is.
 //
 // Usage: put APPWRITE_API_KEY in apps/mobile/.env.local (ignored by git), then run
 // `npm run appwrite:setup` from the repo root. The endpoint and project id
@@ -10,12 +12,25 @@
 //
 // The ids and sizes mirror packages/shared/src/schema.ts.
 
-import { AppwriteException, Client, Compression, OrderBy, Permission, Role, Storage, TablesDB, TablesDBIndexType } from 'node-appwrite';
+import { execFileSync } from 'node:child_process';
+import { rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { AppwriteException, Client, Compression, Functions, OrderBy, Permission, ProjectKeyScopes, Role, Runtime, Storage, TablesDB, TablesDBIndexType } from 'node-appwrite';
+import { InputFile } from 'node-appwrite/file';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 const DATABASE_ID = 'dunkey';
 const FLASHCARDS_TABLE_ID = 'flashcards';
 const CARD_IMAGES_BUCKET_ID = 'card-images';
 const SUGGESTION_COVERS_TABLE_ID = 'suggestion_covers';
+const CARD_PROGRESS_TABLE_ID = 'card_progress';
+const REVIEW_EVENTS_TABLE_ID = 'review_events';
+const DAILY_STATS_TABLE_ID = 'daily_stats';
+const USER_SETTINGS_TABLE_ID = 'user_settings';
 const MAX_CARD_TEXT = 2000;
 const MAX_TITLE = 300;
 const MAX_URL = 2000;
@@ -198,6 +213,177 @@ try {
 } catch (error) {
   if (!isConflict(error)) throw error;
   console.log('= index by_video (already there)');
+}
+
+// ---------------------------------------------------------------- Learning
+// The swipe review (apps/mobile/src/utils/learning.ts). Each learner reads and
+// writes only their own rows: the tables let signed-in users create, and the
+// app gives each row read, update and delete permissions for its owner.
+
+/** Creates an index, or says it is already there. */
+const ensureIndex = async (tableId, key, type, columns, orders) => {
+  try {
+    await tables.createIndex({ databaseId: DATABASE_ID, tableId, key, type, columns, ...(orders && { orders }) });
+    console.log(`+ index ${tableId}.${key}`);
+  } catch (error) {
+    if (!isConflict(error)) throw error;
+    console.log(`= index ${tableId}.${key} (already there)`);
+  }
+};
+
+const ensureTable = (tableId, name, permissions) =>
+  ensure(
+    `table ${tableId}`,
+    () => tables.getTable({ databaseId: DATABASE_ID, tableId }),
+    () => tables.createTable({ databaseId: DATABASE_ID, tableId, name, permissions, rowSecurity: true }),
+  );
+
+const integer = (required = false) => (params) => tables.createIntegerColumn({ ...params, required, ...(required && { min: 0 }) });
+const boolean = (required = false) => (params) => tables.createBooleanColumn({ ...params, required });
+const enumOf = (elements, required = false) => (params) => tables.createEnumColumn({ ...params, elements, required });
+const STORED_STATUSES = ['learning', 'to_review', 'known'];
+
+await ensureTable(CARD_PROGRESS_TABLE_ID, 'Card progress', [Permission.create(Role.users())]);
+await ensureColumn(CARD_PROGRESS_TABLE_ID, 'userId', varchar(MAX_ID, true));
+await ensureColumn(CARD_PROGRESS_TABLE_ID, 'cardId', varchar(MAX_ID, true));
+await ensureColumn(CARD_PROGRESS_TABLE_ID, 'status', enumOf(STORED_STATUSES, true));
+await ensureColumn(CARD_PROGRESS_TABLE_ID, 'correctStreak', integer(true));
+await ensureColumn(CARD_PROGRESS_TABLE_ID, 'rightCount', integer(true));
+await ensureColumn(CARD_PROGRESS_TABLE_ID, 'wrongCount', integer(true));
+await ensureColumn(CARD_PROGRESS_TABLE_ID, 'lastSessionId', varchar(MAX_ID));
+await ensureColumn(CARD_PROGRESS_TABLE_ID, 'lastReviewedAt', bigint());
+await ensureColumn(CARD_PROGRESS_TABLE_ID, 'knownAt', bigint());
+await ensureColumn(CARD_PROGRESS_TABLE_ID, 'updatedAt', bigint(true));
+await waitForColumns(CARD_PROGRESS_TABLE_ID);
+// The review-stats function counts a learner's cards still to remember.
+await ensureIndex(CARD_PROGRESS_TABLE_ID, 'by_user_status', TablesDBIndexType.Key, ['userId', 'status']);
+await ensureIndex(CARD_PROGRESS_TABLE_ID, 'by_user_updated', TablesDBIndexType.Key, ['userId', 'updatedAt'], [OrderBy.Asc, OrderBy.Desc]);
+
+await ensureTable(REVIEW_EVENTS_TABLE_ID, 'Review events', [Permission.create(Role.users())]);
+await ensureColumn(REVIEW_EVENTS_TABLE_ID, 'userId', varchar(MAX_ID, true));
+await ensureColumn(REVIEW_EVENTS_TABLE_ID, 'cardId', varchar(MAX_ID, true));
+await ensureColumn(REVIEW_EVENTS_TABLE_ID, 'result', enumOf(['right', 'left', 'reset'], true));
+await ensureColumn(REVIEW_EVENTS_TABLE_ID, 'sessionId', varchar(MAX_ID, true));
+await ensureColumn(REVIEW_EVENTS_TABLE_ID, 'statusAfter', enumOf(STORED_STATUSES, true));
+await ensureColumn(REVIEW_EVENTS_TABLE_ID, 'becameKnown', boolean(true));
+await ensureColumn(REVIEW_EVENTS_TABLE_ID, 'day', varchar(10, true));
+await ensureColumn(REVIEW_EVENTS_TABLE_ID, 'createdAt', bigint(true));
+await waitForColumns(REVIEW_EVENTS_TABLE_ID);
+await ensureIndex(REVIEW_EVENTS_TABLE_ID, 'by_user_created', TablesDBIndexType.Key, ['userId', 'createdAt'], [OrderBy.Asc, OrderBy.Desc]);
+
+// Written only by the review-stats function (with the function's key), so
+// signed-in users get no table permission at all. Each row is readable by its owner.
+await ensureTable(DAILY_STATS_TABLE_ID, 'Daily stats', []);
+await ensureColumn(DAILY_STATS_TABLE_ID, 'userId', varchar(MAX_ID, true));
+await ensureColumn(DAILY_STATS_TABLE_ID, 'day', varchar(10, true));
+await ensureColumn(DAILY_STATS_TABLE_ID, 'reviewed', integer(true));
+await ensureColumn(DAILY_STATS_TABLE_ID, 'remembered', integer(true));
+await ensureColumn(DAILY_STATS_TABLE_ID, 'forgotten', integer(true));
+await ensureColumn(DAILY_STATS_TABLE_ID, 'becameKnown', integer(true));
+await ensureColumn(DAILY_STATS_TABLE_ID, 'toRememberAtEnd', integer(true));
+await waitForColumns(DAILY_STATS_TABLE_ID);
+await ensureIndex(DAILY_STATS_TABLE_ID, 'by_user_day', TablesDBIndexType.Key, ['userId', 'day']);
+
+await ensureTable(USER_SETTINGS_TABLE_ID, 'User settings', [Permission.create(Role.users())]);
+await ensureColumn(USER_SETTINGS_TABLE_ID, 'reminderEnabled', boolean(true));
+await ensureColumn(USER_SETTINGS_TABLE_ID, 'reminderWeekday', integer(true));
+await ensureColumn(USER_SETTINGS_TABLE_ID, 'reminderTime', varchar(5, true));
+await ensureColumn(USER_SETTINGS_TABLE_ID, 'timezone', varchar(MAX_ID, true));
+await ensureColumn(USER_SETTINGS_TABLE_ID, 'reminderPromptShown', boolean(true));
+await ensureColumn(USER_SETTINGS_TABLE_ID, 'updatedAt', bigint(true));
+await waitForColumns(USER_SETTINGS_TABLE_ID);
+
+// ---------------------------------------------------------------- Functions
+// review-stats adds each saved swipe to the learner's daily totals.
+// delete-account deletes a learner's data and account, run by the learner.
+// The free plan allows two functions: these two. Each is deployed when it has
+// no deployment yet, or again with `npm run appwrite:setup -- --deploy-function`.
+// The key needs the functions.write scope.
+
+const functions = new Functions(client);
+
+/** Creates the function if missing, sets its endpoint variable, and uploads its code when needed. */
+const deployFunction = async ({ functionId, name, folder, eventNames, execute, scopes }) => {
+  const settings = { functionId, name, runtime: Runtime.Node22, entrypoint: 'src/main.js', commands: 'npm install', execute, timeout: 30, scopes };
+
+  let current = null;
+  try {
+    current = await functions.get({ functionId });
+    console.log(`= function ${functionId} (already there)`);
+  } catch (error) {
+    if (!isMissing(error)) throw error;
+  }
+  if (!current) {
+    // The event name of TablesDB rows changed between Appwrite versions: the first one Appwrite accepts is kept.
+    const candidates = eventNames.length > 0 ? eventNames.map((eventName) => [eventName]) : [[]];
+    for (const events of candidates) {
+      try {
+        current = await functions.create({ ...settings, events });
+        console.log(`+ function ${functionId}${events.length > 0 ? ` on ${events[0]}` : ''}`);
+        break;
+      } catch (error) {
+        if (!(error instanceof AppwriteException && error.code === 400 && candidates.length > 1)) throw error;
+      }
+    }
+    if (!current) throw new Error(`Appwrite refused the events of ${functionId}. Check the event list in the console.`);
+  }
+
+  try {
+    // Variable ids are unique in the whole project, so each function gets its own.
+    await functions.createVariable({ functionId, variableId: `${functionId}-endpoint`, key: 'APPWRITE_ENDPOINT', value: APPWRITE_ENDPOINT });
+    console.log(`+ ${functionId} variable APPWRITE_ENDPOINT`);
+  } catch (error) {
+    if (!isConflict(error)) throw error;
+    // Already there, maybe under an id Appwrite chose: found by its key.
+    const { variables } = await functions.listVariables({ functionId });
+    const existing = variables.find((variable) => variable.key === 'APPWRITE_ENDPOINT');
+    if (existing) await functions.updateVariable({ functionId, variableId: existing.$id, value: APPWRITE_ENDPOINT });
+  }
+
+  if (current.deploymentId && !process.argv.includes('--deploy-function')) {
+    console.log(`= ${functionId} deployment (already live, pass --deploy-function to upload the code again)`);
+    return;
+  }
+  const archive = join(tmpdir(), `${functionId}-${Date.now()}.tar.gz`);
+  // Windows' own tar: the GNU tar of Git Bash reads "C:" in a path as a remote host.
+  const tar = process.platform === 'win32' ? join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
+  execFileSync(tar, ['-czf', archive, '-C', join(ROOT, 'functions', folder), 'package.json', 'src']);
+  await functions.createDeployment({ functionId, code: InputFile.fromPath(archive, `${functionId}.tar.gz`), activate: true });
+  rmSync(archive, { force: true });
+  console.log(`+ ${functionId} deployment uploaded (Appwrite builds it in about a minute)`);
+};
+
+const FUNCTIONS = [
+  {
+    functionId: 'review-stats',
+    name: 'Review stats',
+    folder: 'review-stats',
+    eventNames: [`databases.${DATABASE_ID}.tables.${REVIEW_EVENTS_TABLE_ID}.rows.*.create`, `tablesdb.${DATABASE_ID}.tables.${REVIEW_EVENTS_TABLE_ID}.rows.*.create`],
+    // Only triggered by events, never called from outside.
+    execute: [],
+    scopes: [ProjectKeyScopes.RowsRead, ProjectKeyScopes.RowsWrite],
+  },
+  {
+    functionId: 'delete-account',
+    name: 'Delete account',
+    folder: 'delete-account',
+    eventNames: [],
+    // Called by signed-in learners, each for their own account.
+    execute: [Role.users()],
+    scopes: [ProjectKeyScopes.RowsRead, ProjectKeyScopes.RowsWrite, ProjectKeyScopes.UsersRead, ProjectKeyScopes.UsersWrite],
+  },
+];
+
+for (const config of FUNCTIONS) {
+  try {
+    await deployFunction(config);
+  } catch (error) {
+    if (error instanceof AppwriteException && error.code === 401) {
+      console.error(`! ${config.functionId} not deployed: the API key needs the functions.write scope (${error.message}).`);
+    } else {
+      throw error;
+    }
+  }
 }
 
 console.log('Done. Next: turn on Google sign-in and add the platforms in the Appwrite console (see README).');

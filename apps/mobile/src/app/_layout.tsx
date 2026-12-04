@@ -20,6 +20,7 @@ import { SignInSheet } from '@/components/auth/SignInSheet';
 import { ToastHost } from '@/components/ui/ToastHost';
 import { useAccountSync } from '@/hooks/useAccountSync';
 import { useAppBootstrap } from '@/hooks/useAppBootstrap';
+import { useNotificationObserver, useReminderSync } from '@/hooks/useReminderSync';
 import { useTheme } from '@/hooks/useTheme';
 import { bookIdParam } from '@/utils/routeParams';
 
@@ -39,6 +40,9 @@ const RootNavigator = () => {
   const { colors, isDark } = useTheme();
   // Reads the account session and keeps the flashcards in step with Appwrite.
   useAccountSync();
+  // The weekly review reminder, and the screen a tapped notification opens.
+  useReminderSync();
+  useNotificationObserver();
 
   return (
     <>
@@ -55,6 +59,9 @@ const RootNavigator = () => {
         {/* The player of the book in the mini player: slides up, swipe down (iOS) or back (Android) to close. */}
         <Stack.Screen name="player" options={SLIDE_UP} dangerouslySingular />
         <Stack.Screen name="study" options={SLIDE_UP} dangerouslySingular />
+        <Stack.Screen name="words-gained" dangerouslySingular />
+        <Stack.Screen name="stats" dangerouslySingular />
+        <Stack.Screen name="account" dangerouslySingular />
         <Stack.Screen name="import" options={MODAL} dangerouslySingular />
         <Stack.Screen name="flashcard" options={MODAL} dangerouslySingular />
       </Stack>

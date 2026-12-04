@@ -32,13 +32,14 @@ import { useNow } from '@/hooks/useNow';
 import { coverService, paintingOrderFor } from '@/services/cover/coverService';
 import { languageName } from '@/services/translation/translationService';
 import { useFlashcardStore } from '@/store/flashcardStore';
+import { useLearningStore } from '@/store/learningStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useSpeechStore } from '@/store/speechStore';
 import { useTranscriptStore } from '@/store/transcriptStore';
 import { radius, space } from '@/theme/tokens';
 import type { Flashcard } from '@/types/flashcard';
 import { confirmDestructive } from '@/utils/confirm';
-import { dueCount } from '@/utils/srs';
+import { buildDeck } from '@/utils/learning';
 
 const styles = StyleSheet.create({
   list: { gap: space[3], paddingHorizontal: space[4] },
@@ -225,14 +226,16 @@ const FlashcardTile = ({ card, now }: FlashcardTileProps) => {
   );
 };
 
-/** Flashcards in a two-column grid in the Library tab: what is due today, a Study button, then the cards. */
+/** Flashcards in a two-column grid in the Library tab: how many are left to study, a Study button, then the cards. */
 export const FlashcardList = () => {
   const router = useRouter();
   const bottomSpace = useBottomSpace();
   const { touch } = useAudience();
   const now = useNow();
   const cards = useFlashcardStore((state) => state.cards);
-  const dueCards = dueCount(cards, now);
+  const progress = useLearningStore((state) => state.progress);
+  // The swipe deck: every card not known yet.
+  const dueCards = buildDeck(cards, progress, 'all').length;
   const kidsMode = useSettingsStore((state) => state.kidsMode);
   const imageProviderOrder = useSettingsStore((state) => state.imageProviderOrder);
   const connectedAiIds = useSettingsStore((state) => state.connectedAiIds);
@@ -256,10 +259,10 @@ export const FlashcardList = () => {
           <Box row align="center" justify="between" gap={3}>
             <Box flex row wrap align="center" gap={2}>
               {dueCards > 0 ? (
-                <Tag label={`${dueCards} due today`} tone="sun" />
+                <Tag label={`${dueCards} to study`} tone="sun" />
               ) : (
                 <Text variant="caption" color="inkSubtle">
-                  Nothing due today
+                  Every card known
                 </Text>
               )}
               {/* The AI that paints the next photo: the first one ready in Profile > AI order. */}

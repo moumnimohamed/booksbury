@@ -9,12 +9,12 @@ import { toastPainted } from '@/services/cover/paintToast';
 import { translationService } from '@/services/translation/translationService';
 import { storageKey } from '@/services/storage/keyValueStore';
 import { useAuthStore } from '@/store/authStore';
+import { useLearningStore } from '@/store/learningStore';
 import { useRewardStore } from '@/store/rewardStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import type { BookCover } from '@/types/audiobook';
 import type { Flashcard } from '@/types/flashcard';
 import { skippedSummary } from '@/utils/imageProviderChain';
-import { schedule, type Rating } from '@/utils/srs';
 
 type FlashcardState = {
   /** Most recent first. */
@@ -53,8 +53,6 @@ type FlashcardActions = {
   generateImage: (id: string) => Promise<void>;
   /** Translates a card to a language, unless that translation is already saved. */
   translate: (id: string, to: string) => Promise<void>;
-  /** Records a review rated Again, Hard, Good or Easy: schedules the card and earns XP. Returns the XP. */
-  review: (id: string, rating: Rating) => number;
   /** Deletes every card and its image from this phone (not from the account). */
   clear: () => void;
   /** Replaces the phone copy with the cards of the account (live from Appwrite). */
@@ -174,6 +172,7 @@ export const useFlashcardStore = create<FlashcardState & FlashcardActions>()(
           cards: state.cards.filter((candidate) => candidate.id !== id),
           imageWaits: without(state.imageWaits, id),
         }));
+        useLearningStore.getState().forget(id);
       },
 
       generateImage: async (id) => {
@@ -247,16 +246,6 @@ export const useFlashcardStore = create<FlashcardState & FlashcardActions>()(
         } finally {
           set((state) => ({ translatingCards: without(state.translatingCards, id) }));
         }
-      },
-
-      review: (id, rating) => {
-        const now = Date.now();
-        set((state) => ({
-          cards: state.cards.map((card) => (card.id === id ? { ...card, ...schedule(card, rating, now) } : card)),
-        }));
-        const reviewed = cardById(id);
-        if (reviewed) pushCard(reviewed);
-        return useRewardStore.getState().award('review');
       },
 
       clear: () => {

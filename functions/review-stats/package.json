@@ -1,0 +1,11 @@
+{
+  "name": "review-stats",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Appwrite Function: adds each saved swipe to the learner's daily totals (daily_stats).",
+  "type": "module",
+  "main": "src/main.js",
+  "dependencies": {
+    "node-appwrite": "^32.6.0"
+  }
+}

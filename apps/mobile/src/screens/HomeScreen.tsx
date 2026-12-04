@@ -10,6 +10,7 @@ import { Dunkey, type DunkeyMood } from '@/components/mascot/Dunkey';
 import { SpeechBubble } from '@/components/mascot/SpeechBubble';
 import { LevelChip } from '@/components/rewards/LevelChip';
 import { StreakChip } from '@/components/rewards/StreakChip';
+import { WeekProgressCard } from '@/components/stats/WeekProgressCard';
 import { Box } from '@/components/ui/Box';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -24,19 +25,23 @@ import { layout } from '@/constants/layout';
 import { useAddVideo } from '@/hooks/useAddVideo';
 import { useAudience } from '@/hooks/useAudience';
 import { useBottomSpace } from '@/hooks/useBottomSpace';
+import { useLearnerName } from '@/hooks/useLearnerName';
 import { useGenreVideos } from '@/hooks/useGenreVideos';
 import { useBooks } from '@/hooks/useLibrary';
-import { useNow } from '@/hooks/useNow';
 import { useRewards } from '@/hooks/useRewards';
 import { coverService } from '@/services/cover/coverService';
+import { useAuthStore } from '@/store/authStore';
 import { useFlashcardStore } from '@/store/flashcardStore';
+import { useLearningStore } from '@/store/learningStore';
 import { useProgressStore } from '@/store/progressStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { warmUpSuggestionCovers } from '@/store/suggestionCoverStore';
 import { space, typography } from '@/theme/tokens';
 import type { Audiobook } from '@/types/audiobook';
 import { XP } from '@/utils/rewards';
-import { dueCount, reviewMinutes } from '@/utils/srs';
+import { buildDeck } from '@/utils/learning';
+import { greet } from '@/utils/learnerName';
+import { reviewMinutes } from '@/utils/srs';
 import { formatDuration, progressRatio } from '@/utils/time';
 
 const styles = StyleSheet.create({
@@ -54,11 +59,11 @@ const SHELF_SIZE = 10;
 /** Dunkey stands inside a card here, so he is smaller than the mascot dial's full size. */
 const CARD_MASCOT_SCALE = 0.75;
 
-/** What Dunkey says on Home, by mood. Under six words, and never a reproach. */
-const DUNKEY_LINES: Record<Exclude<DunkeyMood, 'cheer'>, string> = {
-  chill: 'Relax. Just listen.',
-  happy: 'Yalla! Cards are waiting.',
-  sleepy: 'I missed you yesterday.',
+/** What Dunkey says on Home, by mood, with the learner's name when known. Short, and never a reproach. */
+const DUNKEY_LINES: Record<Exclude<DunkeyMood, 'cheer'>, (name: string | null) => string> = {
+  chill: (name) => (name ? `Relax, ${name}. Just listen.` : 'Relax. Just listen.'),
+  happy: (name) => `${greet('Yalla', name)}! Cards are waiting.`,
+  sleepy: (name) => (name ? `I missed you yesterday, ${name}.` : 'I missed you yesterday.'),
 };
 
 type ShelfProps = { title: string; children: ReactNode; onSeeAll?: () => void };
@@ -141,8 +146,11 @@ const ReviewCard = () => {
   const router = useRouter();
   const { isKids, mascotSize } = useAudience();
   const { streak } = useRewards();
-  const now = useNow();
-  const dueCards = useFlashcardStore((state) => dueCount(state.cards, now));
+  const learnerName = useLearnerName();
+  const cards = useFlashcardStore((state) => state.cards);
+  const progress = useLearningStore((state) => state.progress);
+  // The swipe deck: every card not known yet.
+  const dueCards = buildDeck(cards, progress, 'all').length;
   const hasDueCards = dueCards > 0;
 
   const pickMood = (): Exclude<DunkeyMood, 'cheer'> => {
@@ -150,7 +158,7 @@ const ReviewCard = () => {
     return hasDueCards ? 'happy' : 'chill';
   };
   const dunkeyMood = pickMood();
-  const dunkeyLine = DUNKEY_LINES[dunkeyMood];
+  const dunkeyLine = DUNKEY_LINES[dunkeyMood](learnerName);
   const dunkeySize = Math.round(mascotSize * CARD_MASCOT_SCALE);
 
   if (!hasDueCards) {
@@ -200,8 +208,9 @@ export const HomeScreen = () => {
   const books = useBooks();
   const progress = useProgressStore((state) => state.progress);
   const favoriteGenres = useSettingsStore((state) => state.favoriteGenres);
-  const learnerName = useSettingsStore((state) => state.learnerName);
+  const learnerName = useLearnerName();
   const hasOnboarded = useSettingsStore((state) => state.onboarded);
+  const isSignedIn = useAuthStore((state) => !!state.user);
   const [selectedGenre, setSelectedGenre] = useState<string>(ALL);
 
   // Paints the covers of the suggested books in the background. Books that have one are skipped.
@@ -233,11 +242,17 @@ export const HomeScreen = () => {
             <IconButton icon={Plus} variant="primary" onPress={() => router.push('/import')} accessibilityLabel="Add a book" />
           </Box>
           <Text variant="title" accessibilityRole="header">
-            {learnerName ? `Salam ${learnerName}, what will you listen to today?` : 'Salam, what will you listen to today?'}
+            {`${greet('Salam', learnerName)}, what will you listen to today?`}
           </Text>
         </Box>
 
         <ReviewCard />
+        {/* The week of the swipe review, read from the account: only when signed in. */}
+        {isSignedIn && (
+          <View style={styles.reviewCard}>
+            <WeekProgressCard />
+          </View>
+        )}
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           {chipKeys.map((key) => (

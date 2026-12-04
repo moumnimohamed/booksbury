@@ -239,9 +239,31 @@ export const youtubeService = {
     return found;
   },
 
-  /** The books of a genre shelf: its famous books when it lists some, else the public-domain channels. */
+  /**
+   * The first public-domain recording of each chosen book, in the order
+   * given, from the open channels only. A book whose search fails or finds
+   * nothing is left out.
+   */
+  async searchOpenTitles(titles: readonly string[], signal?: AbortSignal): Promise<VideoMetadata[]> {
+    const found: VideoMetadata[] = [];
+    // One title after the other, so YouTube is not asked for many searches at once.
+    for (const title of titles) {
+      const results = await youtubeService.searchOpenBooks(title, signal).catch(() => []);
+      const book = results.find((video) => !found.some((other) => other.videoId === video.videoId));
+      if (book) found.push(book);
+    }
+    if (found.length === 0) throw new YouTubeError('not-found', 'No book was found. Check your connection and try again.');
+    return found;
+  },
+
+  /**
+   * The books of a genre shelf: its famous books from all of YouTube, its
+   * chosen public-domain books, or else a search of the public-domain channels.
+   */
   searchGenre(genre: Genre, signal?: AbortSignal): Promise<VideoMetadata[]> {
-    return genre.famousTitles ? youtubeService.searchFamousBooks(genre.famousTitles, signal) : youtubeService.searchOpenBooks(genre.query, signal);
+    if (genre.famousTitles) return youtubeService.searchFamousBooks(genre.famousTitles, signal);
+    if (genre.openTitles) return youtubeService.searchOpenTitles(genre.openTitles, signal);
+    return youtubeService.searchOpenBooks(genre.query, signal);
   },
 
   /** The best AAC audio stream of a video, with a URL ready to download. */

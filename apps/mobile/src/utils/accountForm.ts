@@ -57,3 +57,21 @@ export const accountErrorMessage = (type: string | undefined, code: number | und
   if (code === 409) return MESSAGES.user_already_exists;
   return fallback;
 };
+
+/**
+ * The signature before deleting an account: the learner types their email
+ * again. Spaces around it and letter case do not matter.
+ */
+export const isEmailSignatureValid = (typed: string, accountEmail: string | null | undefined): boolean =>
+  !!accountEmail && typed.trim().toLowerCase() === accountEmail.trim().toLowerCase();
+
+/** `true` for something shaped like an email address. */
+export const isEmailAddress = (email: string): boolean => EMAIL_PATTERN.test(email.trim());
+
+/** The first problem of a password change, or `null` when it can be sent. */
+export const validatePasswordChange = (currentPassword: string, newPassword: string): string | null => {
+  if (currentPassword.length === 0) return 'Enter your current password.';
+  if (newPassword.length < MIN_PASSWORD_LENGTH) return `Use at least ${MIN_PASSWORD_LENGTH} characters for the new password.`;
+  if (newPassword === currentPassword) return 'The new password is the same as the current one.';
+  return null;
+};
