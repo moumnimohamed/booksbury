@@ -1,0 +1,66 @@
+<!doctype html>
+<!-- Store marquee promo tile (1400x560). -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      @font-face {
+        font-family: Nunito;
+        font-weight: 800;
+        src: url('../dist/fonts/nunito-800.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: Nunito;
+        font-weight: 700;
+        src: url('../dist/fonts/nunito-700.woff2') format('woff2');
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1400px;
+        height: 560px;
+        overflow: hidden;
+        background: #ffcc00;
+        color: #2a2000;
+        font-family: Nunito, system-ui, sans-serif;
+      }
+      .tile {
+        height: 100%;
+        display: flex;
+        align-items: center;
+        gap: 56px;
+        padding: 0 120px;
+      }
+      .mascot {
+        width: 320px;
+        height: 320px;
+        flex: none;
+        border-radius: 999px;
+        background: #ffffff;
+        display: grid;
+        place-items: center;
+      }
+      h1 {
+        margin: 0 0 20px;
+        font-size: 72px;
+        line-height: 80px;
+        font-weight: 800;
+      }
+      p {
+        margin: 0;
+        font-size: 36px;
+        line-height: 48px;
+        font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="tile">
+      <div class="mascot"><img src="../dist/dunkey.svg" width="264" height="264" alt="" /></div>
+      <div>
+        <h1>Dunkey flashcards</h1>
+        <p>Select words on any page. Learn them later with pictures.</p>
+      </div>
+    </div>
+  </body>
+</html>

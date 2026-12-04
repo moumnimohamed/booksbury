@@ -252,7 +252,7 @@ Four tabs in a floating glass bar (the active tab is a yellow pill), with the mi
 | New flashcard | Photo (chosen or generated), word or sentence, translation (typed or automatic), "Save card" |
 | Study | Swipe review: right for "I remember", left for "not yet". A word remembered in three sessions in a row is known. `?deck=weekly` opens only the words to review |
 | Progress, Words gained | Stats per week, month or year, and the known words with "Study again" (Profile > Learning) |
-| Onboarding | First launch, three steps: welcome with "Create an account or log in" or "Not now", favourite genres, then who paints the pictures (free AIs or one you connect). From Profile it only edits the genres |
+| Onboarding | First launch: four animated intro pages swiped like a book (`react-native-reanimated-carousel`: Dunkey's big head saying hello, the Picture Superiority Effect, the Chrome extension acted out, a sample progress chart), then three steps: the account ("Create an account or log in" or "Not now"), favourite genres, and who paints the pictures, with a real AI-painted demo card (`assets/onboarding/`, painted by `apps/mobile/scripts/paint-onboarding-demo.mjs`). Every page has a title, a subtitle and a picture. From Profile it only edits the genres |
 
 Each book screen opens once per book (`getId` on the stack screens), and the player, study, import and onboarding screens can only be open once (`dangerouslySingular`), so a double tap never stacks copies.
 

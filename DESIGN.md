@@ -33,6 +33,10 @@ A book without a picture gets a cover drawn by the app: its title in `headline` 
 - The colours are fixed in both themes, like the reader pages. The text is `coverText`: the title at 7:1 or better and the author at 4.5:1 or better on every stop (`apps/mobile/tests/coverGradient.test.mjs`).
 - Gradients stay on these covers only. Cards, buttons and screens keep flat colours.
 
+## Brand marks
+
+The Chrome logo (`ChromeLogo`, colours in `chromeLogoColors`) keeps its own colours in both themes, like Dunkey's artwork. It only says where the extension runs, so it stays small next to Dunkey's own content and never replaces the yellow "+" button.
+
 ## Swipe review and progress
 
 - While a card is dragged, a stamp fades in. Right: "Remember" in `sun400` with `onSun` text, the one yellow element of the screen, because remembering is a reward. Left: "Not yet" in `ink` with `onInk` text. Never `danger`: missing a word is not an error, and Dunkey never shames.

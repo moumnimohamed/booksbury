@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import { Pressable, StyleSheet } from 'react-native';
 
 import { useTheme } from '@/hooks/useTheme';
+import { haptics } from '@/services/haptics/haptics';
 import { radius, space } from '@/theme/tokens';
 
 import { Icon } from './Icon';
@@ -32,10 +33,14 @@ type ChipProps = {
 export const Chip = ({ label, active = false, onPress, icon, accessibilityLabel }: ChipProps) => {
   const { colors } = useTheme();
   const textColor = active ? 'onSun' : 'ink';
+  const handlePress = (): void => {
+    haptics.selection();
+    onPress?.();
+  };
 
   return (
     <Pressable
-      onPress={onPress}
+      onPress={handlePress}
       disabled={!onPress}
       hitSlop={6}
       accessibilityRole="button"

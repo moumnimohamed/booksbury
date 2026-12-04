@@ -6,6 +6,7 @@ node_modules/
 # Chrome extension (apps/extension/README.md)
 apps/extension/node_modules/
 apps/extension/dist/
+apps/extension/release/
 apps/extension/key.pem
 apps/extension/.chrome-profile/
 

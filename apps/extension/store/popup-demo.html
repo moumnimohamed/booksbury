@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- The real popup (dist/popup.css), signed in, with sample cards: shown inside screenshot-popup.html. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="../dist/popup.css" />
+  </head>
+  <body>
+    <main class="popup">
+      <section class="view" data-view="signed-in">
+        <header class="profile">
+          <span class="avatar" aria-hidden="true">S</span>
+          <div class="profile-text">
+            <p class="profile-name">Salma</p>
+            <p class="profile-email">salma@example.com</p>
+          </div>
+          <img class="mascot mascot-corner" src="../dist/dunkey.svg" alt="" width="40" height="40" />
+        </header>
+        <p class="notice">Mzyan! “waggle dance” is in.</p>
+        <label class="setting">
+          <span class="setting-label">Show the Dunkey button on selections</span>
+          <input class="switch" type="checkbox" role="switch" checked />
+        </label>
+        <section class="cards">
+          <h2 class="section-title">Latest cards</h2>
+          <ol class="card-list">
+            <li class="card">
+              <p class="card-text">waggle dance</p>
+              <p class="card-source"><a class="card-source-title" href="#">How honeybees share a map</a><span class="card-time">· just now</span></p>
+            </li>
+            <li class="card">
+              <p class="card-text">The hive remembers the way home.</p>
+              <p class="card-source"><a class="card-source-title" href="#">How honeybees share a map</a><span class="card-time">· 4 min ago</span></p>
+            </li>
+            <li class="card">
+              <p class="card-text">serendipity</p>
+              <p class="card-source"><a class="card-source-title" href="#">Words worth knowing</a><span class="card-time">· 2 Dec</span></p>
+            </li>
+          </ol>
+        </section>
+        <div class="app-row">
+          <span class="app-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20"><rect x="6" y="2.5" width="12" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="2" /><path d="M10.5 18h3" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+          </span>
+          <div>
+            <p class="app-title">Open the Dunkey app</p>
+            <p class="app-hint">Your cards wait in Library › Flashcards.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

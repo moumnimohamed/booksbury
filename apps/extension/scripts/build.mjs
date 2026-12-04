@@ -16,6 +16,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
 const isWatch = process.argv.includes('--watch');
+/** For the Chrome Web Store (scripts/package.mjs): it refuses a new item whose manifest has a "key". */
+const isStoreBuild = process.argv.includes('--store');
 const require = createRequire(import.meta.url);
 
 const PLACEHOLDER_PREFIX = 'REPLACE_WITH_';
@@ -103,6 +105,16 @@ const copyStatic = () => {
   if (typeof manifest.key === 'string' && manifest.key.startsWith(PLACEHOLDER_PREFIX)) {
     delete manifest.key;
     console.warn('! manifest "key" is still a placeholder: left out of dist/, so the extension id depends on the folder path. See README.');
+  }
+  if (isStoreBuild && manifest.key) {
+    delete manifest.key;
+    console.log('- manifest "key" left out for the Chrome Web Store.');
+  }
+  // "identity" only serves Google sign-in. Without a Google client it is unused, and the
+  // Chrome Web Store rejects a version that asks for a permission it does not need.
+  if (!config.GOOGLE_WEB_CLIENT_ID) {
+    manifest.permissions = (manifest.permissions ?? []).filter((permission) => permission !== 'identity');
+    console.log('- "identity" permission left out: no Google sign-in in this build.');
   }
   addEndpointHostPermission(manifest);
   writeFileSync(join(DIST, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);

@@ -149,6 +149,22 @@ export const mascotColors = {
   eyeWhite: '#ffffff',
 } as const;
 
+/**
+ * The official Chrome logo (2022), to show where the extension runs. Fixed in
+ * both themes: a brand mark keeps its own colours (DESIGN.md, "Brand marks").
+ * Source: commons.wikimedia.org/wiki/File:Google_Chrome_icon_(February_2022).svg
+ */
+export const chromeLogoColors = {
+  redStart: '#d93025',
+  redEnd: '#ea4335',
+  yellowStart: '#fcc934',
+  yellowEnd: '#fbbc04',
+  greenStart: '#1e8e3e',
+  greenEnd: '#34a853',
+  blue: '#1a73e8',
+  ring: '#ffffff',
+} as const;
+
 /** Reader pages that keep their own colours whatever the app theme. */
 export const readerPages = {
   white: { background: '#ffffff', text: '#1f1b14', muted: '#746a59', isDark: false },

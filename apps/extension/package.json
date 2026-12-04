@@ -7,6 +7,8 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "watch": "node scripts/build.mjs --watch",
+    "package": "node scripts/package.mjs",
+    "store-images": "node scripts/store-images.mjs",
     "icons": "node scripts/generate-icons.mjs",
     "key": "node scripts/generate-key.mjs",
     "typecheck": "tsc --noEmit",

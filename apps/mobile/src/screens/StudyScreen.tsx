@@ -17,6 +17,7 @@ import { Text } from '@/components/ui/Text';
 import { useAudience } from '@/hooks/useAudience';
 import { useGoBack } from '@/hooks/useGoBack';
 import { useLearnerName } from '@/hooks/useLearnerName';
+import { haptics } from '@/services/haptics/haptics';
 import { requireAccount, useAuthStore } from '@/store/authStore';
 import { useFlashcardStore } from '@/store/flashcardStore';
 import { newSessionId, useLearningStore } from '@/store/learningStore';
@@ -97,6 +98,7 @@ export const StudyScreen = () => {
     if (!current) return;
     useSpeechStore.getState().stop();
     const change = swipe(current.id, result, sessionId);
+    if (change?.event.becameKnown) haptics.success();
     setSessionResults((results) => ({
       remembered: results.remembered + (result === 'right' ? 1 : 0),
       notYet: results.notYet + (result === 'left' ? 1 : 0),
@@ -132,7 +134,11 @@ export const StudyScreen = () => {
           <Text color="inkMuted" align="center">
             What you remember is saved to your account, so you never start again.
           </Text>
-          <Button variant="primary" label="Log in" onPress={() => requireAccount('Log in to study. Your progress is saved to your account.', () => undefined)} />
+          <Button
+            variant="primary"
+            label="Log in"
+            onPress={() => requireAccount('Log in to study. Your progress is saved to your account.', () => undefined)}
+          />
         </Box>
       </Screen>
     );
@@ -164,7 +170,9 @@ export const StudyScreen = () => {
             {isWeekly ? 'Nothing to review this week' : 'You know every card'}
           </Text>
           <Text color="inkMuted" align="center">
-            {isWeekly ? `Every word you missed is back on track. ${cheer('Mzyan', learnerName)}` : 'Catch new words while you listen, or look at the ones you gained.'}
+            {isWeekly
+              ? `Every word you missed is back on track. ${cheer('Mzyan', learnerName)}`
+              : 'Catch new words while you listen, or look at the ones you gained.'}
           </Text>
           {isWeekly ? (
             <Button variant="neutral" label="Study all cards" onPress={handleStudyAll} />

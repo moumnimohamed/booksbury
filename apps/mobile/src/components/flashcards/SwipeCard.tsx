@@ -6,6 +6,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { Box } from '@/components/ui/Box';
 import { Text } from '@/components/ui/Text';
+import { haptics } from '@/services/haptics/haptics';
 import { space } from '@/theme/tokens';
 import type { Flashcard } from '@/types/flashcard';
 import type { SwipeResult } from '@/utils/learning';
@@ -57,16 +58,27 @@ export const SwipeCard = ({ card, isFlipped, onFlip, onSwiped, ref }: SwipeCardP
   const translateY = useSharedValue(0);
   const threshold = width * SWIPE_THRESHOLD;
   const offscreen = width * 1.5;
+  // Crossing the line where a release swipes the card gives one tick, like a detent.
+  const isPastLine = useSharedValue(false);
+  const handlePastLine = (): void => haptics.selection();
+  const handleCommit = (): void => haptics.tap();
 
   const flyOut = (result: SwipeResult): void => {
     'worklet';
     const direction = result === 'right' ? 1 : -1;
-    translateX.set(withTiming(direction * offscreen, { duration: FLY_OUT_MS }, (isFinished) => {
-      if (isFinished) scheduleOnRN(onSwiped, result);
-    }));
+    translateX.set(
+      withTiming(direction * offscreen, { duration: FLY_OUT_MS }, (isFinished) => {
+        if (isFinished) scheduleOnRN(onSwiped, result);
+      }),
+    );
   };
 
-  useImperativeHandle(ref, () => ({ swipe: (result) => flyOut(result) }));
+  useImperativeHandle(ref, () => ({
+    swipe: (result) => {
+      haptics.tap();
+      flyOut(result);
+    },
+  }));
 
   const pan = usePanGesture({
     activeOffsetX: [-ACTIVE_OFFSET_X, ACTIVE_OFFSET_X],
@@ -74,11 +86,18 @@ export const SwipeCard = ({ card, isFlipped, onFlip, onSwiped, ref }: SwipeCardP
       'worklet';
       translateX.set(event.translationX);
       translateY.set(event.translationY * VERTICAL_DAMPING);
+      const isPast = Math.abs(event.translationX) > threshold;
+      if (isPast !== isPastLine.get()) {
+        isPastLine.set(isPast);
+        if (isPast) scheduleOnRN(handlePastLine);
+      }
     },
     onDeactivate: (event) => {
       'worklet';
+      isPastLine.set(false);
       const isPastThreshold = Math.abs(event.translationX) > threshold || Math.abs(event.velocityX) > FLICK_VELOCITY;
       if (isPastThreshold) {
+        scheduleOnRN(handleCommit);
         flyOut(event.translationX + event.velocityX * 0.1 > 0 ? 'right' : 'left');
         return;
       }

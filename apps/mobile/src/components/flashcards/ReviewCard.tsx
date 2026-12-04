@@ -17,6 +17,7 @@ import { Text } from '@/components/ui/Text';
 import { useAudience } from '@/hooks/useAudience';
 import { usePlayBook } from '@/hooks/usePlayBook';
 import { coverService } from '@/services/cover/coverService';
+import { haptics } from '@/services/haptics/haptics';
 import { languageName } from '@/services/translation/translationService';
 import { useFlashcardStore } from '@/store/flashcardStore';
 import { useLibraryStore } from '@/store/libraryStore';
@@ -59,6 +60,10 @@ type ReviewCardProps = {
  * Tapping the source line opens the book at that moment.
  */
 export const ReviewCard = ({ card, isFlipped, onFlip }: ReviewCardProps) => {
+  const handleFlip = (): void => {
+    haptics.tap();
+    onFlip();
+  };
   const { touch } = useAudience();
   const playBook = usePlayBook();
   const book = useLibraryStore((state) => state.books[card.bookId]);
@@ -135,7 +140,7 @@ export const ReviewCard = ({ card, isFlipped, onFlip }: ReviewCardProps) => {
         flex
         p={5}
         pressedBg="surface100"
-        onPress={onFlip}
+        onPress={handleFlip}
         accessibilityLabel={isFlipped ? (translation ?? `Translation to ${languageName(translateTo)}`) : card.text}
         accessibilityHint={isFlipped ? 'Shows the card text' : 'Shows the translation'}>
         {/* A new key per side replays the fade: that is the flip. */}

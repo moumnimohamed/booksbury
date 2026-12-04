@@ -122,6 +122,31 @@ When you add a card, the extension sends the selected text, the page address and
 
 The popup loads your Google profile photo from Google's servers (its address comes from the Google ID token). The Nunito font and every script are bundled in the extension, nothing else is loaded from the network.
 
+## Publish to the Chrome Web Store
+
+`npm run package` builds the extension and zips it into `release/dunkey-extension-<version>.zip`. The store refuses a new item whose manifest has a `key` field, so this build leaves it out. Your local `dist/` keeps it: run `npm run build` again after packaging if Chrome loads the extension from `dist/`.
+
+First upload only: `npm run package -- --first-upload` also puts `key.pem` at the root of the zip. The store then uses it, so the extension keeps the id that the Appwrite Web platform and the Google redirect URI already know. This is forum practice, not a documented rule. If the store shows another id after the upload, add that id as a new Web platform in Appwrite (and, with Google sign-in, its `https://<id>.chromiumapp.org/` redirect URI). Upload that zip to the store and nowhere else: it holds the private key. Later updates use the plain zip, after raising `version` in `static/manifest.json`.
+
+In the [developer dashboard](https://chrome.google.com/webstore/devconsole) (one-time USD 5 registration):
+
+1. New item, upload the zip.
+2. Store listing: the texts are in `store/listing.md`. The screenshots and the small promo tile come from `npm run store-images` (rendered from `store/*.html` with headless Chrome, into `release/store-images/`).
+3. Privacy: the privacy policy is `PRIVACY.md`. Once pushed, its URL is https://github.com/moumnimohamed/booksbury/blob/master/apps/extension/PRIVACY.md. The data used: "Personally identifiable information" (the account email) and "Website content" (the selected text, page address and title). Not sold, not used for anything but the flashcards.
+4. Single purpose: "Save text selected on a web page as a flashcard in the user's Dunkey account."
+5. Permission justifications:
+
+| Permission | Why |
+| --- | --- |
+| Content script on all sites | Shows the yellow "Add" button next to a text selection on any page the user reads. It reads the selection locally and sends nothing until the user taps the button. |
+| `contextMenus` | The right-click "Add to Dunkey flashcards" entry for a selection. |
+| `activeTab`, `scripting` | Injects the content script into a tab that was open before the install, after the user right-clicks a selection there. |
+| `storage` | Keeps the sign-in session and the floating button setting. |
+| `identity` | Google sign-in through `launchWebAuthFlow`. |
+| Host `https://*.cloud.appwrite.io/*` | The Appwrite project that stores the user's account and flashcards. |
+
+A content script on all sites means a longer review than for a small extension, often a few days.
+
 ## How it is built
 
 | File | Role |
@@ -145,6 +170,8 @@ Some choices worth knowing:
 
 - Chrome identity API (`launchWebAuthFlow`, `getRedirectURL`): https://developer.chrome.com/docs/extensions/reference/api/identity
 - Manifest `key`: https://developer.chrome.com/docs/extensions/reference/manifest/key
+- Chromium extensions forum, "key field is not allowed in manifest": https://groups.google.com/a/chromium.org/g/chromium-extensions/c/x_NBS6_-NKs
+- Chromium extensions forum, keeping the extension id: https://groups.google.com/a/chromium.org/g/chromium-extensions/c/Su50pbNzRms
 - Google OpenID Connect (ID token, nonce): https://developers.google.com/identity/openid-connect/openid-connect
 - Appwrite REST API: https://appwrite.io/docs/apis/rest
 - Appwrite TablesDB rows: https://appwrite.io/docs/products/databases/tablesdb/rows

@@ -16,6 +16,7 @@ import { Text } from '@/components/ui/Text';
 import { TextField } from '@/components/ui/TextField';
 import { useBottomSpace } from '@/hooks/useBottomSpace';
 import { changeEmail, changePassword } from '@/services/appwrite/authService';
+import { haptics } from '@/services/haptics/haptics';
 import { clearLocalData } from '@/services/storage/localData';
 import { useAuthStore } from '@/store/authStore';
 import { space } from '@/theme/tokens';
@@ -81,6 +82,7 @@ export const AccountSettingsScreen = () => {
   };
 
   const handleDeleteProfile = async (): Promise<void> => {
+    haptics.warning();
     const isConfirmed = await confirmDestructive({
       title: 'Delete your profile?',
       message: 'Your account, flashcards, progress and everything on this phone will be lost for good. This cannot be undone.',
@@ -108,7 +110,10 @@ export const AccountSettingsScreen = () => {
 
   return (
     <Screen header={<ScreenHeader leading="back" title="Manage account" />} safeBottom={false}>
-      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingBottom: bottomSpace + space[4] }]}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.content, { paddingBottom: bottomSpace + space[4] }]}>
         <Card gap={3}>
           <Box gap={1}>
             <Text variant="headline" accessibilityRole="header">
@@ -139,7 +144,14 @@ export const AccountSettingsScreen = () => {
             autoComplete="current-password"
             textContentType="password"
           />
-          <Button variant="neutral" full label="Change email" loading={isChangingEmail} disabled={!canChangeEmail || isChangingEmail} onPress={() => void handleChangeEmail()} />
+          <Button
+            variant="neutral"
+            full
+            label="Change email"
+            loading={isChangingEmail}
+            disabled={!canChangeEmail || isChangingEmail}
+            onPress={() => void handleChangeEmail()}
+          />
         </Card>
 
         <Card gap={3}>
@@ -189,7 +201,9 @@ export const AccountSettingsScreen = () => {
         </Card>
       </ScrollView>
 
-      {!!user.email && <DeleteAccountSheet isOpen={isDeleteSheetOpen} onClose={() => setIsDeleteSheetOpen(false)} email={user.email} onDeleted={handleDeleted} />}
+      {!!user.email && (
+        <DeleteAccountSheet isOpen={isDeleteSheetOpen} onClose={() => setIsDeleteSheetOpen(false)} email={user.email} onDeleted={handleDeleted} />
+      )}
     </Screen>
   );
 };
