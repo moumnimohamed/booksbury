@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Cover } from '@/components/audiobook/Cover';
 import { AudioPlayer } from '@/components/player/AudioPlayer';
+import { RedFilter } from '@/components/player/RedFilter';
 import { TranscriptReader } from '@/components/player/TranscriptReader';
 import { Box } from '@/components/ui/Box';
 import { Icon } from '@/components/ui/Icon';
@@ -134,6 +135,7 @@ const PlayerView = ({ book, isModal }: PlayerViewProps) => {
       <View style={[styles.player, { bottom: playerBottom }]} onLayout={(event: LayoutChangeEvent) => setPlayerHeight(event.nativeEvent.layout.height)}>
         <AudioPlayer book={book} scope="chapter" strong={page.isDark !== isDark} onChapters={() => open('chapters')} />
       </View>
+      <RedFilter />
       {sheet}
     </Screen>
   );

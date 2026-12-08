@@ -170,7 +170,16 @@ export const readerPages = {
   white: { background: '#ffffff', text: '#1f1b14', muted: '#746a59', isDark: false },
   beige: { background: '#f1e9d6', text: '#1f1b14', muted: '#6b6252', isDark: false },
   dark: { background: '#121110', text: '#f6f1e6', muted: '#a69d8b', isDark: true },
+  /** True black: an OLED screen turns those pixels off, for reading in the dark. */
+  black: { background: '#000000', text: '#f6f1e6', muted: '#a69d8b', isDark: true },
 } as const;
+
+/**
+ * The reader's red night filter, multiplied over the page (`RedFilter`). On the
+ * black page the spoken sentence turns about #d82419 and the rest about #911710.
+ * Fixed in both themes.
+ */
+export const redFilter = '#e0261c';
 
 /**
  * Gradients of the covers the app draws for books without a picture

@@ -314,4 +314,4 @@ Differences from the spec, on purpose:
 - Toasts are drawn by the sonner-native package as white bordered cards at the top, not as glass. `info` is a calm notice, `error` is the only one in the danger colour.
 - "Define" and the daily image quota are not built: they need services that are still open decisions.
 - The selection bar sits above the player instead of floating over the selected words, because the native text selection does not report its position.
-- The reader keeps its text settings (size, spacing, margins, font, page colour).
+- The reader keeps its text settings (size, spacing, margins, font, page colour). Pages are Auto (follows the app theme), White, Beige, Dark (#121110) and Black (#000000, so an OLED screen turns its pixels off), the same in both themes (`readerPages` in tokens.ts). The red filter (`redFilter`, #e0261c) is for reading at night: it switches the page to Black and multiplies a red layer over the player and the read-aloud page, so the text turns red on black, like the phone's own colour filter. It is the only red in the app and never appears outside the reader.

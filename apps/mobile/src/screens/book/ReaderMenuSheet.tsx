@@ -8,10 +8,12 @@ import { Trans, useTranslation } from 'react-i18next';
 import { StyleSheet, Text as PageText, View } from 'react-native';
 
 import { OptionRows } from '@/components/audiobook/OptionRows';
+import { RedFilter } from '@/components/player/RedFilter';
 import { Box } from '@/components/ui/Box';
 import { Button } from '@/components/ui/Button';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { SheetScrollView } from '@/components/ui/SheetScrollView';
+import { Switch } from '@/components/ui/Switch';
 import { Tap } from '@/components/ui/Tap';
 import { Text } from '@/components/ui/Text';
 import { useAudience } from '@/hooks/useAudience';
@@ -51,6 +53,7 @@ const PAGE_LABELS = {
   white: 'book.pageWhite',
   beige: 'book.pageBeige',
   dark: 'book.pageDark',
+  black: 'book.pageBlack',
 } as const satisfies Record<ReaderPrefs['page'], ParseKeys>;
 
 /** What screen readers say for a page colour: "White page". */
@@ -59,6 +62,7 @@ const PAGE_SPOKEN_LABELS = {
   white: 'book.pageWhiteLabel',
   beige: 'book.pageBeigeLabel',
   dark: 'book.pageDarkLabel',
+  black: 'book.pageBlackLabel',
 } as const satisfies Record<ReaderPrefs['page'], ParseKeys>;
 
 const SWATCH_SIZE = 48;
@@ -71,7 +75,7 @@ const styles = StyleSheet.create({
   typeface: { flex: 1, alignItems: 'center', paddingVertical: space[3], borderWidth: 2 },
   swatchOption: { alignItems: 'center', gap: space[1] },
   swatch: { width: SWATCH_SIZE, height: SWATCH_SIZE, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },
-  sample: { padding: space[4], borderRadius: radius.md, borderWidth: 1 },
+  sample: { padding: space[4], borderRadius: radius.md, borderWidth: 1, overflow: 'hidden' },
 });
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => {
@@ -119,6 +123,7 @@ export const ReaderMenuSheet = ({ book, onOpen }: ReaderMenuSheetProps) => {
     white: readerPages.white,
     beige: readerPages.beige,
     dark: readerPages.dark,
+    black: readerPages.black,
   };
 
   return (
@@ -228,7 +233,7 @@ export const ReaderMenuSheet = ({ book, onOpen }: ReaderMenuSheetProps) => {
         </Section>
 
         <Section title={t('book.page')}>
-          <Box row gap={4}>
+          <Box row gap={2} justify="between">
             {READER_PAGES.map((key) => {
               const isChosen = prefs.page === key;
               return (
@@ -255,12 +260,28 @@ export const ReaderMenuSheet = ({ book, onOpen }: ReaderMenuSheetProps) => {
           </Box>
         </Section>
 
+        <Box row align="center" gap={3}>
+          <Box flex>
+            <Text>{t('book.redFilter')}</Text>
+            <Text variant="caption" color="inkMuted">
+              {t('book.redFilterDetail')}
+            </Text>
+          </Box>
+          <Switch
+            value={prefs.isRedFilterOn}
+            onValueChange={(isRedFilterOn) => setReader({ isRedFilterOn })}
+            accessibilityLabel={`${t('book.redFilter')}. ${t('book.redFilterDetail')}`}
+          />
+        </Box>
+
         {/* A sample line shows the result without closing the sheet. */}
         <View style={[styles.sample, { backgroundColor: page.background, borderColor: colors.line }]}>
           <PageText style={text}>
             {/* `t` is passed so the sample follows a language change: Trans does not listen for it itself. */}
             <Trans t={t} i18nKey="book.readerSample" components={{ spoken: <PageText style={{ color: page.text }} /> }} />
           </PageText>
+          {/* The sheet is drawn above the page's own filter, so the sample carries one. */}
+          <RedFilter />
         </View>
       </Box>
 

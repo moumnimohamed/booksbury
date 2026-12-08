@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChapterRow } from '@/components/audiobook/ChapterRow';
 import { ReadAloudControls } from '@/components/player/ReadAloudControls';
 import { ReadAloudText } from '@/components/player/ReadAloudText';
+import { RedFilter } from '@/components/player/RedFilter';
 import { Box } from '@/components/ui/Box';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -298,6 +299,7 @@ const ReadAloudView = ({ book }: { book: TextBook }) => {
           strong={page.isDark !== isDark}
         />
       </View>
+      <RedFilter />
 
       <Sheet isOpen={sheetKind !== null} onClose={() => setSheetKind(null)} isDimmed={sheetKind !== 'text'}>
         {sheetKind === 'chapters' && <ChapterList book={book} chapterIndex={chapterIndex} isPlaying={isPlaying} onPick={handlePickChapter} />}

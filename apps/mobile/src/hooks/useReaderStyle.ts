@@ -38,7 +38,9 @@ export const useReaderStyle = (): { prefs: ReaderPrefs; text: TextStyle; page: R
 
   return useMemo(() => {
     const themePage = isAppDark ? 'dark' : 'white';
-    const chosen = readerPages[prefs.page === 'auto' ? themePage : prefs.page];
+    const pickedPage = prefs.page === 'auto' ? themePage : prefs.page;
+    // Under the red filter a light page would turn bright red: the page is black instead.
+    const chosen = readerPages[prefs.isRedFilterOn ? 'black' : pickedPage];
     const palette = chosen.isDark ? darkColors : lightColors;
     const page: ReaderPage = {
       background: chosen.background,

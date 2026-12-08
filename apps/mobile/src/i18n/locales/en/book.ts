@@ -99,10 +99,14 @@ export const book = {
   pageWhite: 'White',
   pageBeige: 'Beige',
   pageDark: 'Dark',
+  pageBlack: 'Black',
   pageAutoLabel: 'Auto page',
   pageWhiteLabel: 'White page',
   pageBeigeLabel: 'Beige page',
   pageDarkLabel: 'Dark page',
+  pageBlackLabel: 'Black page',
+  redFilter: 'Red filter',
+  redFilterDetail: 'For reading at night: the page turns black and the text red.',
   // The <spoken> part is drawn as the line being read aloud.
   readerSample: 'Call me Ishmael. <spoken>Some years ago, never mind how long precisely,</spoken> I thought I would sail about a little.',
 

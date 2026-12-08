@@ -19,7 +19,7 @@ export const READER_FONTS = ['sans', 'serif', 'legible'] as const;
 export const READER_SPACINGS = ['compact', 'normal', 'relaxed'] as const;
 export const READER_MARGINS = ['narrow', 'normal', 'wide'] as const;
 export const READER_ALIGNS = ['left', 'justify'] as const;
-export const READER_PAGES = ['auto', 'white', 'beige', 'dark'] as const;
+export const READER_PAGES = ['auto', 'white', 'beige', 'dark', 'black'] as const;
 
 /** App themes offered in Profile. "system" (Auto) follows the phone's light or dark mode. */
 export const APP_THEMES = ['light', 'dark', 'system'] as const;
@@ -33,6 +33,8 @@ export type ReaderPrefs = {
   margins: (typeof READER_MARGINS)[number];
   align: (typeof READER_ALIGNS)[number];
   page: (typeof READER_PAGES)[number];
+  /** Red night filter over the reader. It also switches the page to black. */
+  isRedFilterOn: boolean;
 };
 
 export const DEFAULT_READER_PREFS: ReaderPrefs = {
@@ -42,6 +44,7 @@ export const DEFAULT_READER_PREFS: ReaderPrefs = {
   margins: 'normal',
   align: 'left',
   page: 'auto',
+  isRedFilterOn: false,
 };
 
 type SettingsState = {
