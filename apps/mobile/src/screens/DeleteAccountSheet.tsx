@@ -2,13 +2,14 @@ import type { ParseKeys } from 'i18next';
 import Trash2 from 'lucide-react-native/icons/trash-2';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView } from 'react-native';
+
 import { toast } from 'sonner-native';
 
 import { Dunkey } from '@/components/mascot/Dunkey';
 import { Box } from '@/components/ui/Box';
 import { Button } from '@/components/ui/Button';
 import { Sheet } from '@/components/ui/Sheet';
+import { SheetScrollView } from '@/components/ui/SheetScrollView';
 import { Text } from '@/components/ui/Text';
 import { TextField } from '@/components/ui/TextField';
 import { deleteAccount } from '@/services/appwrite/accountDeletion';
@@ -72,7 +73,7 @@ export const DeleteAccountSheet = ({ isOpen, onClose, email, onDeleted }: Delete
 
   return (
     <Sheet isOpen={isOpen} onClose={handleClose}>
-      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <SheetScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Box px={4} pt={1} pb={4} gap={4}>
           <Box row align="center" gap={3}>
             <Dunkey mood="sleepy" size={DUNKEY_SIZE} />
@@ -127,7 +128,7 @@ export const DeleteAccountSheet = ({ isOpen, onClose, email, onDeleted }: Delete
             <Button variant="ghost" full label={t('common.cancel')} disabled={isDeleting} onPress={handleClose} />
           </Box>
         </Box>
-      </ScrollView>
+      </SheetScrollView>
     </Sheet>
   );
 };

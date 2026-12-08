@@ -40,6 +40,7 @@ export const player: LocaleOf<typeof source> = {
 
   readAlongTitle: 'Lis en écoutant',
   readAlongBody: 'Récupère le texte de ce livre pour le suivre pendant que tu écoutes.',
+  readAlongAfterAudio: 'Télécharge d’abord l’audio. Tu pourras ensuite récupérer son texte pour suivre.',
   getText: 'Récupérer le texte',
   noTextYet: 'Pas encore de texte',
   noTextInChapter: 'Pas de texte dans ce chapitre',

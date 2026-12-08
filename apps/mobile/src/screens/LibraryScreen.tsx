@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import Book from 'lucide-react-native/icons/book';
 import Bookmark from 'lucide-react-native/icons/bookmark';
+import FileText from 'lucide-react-native/icons/file-text';
 import GraduationCap from 'lucide-react-native/icons/graduation-cap';
 import Plus from 'lucide-react-native/icons/plus';
 import Type from 'lucide-react-native/icons/type';
@@ -10,7 +11,9 @@ import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
 
 import { BookListItem } from '@/components/audiobook/BookListItem';
 import { SwipeToDelete } from '@/components/audiobook/SwipeToDelete';
+import { TextBookListItem } from '@/components/audiobook/TextBookListItem';
 import { Box } from '@/components/ui/Box';
+import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
@@ -21,8 +24,10 @@ import { Text } from '@/components/ui/Text';
 import { useAudience } from '@/hooks/useAudience';
 import { useBottomSpace, useFloatingBottom } from '@/hooks/useBottomSpace';
 import { useDeleteBook } from '@/hooks/useDeleteBook';
+import { useDeleteTextBook } from '@/hooks/useDeleteTextBook';
 import { useGenerateCover } from '@/hooks/useGenerateCover';
 import { useBooks } from '@/hooks/useLibrary';
+import { useTextBooks } from '@/hooks/useTextBooks';
 import { coverService } from '@/services/cover/coverService';
 import { requireAccount } from '@/store/authStore';
 import { useFlashcardStore } from '@/store/flashcardStore';
@@ -41,12 +46,14 @@ const styles = StyleSheet.create({
   filterScroll: { marginHorizontal: -space[4], marginBottom: space[1] },
   filters: { gap: space[2], paddingHorizontal: space[4] },
   emptyIcon: { width: 64, height: 64, marginBottom: space[1] },
+  emptyAction: { marginTop: space[3] },
   floating: { position: 'absolute', right: space[4] },
 });
 
 const SECTIONS = [
   { key: 'books', label: 'library.sectionBooks' },
   { key: 'flashcards', label: 'library.sectionFlashcards' },
+  { key: 'texts', label: 'readAloud.section' },
 ] as const;
 type Section = (typeof SECTIONS)[number]['key'];
 
@@ -151,13 +158,55 @@ const BookList = () => {
   );
 };
 
-/** Library: your books and your flashcards. Add and study from the floating "+". */
+/** Texts read aloud by the on-device voice. Swipe a row to delete it. */
+const TextBookList = () => {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const bottomSpace = useBottomSpace();
+  const { touch } = useAudience();
+  const textBooks = useTextBooks();
+  const deleteTextBook = useDeleteTextBook();
+
+  return (
+    <FlatList
+      data={textBooks}
+      keyExtractor={(book) => book.id}
+      showsVerticalScrollIndicator={false}
+      // Room for the floating "+" under the last row.
+      contentContainerStyle={[styles.list, { paddingBottom: bottomSpace + touch + space[4] }]}
+      ListEmptyComponent={
+        <Box center gap={2} py={7}>
+          <Box center bg="surface100" radius="pill" style={styles.emptyIcon}>
+            <Icon as={FileText} size={28} />
+          </Box>
+          <Text variant="headline" align="center">
+            {t('readAloud.emptyTitle')}
+          </Text>
+          <Text color="inkMuted" align="center">
+            {t('readAloud.emptyBody')}
+          </Text>
+          {/* Ink, so the floating "+" stays the one yellow of the screen. */}
+          <View style={styles.emptyAction}>
+            <Button variant="ink" icon={FileText} label={t('readAloud.addText')} onPress={() => router.navigate('/import-text')} />
+          </View>
+        </Box>
+      }
+      renderItem={({ item }) => (
+        <SwipeToDelete label={item.title} onDelete={() => deleteTextBook(item)}>
+          <TextBookListItem book={item} onPress={() => router.navigate({ pathname: '/read/[id]', params: { id: item.id } })} />
+        </SwipeToDelete>
+      )}
+    />
+  );
+};
+
+/** Library: your books, your flashcards and your texts read aloud. Add and study from the floating "+". */
 export const LibraryScreen = () => {
   const { t } = useTranslation();
   const router = useRouter();
   const floatingBottom = useFloatingBottom();
   const params = useLocalSearchParams<{ section?: string }>();
-  const asSection = (value?: string): Section => (value === 'flashcards' ? 'flashcards' : 'books');
+  const asSection = (value?: string): Section => SECTIONS.find((section) => section.key === value)?.key ?? 'books';
   const [librarySection, setLibrarySection] = useState<Section>(asSection(params.section));
   const cardCount = useFlashcardStore((state) => state.cards.length);
   // "See flashcards" in the reader opens this tab on Flashcards. Adjusted during render, as React recommends.
@@ -179,7 +228,9 @@ export const LibraryScreen = () => {
           onChange={setLibrarySection}
         />
       </Box>
-      {librarySection === 'books' ? <BookList /> : <FlashcardList />}
+      {librarySection === 'books' && <BookList />}
+      {librarySection === 'flashcards' && <FlashcardList />}
+      {librarySection === 'texts' && <TextBookList />}
 
       <View style={[styles.floating, { bottom: floatingBottom }]}>
         <Menu
@@ -193,6 +244,7 @@ export const LibraryScreen = () => {
               onPress: () => requireAccount(t('library.signInToAddFlashcards'), () => router.navigate('/flashcard')),
             },
             { key: 'book', label: t('library.addBook'), icon: Book, onPress: () => router.navigate('/import') },
+            { key: 'text', label: t('readAloud.addText'), icon: FileText, onPress: () => router.navigate('/import-text') },
           ]}
           trigger={(open) => <IconButton icon={Plus} variant="primary" onPress={open} accessibilityLabel={t('library.addMenuLabel')} />}
         />

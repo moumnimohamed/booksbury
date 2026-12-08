@@ -2,8 +2,12 @@ import type { mascot as source } from '../en/mascot';
 import type { LocaleOf } from '../shape';
 
 export const mascot: LocaleOf<typeof source> = {
-  moodChill: 'Dunkey l’âne, détendu',
+  moodNeutral: 'Dunkey l’âne, souriant',
   moodHappy: 'Dunkey l’âne, content',
-  moodCheer: 'Dunkey l’âne, tout joyeux',
+  moodCelebrate: 'Dunkey l’âne, tout joyeux',
+  moodOops: 'Dunkey l’âne, oups',
+  moodThinking: 'Dunkey l’âne, pensif',
   moodSleepy: 'Dunkey l’âne, ensommeillé',
+  moodSad: 'Dunkey l’âne, triste',
+  moodGrumpy: 'Dunkey l’âne, grognon',
 };

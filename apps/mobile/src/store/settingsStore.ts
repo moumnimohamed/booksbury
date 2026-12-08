@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import { DEFAULT_ENGLISH_VOICE, type EnglishVoiceKey, type ReadAloudRate } from '@/constants/readAloudVoices';
 import { systemLanguage } from '@/services/app/systemLanguage';
 import { storageKey } from '@/services/storage/keyValueStore';
 import { deviceLanguage } from '@/services/translation/translationService';
@@ -71,6 +72,10 @@ type SettingsState = {
   imageProviderOrder: string[];
   /** Ids of the paid AIs the learner connected (see connectedAis.ts). Their keys are in secure storage. */
   connectedAiIds: string[];
+  /** Kokoro voice that reads English text books. */
+  readAloudVoice: EnglishVoiceKey;
+  /** Speed of the read-aloud voice. */
+  readAloudRate: ReadAloudRate;
   isHydrated: boolean;
 };
 
@@ -95,6 +100,8 @@ type SettingsActions = {
   setImageProviderOrder: (ids: string[]) => void;
   /** Adds or removes a paid AI from the connected ones. */
   setAiConnected: (id: string, isConnected: boolean) => void;
+  setReadAloudVoice: (voice: EnglishVoiceKey) => void;
+  setReadAloudRate: (rate: ReadAloudRate) => void;
   reset: () => void;
 };
 
@@ -116,6 +123,8 @@ const defaults = {
   learnerName: '',
   imageProviderOrder: [],
   connectedAiIds: [],
+  readAloudVoice: DEFAULT_ENGLISH_VOICE,
+  readAloudRate: 1,
 } satisfies Omit<SettingsState, 'isHydrated'>;
 
 type Persisted = Omit<SettingsState, 'isHydrated'>;
@@ -152,6 +161,8 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()(
           // An AI the learner just connected (and pays for) paints first. It can still be moved in AI order.
           ...(isConnected && { imageProviderOrder: withFirst(state.imageProviderOrder, [id]) }),
         })),
+      setReadAloudVoice: (readAloudVoice) => set({ readAloudVoice }),
+      setReadAloudRate: (readAloudRate) => set({ readAloudRate }),
       // Keeps the onboarding answer, the language, the theme and Kids mode: deleting data should not change how the app looks.
       reset: () =>
         set((state) => ({
@@ -218,6 +229,8 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()(
         learnerName,
         imageProviderOrder,
         connectedAiIds,
+        readAloudVoice,
+        readAloudRate,
       }): Persisted => ({
         playbackRate,
         skipBackSec,
@@ -235,6 +248,8 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()(
         learnerName,
         imageProviderOrder,
         connectedAiIds,
+        readAloudVoice,
+        readAloudRate,
       }),
       onRehydrateStorage: () => () => {
         useSettingsStore.setState({ isHydrated: true });

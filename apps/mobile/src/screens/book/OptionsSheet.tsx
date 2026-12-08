@@ -13,9 +13,10 @@ import Share from 'lucide-react-native/icons/share';
 import Sparkles from 'lucide-react-native/icons/sparkles';
 import Trash2 from 'lucide-react-native/icons/trash-2';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, Share as ShareSheet, StyleSheet } from 'react-native';
+import { Share as ShareSheet, StyleSheet } from 'react-native';
 
 import { OptionRows } from '@/components/audiobook/OptionRows';
+import { SheetScrollView } from '@/components/ui/SheetScrollView';
 import { Text } from '@/components/ui/Text';
 import { useDeleteBook } from '@/hooks/useDeleteBook';
 import { useGenerateCover } from '@/hooks/useGenerateCover';
@@ -81,7 +82,7 @@ export const OptionsSheet = ({ book, onClose, onOpen }: OptionsSheetProps) => {
   };
 
   return (
-    <ScrollView style={styles.list} contentContainerStyle={styles.content}>
+    <SheetScrollView style={styles.list} contentContainerStyle={styles.content}>
       <Text variant="title" numberOfLines={2} accessibilityRole="header">
         {book.title}
       </Text>
@@ -128,6 +129,6 @@ export const OptionsSheet = ({ book, onClose, onOpen }: OptionsSheetProps) => {
           { icon: Trash2, title: t('book.deleteBook'), isDanger: true, onPress: () => void handleDelete() },
         ]}
       />
-    </ScrollView>
+    </SheetScrollView>
   );
 };

@@ -87,13 +87,13 @@ const NAME_MAX_LENGTH = 30;
 
 const THEME_LABELS = { light: 'profile.themeLight', dark: 'profile.themeDark', system: 'profile.themeAuto' } as const satisfies Record<AppThemeName, ParseKeys>;
 
-type ProfileMood = Exclude<DunkeyMood, 'cheer'>;
+type ProfileMood = Extract<DunkeyMood, 'sleepy' | 'happy' | 'neutral'>;
 
 /** What Dunkey says in Kids mode. He never blames a missed day. The happy line also exists with the learner's name. */
 const DUNKEY_LINES = {
   sleepy: 'profile.dunkeySleepy',
   happy: 'profile.dunkeyHappy',
-  chill: 'profile.dunkeyChill',
+  neutral: 'profile.dunkeyChill',
 } as const satisfies Record<ProfileMood, ParseKeys>;
 
 type SettingsGroupProps = { title: string; children: ReactNode };
@@ -184,7 +184,7 @@ export const ProfileScreen = () => {
   const dunkeyMood = (): ProfileMood => {
     if (streak.isBroken) return 'sleepy';
     if (streak.isActiveToday) return 'happy';
-    return 'chill';
+    return 'neutral';
   };
   const mood = dunkeyMood();
   const dunkeyLine = mood === 'happy' && learnerName ? t('profile.dunkeyHappyNamed', { name: learnerName }) : t(DUNKEY_LINES[mood]);

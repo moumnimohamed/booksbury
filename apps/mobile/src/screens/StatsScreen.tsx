@@ -101,7 +101,7 @@ export const StatsScreen = () => {
     if (dailyRows.length === 0) {
       return (
         <Card gap={3} align="center">
-          <Dunkey mood="chill" />
+          <Dunkey mood="neutral" />
           <Text color="inkMuted" align="center">
             {t('stats.empty')}
           </Text>

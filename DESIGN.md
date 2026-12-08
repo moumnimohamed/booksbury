@@ -251,17 +251,23 @@ Streak chip, XP bar, level badge and the +XP chip.
 
 ## Mascot
 
-Dunkey, a Moroccan donkey, who reacts to the learner's progress. He is a black and white line drawing with round eyes and a tuft of hair (`apps/mobile/assets/mascot/dunkey.png`, built from `dunkey-source.png` by `apps/mobile/scripts/build-mascot.mjs`). The drawing has one face: the moods below choose when he shows and what he says, and are told to screen readers.
+Dunkey, a Moroccan donkey, who reacts to the learner's progress. He is a black and white line drawing with round eyes and a tuft of hair. Each mood has its own 24-frame sprite sheet in `apps/mobile/assets/mascot/moods/` (6 x 4 cells of 600 px: 12 head turns with eyes open, then the same 12 with eyes closed), drawn by `apps/mobile/scripts/generate-donkey.mjs` (`npm run donkey`). `DonkeyMascot` turns his head with the phone's tilt, blinks, and bounces when the mood changes. `Dunkey` wraps it with the screen-reader label and the mascot dial size. The app icon, the splash image and the Chrome extension icons are drawn from the front frame of the neutral sheet by `apps/mobile/scripts/mascot-raster.mjs` (`npm run icons` in each app). The moods below choose when he shows and what he says, and are told to screen readers.
 
 Personality: the laziest learner in Morocco. Dunkey hates effort, so he found the easy way: lie back, listen to a book, tap a word, done.
 
 Moods (one per moment, never decorative)
-- Chill (default, half-closed eyes, side smile): home screen, while listening. "Relax. Just listen."
-- Happy: cards are due, a session is ready.
-- Cheer: streak milestone, level up, deck finished.
-- Sleepy (ears drooped): streak broken or inactive for a day. Gentle, never guilt-tripping.
+- Neutral (default, smile): Home when the learner studied today, while listening, empty states, the answer side of a card.
+- Thinking (eyes up, question mark): a card's question is showing and the answer is hidden.
+- Happy (big smile, sparkles): for 1.5 s after a card is marked remembered. Also onboarding and sign-in.
+- Oops (wide eyes, sweat drop): for 1.5 s after a card is marked "not yet". Surprised, not angry.
+- Celebrate (closed happy eyes, confetti): session complete, at 280 px, with a line for a 7, 30 or 100-day streak. Also level up and a finished deck.
+- Sleepy (half-closed eyes, zzz): Home when the learner studied yesterday but not yet today.
+- Sad (drooping ears, frown): Home when the learner missed yesterday.
+- Grumpy (angry eyes, ears out): Home after 3 or more days without studying. A playful sulk, never an insult: his line asks where the learner has been.
 
-Mascot dial: Kids see Dunkey at 136px with speech bubbles on most screens. Adults see Dunkey at 96px, only on session start, streak and level moments. Speech bubble: `glass-tint-sun` with `radius-xl`. Max about 6 words.
+Home picks the mood with `getDonkeyMood(lastStudyDate, now)` in `apps/mobile/src/utils/donkeyMood.ts`: grumpy, then sad, then sleepy, then neutral, the first match wins.
+
+Mascot dial: Kids see Dunkey at 136px with speech bubbles on most screens. Adults see Dunkey at 96px, only on session start, streak and level moments, plus a 56px Dunkey under the flashcard deck that reacts to each card. Speech bubble: `glass-tint-sun` with `radius-xl`. Max about 6 words.
 
 The drawing is black and white and the same in both themes: his face is filled white, so he stays readable on a dark surface. Dunkey is an original character. Do not reference, imitate or trace existing cartoon donkeys.
 
@@ -296,7 +302,7 @@ There is no UI library and no Tailwind. Everything is React Native `StyleSheet` 
 | Current theme (light or dark) | `useTheme()` in `apps/mobile/src/hooks/useTheme.ts` |
 | Mascot dial (kids or adults) | `useAudience()` in `apps/mobile/src/hooks/useAudience.ts`, switched by Kids mode in Profile |
 | Base components | `apps/mobile/src/components/ui/` (`Box`, `Text`, `Tap`, `Button`, `IconButton`, `Icon`, `Chip`, `Tag`, `Card`, `Glass`, `ProgressBar`, `SegmentedControl`, `TextField`, `Sheet`, `Menu`, `Screen`, `ScreenHeader`, `Spinner`, `Divider`, `Switch`, `ToastHost`) |
-| Mascot | `apps/mobile/src/components/mascot/Dunkey.tsx`, `SpeechBubble.tsx` |
+| Mascot | `apps/mobile/src/components/mascot/Dunkey.tsx`, `DonkeyMascot.tsx`, `SpeechBubble.tsx`, moods in `apps/mobile/src/utils/donkeyMood.ts` |
 | Gamification | `apps/mobile/src/components/rewards/`, logic in `apps/mobile/src/utils/rewards.ts` and `apps/mobile/src/store/rewardStore.ts` |
 | Review scheduling (Again / Hard / Good / Easy) | `apps/mobile/src/utils/srs.ts`, `apps/mobile/src/store/flashcardStore.ts` |
 | Icons | `lucide-react-native`, one import per icon, drawn through `Icon` with a 2.2 stroke |

@@ -22,6 +22,7 @@ import { ui } from './fr/ui.ts';
 import { player } from './fr/player.ts';
 import { errors } from './fr/errors.ts';
 import { genres } from './fr/genres.ts';
+import { readAloud } from './fr/readAloud.ts';
 
 /** French texts, one file per area in fr/, with the keys of en/. */
 export const fr = {
@@ -49,4 +50,5 @@ export const fr = {
   player,
   errors,
   genres,
+  readAloud,
 };

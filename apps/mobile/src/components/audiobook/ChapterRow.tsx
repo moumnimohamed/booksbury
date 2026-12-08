@@ -16,7 +16,8 @@ const styles = StyleSheet.create({
 });
 
 type ChapterRowProps = {
-  chapter: Chapter;
+  /** A chapter of a text book has no start time: the row then shows none. */
+  chapter: Pick<Chapter, 'index' | 'title'> & { startSec?: number };
   /** The chapter being played right now. */
   active: boolean;
   playing: boolean;
@@ -58,9 +59,11 @@ export const ChapterRow = ({ chapter, active, playing, onPress, disabled = false
       <Text flex color={active ? 'sunText' : 'ink'} numberOfLines={2}>
         {chapter.title}
       </Text>
-      <Text variant="caption" color="inkSubtle">
-        {formatClock(chapter.startSec)}
-      </Text>
+      {chapter.startSec !== undefined && (
+        <Text variant="caption" color="inkSubtle">
+          {formatClock(chapter.startSec)}
+        </Text>
+      )}
     </Tap>
   );
 };

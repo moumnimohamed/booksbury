@@ -9,6 +9,7 @@ import { Literata_400Regular } from '@expo-google-fonts/literata/400Regular';
 import { Nunito_500Medium } from '@expo-google-fonts/nunito/500Medium';
 import { Nunito_700Bold } from '@expo-google-fonts/nunito/700Bold';
 import { Nunito_800ExtraBold } from '@expo-google-fonts/nunito/800ExtraBold';
+import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -58,6 +59,7 @@ const RootNavigator = () => {
         <Stack.Screen name="book/[id]/about" getId={bookIdParam} />
         <Stack.Screen name="book/[id]/audio" getId={bookIdParam} />
         <Stack.Screen name="book/[id]/edit-chapters" getId={bookIdParam} />
+        <Stack.Screen name="read/[id]" getId={bookIdParam} />
         {/* The player of the book in the mini player: slides up, swipe down (iOS) or back (Android) to close. */}
         <Stack.Screen name="player" options={SLIDE_UP} dangerouslySingular />
         <Stack.Screen name="study" options={SLIDE_UP} dangerouslySingular />
@@ -65,6 +67,7 @@ const RootNavigator = () => {
         <Stack.Screen name="stats" dangerouslySingular />
         <Stack.Screen name="account" dangerouslySingular />
         <Stack.Screen name="import" options={MODAL} dangerouslySingular />
+        <Stack.Screen name="import-text" options={MODAL} dangerouslySingular />
         <Stack.Screen name="flashcard" options={MODAL} dangerouslySingular />
       </Stack>
       <SignInSheet />
@@ -97,7 +100,10 @@ const RootLayout = () => {
   return (
     // Required once at the root for gestures such as swipe to delete.
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <RootNavigator />
+      {/* Sheets (components/ui/Sheet) open above everything from here. */}
+      <BottomSheetModalProvider>
+        <RootNavigator />
+      </BottomSheetModalProvider>
     </GestureHandlerRootView>
   );
 };

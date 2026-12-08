@@ -109,7 +109,7 @@ export const OnboardingScreen = () => {
             <Text color="inkMuted">{t('onboarding.editGenresSubtitle')}</Text>
           </Box>
           <Box row align="center" gap={3}>
-            <Dunkey mood={hasPickedGenres ? 'cheer' : 'happy'} />
+            <Dunkey mood={hasPickedGenres ? 'celebrate' : 'happy'} />
             <Box flex>
               <SpeechBubble text={dunkeyLine()} />
             </Box>

@@ -3,11 +3,12 @@ import Check from 'lucide-react-native/icons/check';
 import Search from 'lucide-react-native/icons/search';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { Box } from '@/components/ui/Box';
 import { Divider } from '@/components/ui/Divider';
 import { Icon } from '@/components/ui/Icon';
+import { SheetScrollView } from '@/components/ui/SheetScrollView';
 import { Tap } from '@/components/ui/Tap';
 import { Text } from '@/components/ui/Text';
 import { TextField } from '@/components/ui/TextField';
@@ -133,7 +134,7 @@ export const SettingChoiceSheet = ({ choiceKey, onClose }: SettingChoiceSheetPro
           autoCorrect={false}
         />
       )}
-      <ScrollView style={styles.list} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.listContent}>
+      <SheetScrollView style={styles.list} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.listContent}>
         <Box bg="surface100" radius="lg" accessibilityRole="radiogroup" style={styles.group}>
           {shownChoices.map((choice, index) => {
             const isChosen = choice.value === currentValue;
@@ -167,7 +168,7 @@ export const SettingChoiceSheet = ({ choiceKey, onClose }: SettingChoiceSheetPro
             );
           })}
         </Box>
-      </ScrollView>
+      </SheetScrollView>
     </Box>
   );
 };

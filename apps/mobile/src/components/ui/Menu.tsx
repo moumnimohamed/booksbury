@@ -1,4 +1,5 @@
 import type { LucideIcon } from 'lucide-react-native';
+import Check from 'lucide-react-native/icons/check';
 import { useState, type ComponentRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -14,6 +15,7 @@ import { Text } from './Text';
 const styles = StyleSheet.create({
   menu: { position: 'absolute', minWidth: 220 },
   item: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: space[4] },
+  check: { marginStart: 'auto' },
 });
 
 const GAP = space[2];
@@ -26,6 +28,8 @@ export type MenuItem = {
   /** A delete: drawn in the danger colour. */
   isDanger?: boolean;
   disabled?: boolean;
+  /** The current choice of a pick list (a voice): a check at the end, announced as selected. */
+  isSelected?: boolean;
 };
 
 type Anchor = { x: number; y: number; width: number; height: number };
@@ -83,7 +87,7 @@ export const Menu = ({ items, trigger, placement = 'below' }: MenuProps) => {
                   disabled={item.disabled}
                   accessibilityRole="menuitem"
                   accessibilityLabel={item.label}
-                  accessibilityState={{ disabled: item.disabled }}
+                  accessibilityState={{ disabled: item.disabled, selected: item.isSelected }}
                   onPress={() => {
                     handleClose();
                     item.onPress();
@@ -98,6 +102,11 @@ export const Menu = ({ items, trigger, placement = 'below' }: MenuProps) => {
                   <Text variant="label" color={color} numberOfLines={1}>
                     {item.label}
                   </Text>
+                  {!!item.isSelected && (
+                    <View style={styles.check}>
+                      <Icon as={Check} size={20} color={color} />
+                    </View>
+                  )}
                 </Pressable>
               );
             })}

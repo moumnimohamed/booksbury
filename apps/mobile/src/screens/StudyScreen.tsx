@@ -16,14 +16,17 @@ import { Screen } from '@/components/ui/Screen';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { Text } from '@/components/ui/Text';
 import { useAudience } from '@/hooks/useAudience';
+import { useDonkeyReaction } from '@/hooks/useDonkeyReaction';
 import { useGoBack } from '@/hooks/useGoBack';
 import { useLearnerName } from '@/hooks/useLearnerName';
+import { useRewards } from '@/hooks/useRewards';
 import { haptics } from '@/services/haptics/haptics';
 import { requireAccount, useAuthStore } from '@/store/authStore';
 import { useFlashcardStore } from '@/store/flashcardStore';
 import { newSessionId, useLearningStore } from '@/store/learningStore';
 import { useSpeechStore } from '@/store/speechStore';
 import type { Flashcard } from '@/types/flashcard';
+import { isStreakMilestoneReached } from '@/utils/donkeyMood';
 import { buildDeck, KNOWN_AFTER, type DeckMode, type SwipeResult } from '@/utils/learning';
 import { XP } from '@/utils/rewards';
 
@@ -34,8 +37,10 @@ const styles = StyleSheet.create({
   stats: { alignSelf: 'stretch' },
 });
 
-/** Dunkey next to the deck in Kids mode, small enough to leave the card its room. */
+/** Dunkey under the deck, small enough to leave the card its room. */
 const COACH_SIZE = 56;
+/** Dunkey's whole drawing, confetti included, on the session-complete view. */
+const CELEBRATE_SIZE = 280;
 const BUTTON_SIZE = 64;
 
 type SessionResults = { remembered: number; notYet: number; gainedIds: string[] };
@@ -74,6 +79,8 @@ export const StudyScreen = () => {
   const isReminderPromptShown = useLearningStore((state) => state.reminder.isPromptShown);
   const swipe = useLearningStore((state) => state.swipe);
   const swipeCardRef = useRef<ComponentRef<typeof SwipeCard>>(null);
+  const { streak } = useRewards();
+  const { donkeyReaction, reactTo } = useDonkeyReaction();
 
   // Closing the review stops a sentence being read.
   useEffect(() => () => useSpeechStore.getState().stop(), []);
@@ -85,6 +92,8 @@ export const StudyScreen = () => {
   const [isCardFlipped, setIsCardFlipped] = useState(false);
   const [sessionResults, setSessionResults] = useState<SessionResults>({ remembered: 0, notYet: 0, gainedIds: [] });
   const [isReminderDismissed, setIsReminderDismissed] = useState(false);
+  // The first swipe of the day can grow the streak: compared at the end to spot a milestone.
+  const [streakDaysAtStart] = useState(streak.days);
 
   const cardsById = useMemo(() => new Map(cards.map((card) => [card.id, card])), [cards]);
   const deck = sessionDeck.map((id) => cardsById.get(id)).filter((card): card is Flashcard => card !== undefined);
@@ -100,6 +109,7 @@ export const StudyScreen = () => {
     useSpeechStore.getState().stop();
     const change = swipe(current.id, result, sessionId);
     if (change?.event.becameKnown) haptics.success();
+    reactTo(result);
     setSessionResults((results) => ({
       remembered: results.remembered + (result === 'right' ? 1 : 0),
       notYet: results.notYet + (result === 'left' ? 1 : 0),
@@ -128,7 +138,7 @@ export const StudyScreen = () => {
     return (
       <Screen header={header}>
         <Box flex center gap={3} px={5}>
-          <Dunkey mood="chill" />
+          <Dunkey mood="neutral" />
           <Text variant="headline" align="center">
             {t('study.loginTitle')}
           </Text>
@@ -145,7 +155,7 @@ export const StudyScreen = () => {
     return (
       <Screen header={header}>
         <Box flex center gap={3} px={5}>
-          <Dunkey mood="chill" />
+          <Dunkey mood="neutral" />
           <Text variant="headline" align="center">
             {t('study.noCardsTitle')}
           </Text>
@@ -163,7 +173,7 @@ export const StudyScreen = () => {
     return (
       <Screen header={header}>
         <Box flex center gap={3} px={5}>
-          <Dunkey mood="cheer" />
+          <Dunkey mood="celebrate" />
           <Text variant="headline" align="center">
             {isWeekly ? t('study.nothingWeeklyTitle') : t('study.allKnownTitle')}
           </Text>
@@ -182,14 +192,22 @@ export const StudyScreen = () => {
 
   if (!current) {
     const swiped = sessionResults.remembered + sessionResults.notYet;
+    const isMilestone = isStreakMilestoneReached(streakDaysAtStart, streak.days);
     const gained = sessionResults.gainedIds.map((id) => cardsById.get(id)?.text).filter((text): text is string => !!text);
     return (
       <Screen header={header}>
         <Box flex center gap={5} px={5}>
-          <Dunkey mood="cheer" />
-          <Text variant="display" align="center">
-            {learnerName ? t('study.cheerNamed', { name: learnerName }) : t('study.cheer')}
-          </Text>
+          <Dunkey mood="celebrate" size={CELEBRATE_SIZE} framing="cell" />
+          <Box gap={1} align="center">
+            <Text variant="display" align="center">
+              {learnerName ? t('study.cheerNamed', { name: learnerName }) : t('study.cheer')}
+            </Text>
+            {isMilestone && (
+              <Text variant="headline" color="sunText" align="center">
+                {t('study.streakMilestone', { count: streak.days })}
+              </Text>
+            )}
+          </Box>
           <Box row gap={3} style={styles.stats}>
             <StatBox value={String(sessionResults.remembered)} label={t('study.statRemembered', { count: sessionResults.remembered })} />
             <StatBox value={String(sessionResults.notYet)} label={t('study.statNotYet')} />
@@ -215,6 +233,8 @@ export const StudyScreen = () => {
     );
   }
 
+  const cardMood = donkeyReaction ?? (isCardFlipped ? 'neutral' : 'thinking');
+
   return (
     <Screen header={header}>
       <Box flex gap={4} px={4} pb={4}>
@@ -231,12 +251,10 @@ export const StudyScreen = () => {
             onSwiped={handleSwiped}
           />
         </View>
-        {isKids && (
-          <Box row align="center" gap={2}>
-            <Dunkey mood="happy" size={COACH_SIZE} />
-            <SpeechBubble text={learnerName ? t('study.kidsHintNamed', { name: learnerName }) : t('study.kidsHint')} />
-          </Box>
-        )}
+        <Box row align="center" justify={isKids ? 'start' : 'center'} gap={2}>
+          <Dunkey mood={cardMood} size={COACH_SIZE} />
+          {isKids && <SpeechBubble text={learnerName ? t('study.kidsHintNamed', { name: learnerName }) : t('study.kidsHint')} />}
+        </Box>
         <Box row align="center" justify="center" gap={6}>
           <Box align="center" gap={1}>
             <IconButton icon={X} variant="neutral" size={BUTTON_SIZE} onPress={() => handleButton('left')} accessibilityLabel={t('study.notYet')} />

@@ -52,7 +52,7 @@ export const WordsGainedScreen = () => {
         ListHeaderComponent={gained.length > 0 ? <Text color="inkMuted">{t('study.wordsYours', { count: gained.length })}</Text> : undefined}
         ListEmptyComponent={
           <Box center gap={3} py={7} px={4}>
-            <Dunkey mood="chill" />
+            <Dunkey mood="neutral" />
             <Text variant="headline" align="center">
               {t('study.noWordsGainedTitle')}
             </Text>

@@ -38,4 +38,12 @@ export const errors: LocaleOf<typeof source> = {
   speechModelNotDownloaded: 'Le modèle de reconnaissance vocale n’a pas pu être téléchargé ({{status}}).',
 
   translationNoAnswer: 'Le service de traduction n’a pas répondu. Vérifie ta connexion et réessaie.',
+
+  readAloudFailed: 'La voix n’a pas pu lire cette phrase.',
+  readAloudNeedsBuild: 'La lecture à voix haute demande la dernière version de l’app. Mets-la à jour et réessaie.',
+  epubProtected: 'Cet EPUB est protégé (DRM), son texte ne peut pas être lu.',
+  epubUnreadable: 'Ce fichier EPUB n’a pas pu être lu.',
+  textEmpty: 'Aucun texte à lire n’a été trouvé.',
+  textFileType: 'Choisis un fichier .txt ou .epub.',
+  textFileTooBig: 'Ce fichier est trop gros pour être importé (30 Mo au maximum).',
 };

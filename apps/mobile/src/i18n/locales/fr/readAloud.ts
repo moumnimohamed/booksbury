@@ -1,0 +1,51 @@
+import type { readAloud as source } from '../en/readAloud';
+import type { LocaleOf } from '../shape';
+
+export const readAloud: LocaleOf<typeof source> = {
+  part: 'Partie {{number}}',
+  failedTitle: 'La lecture s’est arrêtée',
+
+  addTextEntry: 'Ajouter un texte à lire à voix haute',
+  addTextHint: 'Colle un texte, ou choisis un fichier .txt ou .epub. Dunkey te le lit sur ce téléphone.',
+
+  importTitle: 'Ajouter un texte',
+  titleLabel: 'Titre',
+  titlePlaceholder: 'Titre du texte',
+  authorLabel: 'Auteur (facultatif)',
+  authorPlaceholder: 'Qui l’a écrit',
+  languageLabel: 'Langue du texte',
+  languageHint: 'Elle choisit la voix qui le lit.',
+  pasteLabel: 'Texte',
+  pastePlaceholder: 'Colle le texte à lire à voix haute',
+  or: 'ou',
+  chooseFile: 'Choisir un fichier (.txt, .epub)',
+  chooseOtherFile: 'Choisir un autre fichier',
+  chaptersFound_one: '{{count}} chapitre trouvé',
+  chaptersFound_other: '{{count}} chapitres trouvés',
+  pasteInstead: 'Coller un texte à la place',
+  addAndRead: 'Ajouter et lire',
+
+  section: 'Lecture',
+  addText: 'Ajouter un texte',
+  emptyTitle: 'Aucun texte pour l’instant',
+  emptyBody: 'Ajoute un texte et Dunkey te le lit à voix haute, phrase par phrase.',
+  readingProgress: 'Progression de la lecture',
+  deleteConfirmTitle: 'Supprimer ce texte ?',
+  deleteConfirmMessage: '« {{title}} » est supprimé de cet appareil avec ses chapitres et ta position de lecture.',
+
+  emptyChapter: 'Cette partie n’a pas de texte.',
+  followVoice: 'Suivre la voix',
+  sentenceOf: 'Phrase {{current}} sur {{total}}',
+  previousSentence: 'Phrase précédente',
+  nextSentence: 'Phrase suivante',
+  voiceValue: '{{name}}, {{accent}}',
+  voiceLabel: 'Voix {{name}}. Changer de voix',
+  accentUs: 'américaine',
+  accentGb: 'britannique',
+  voiceTitle: 'Récupère la voix une fois',
+  voiceBody: 'La voix de ce texte pèse {{size}} Mo. Elle se télécharge une seule fois, puis la lecture marche hors connexion.',
+  downloadVoice: 'Télécharger la voix et lire',
+  voiceDownload: 'Téléchargement de la voix',
+  downloadingVoice: 'Téléchargement de la voix… {{percent}} %',
+  preparingVoice: 'Préparation de la voix… {{percent}} %',
+};

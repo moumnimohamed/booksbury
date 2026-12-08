@@ -39,4 +39,12 @@ export const errors: LocaleOf<typeof source> = {
   speechModelNotDownloaded: 'تعذر تنزيل نموذج التعرف على الكلام ({{status}}).',
 
   translationNoAnswer: 'لم تستجب خدمة الترجمة. تحقق من اتصالك وحاول مجددًا.',
+
+  readAloudFailed: 'تعذر على الصوت قراءة هذه الجملة.',
+  readAloudNeedsBuild: 'تتطلب القراءة بصوت عالٍ أحدث إصدار من التطبيق. حدّثه وحاول مجددًا.',
+  epubProtected: 'ملف EPUB هذا محمي (DRM)، لذا لا يمكن قراءة نصه.',
+  epubUnreadable: 'تعذرت قراءة ملف EPUB هذا.',
+  textEmpty: 'لم يُعثر على نص للقراءة.',
+  textFileType: 'اختر ملفًا بصيغة ‎.txt أو ‎.epub.',
+  textFileTooBig: 'هذا الملف كبير جدًا للاستيراد (30 ميغابايت كحد أقصى).',
 };

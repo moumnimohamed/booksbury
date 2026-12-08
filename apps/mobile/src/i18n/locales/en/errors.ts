@@ -35,4 +35,12 @@ export const errors = {
   speechModelNotDownloaded: 'The speech model could not be downloaded ({{status}}).',
 
   translationNoAnswer: 'The translation service did not answer. Check your connection and try again.',
+
+  readAloudFailed: 'The voice could not read this sentence.',
+  readAloudNeedsBuild: 'Reading aloud needs the latest version of the app. Update it and try again.',
+  epubProtected: 'This EPUB is protected (DRM), so its text cannot be read.',
+  epubUnreadable: 'This EPUB file could not be read.',
+  textEmpty: 'No text was found to read.',
+  textFileType: 'Pick a .txt or .epub file.',
+  textFileTooBig: 'This file is too big to import (30 MB at most).',
 };

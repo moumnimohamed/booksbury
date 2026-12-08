@@ -18,6 +18,7 @@ import { useReaderStyle, type ReaderPage } from '@/hooks/useReaderStyle';
 import { useTheme } from '@/hooks/useTheme';
 import { playerService } from '@/services/audio/playerService';
 import { useFlashcardStore } from '@/store/flashcardStore';
+import { useAudioDownloadStore } from '@/store/audioDownloadStore';
 import { usePlayerStore } from '@/store/playerStore';
 import { useTranscriptStore } from '@/store/transcriptStore';
 import { requireAccount } from '@/store/authStore';
@@ -425,7 +426,7 @@ const PageMessage = ({ page, title, body, action, isFailed = false, bottomInset 
   const Glyph = isFailed ? X : AlignLeft;
   return (
     <Box flex center gap={2} px={6} style={{ paddingBottom: bottomInset }}>
-      {isKids && !isFailed ? <Dunkey mood="chill" /> : <Glyph size={MESSAGE_ICON} color={page.text} strokeWidth={sizes.iconStroke} />}
+      {isKids && !isFailed ? <Dunkey mood="neutral" /> : <Glyph size={MESSAGE_ICON} color={page.text} strokeWidth={sizes.iconStroke} />}
       <Text variant="headline" align="center" style={{ color: page.text }}>
         {title}
       </Text>
@@ -513,6 +514,7 @@ export const TranscriptReader = ({ book, bottomInset = 0 }: TranscriptReaderProp
   const savedPosition = useBookProgress(book.id)?.positionSec ?? 0;
   const liveChapter = usePlayerStore((state) => (state.bookId === book.id ? state.chapterIndex : null));
   const liveDuration = usePlayerStore((state) => (state.bookId === book.id ? state.durationSec : 0));
+  const isDownloadingAudio = useAudioDownloadStore((state) => !!state.activeDownloads[book.id]);
 
   useEffect(() => {
     void load(book.id);
@@ -528,6 +530,10 @@ export const TranscriptReader = ({ book, bottomInset = 0 }: TranscriptReaderProp
 
   if (!transcript || segments.length === 0) {
     if (isPending) return working;
+    // One choice at a time: the player offers to download the audio first, the text comes after.
+    if (!book.audioSource && !isDownloadingAudio && !transcriptError) {
+      return <PageMessage page={page} title={t('player.readAlongTitle')} body={t('player.readAlongAfterAudio')} bottomInset={bottomInset} />;
+    }
     return (
       <PageMessage
         page={page}

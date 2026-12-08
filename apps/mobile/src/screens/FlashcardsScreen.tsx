@@ -282,7 +282,7 @@ export const FlashcardList = () => {
       }
       ListEmptyComponent={
         <Box center gap={3} py={7}>
-          <Dunkey mood="chill" />
+          <Dunkey mood="neutral" />
           <Text color="inkMuted" align="center">
             {t('flashcards.empty')}
           </Text>

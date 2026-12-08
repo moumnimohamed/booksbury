@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { useWindowDimensions } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 
-import { DonkeySprite } from '@/components/mascot/DonkeySprite';
+import { DonkeyMascot } from '@/components/mascot/DonkeyMascot';
 import { useLearnerName } from '@/hooks/useLearnerName';
 
 import { IntroPageLayout, type OnboardingPageProps } from './IntroPageLayout';
@@ -34,8 +34,8 @@ export const WelcomePage = ({ isActive, index, progress }: OnboardingPageProps) 
           entering={isActive ? ZoomIn.springify() : undefined}
           accessible
           accessibilityRole="image"
-          accessibilityLabel={t('mascot.moodCheer')}>
-          <DonkeySprite size={donkeySize} />
+          accessibilityLabel={t('mascot.moodHappy')}>
+          <DonkeyMascot mood="happy" size={donkeySize} />
         </Animated.View>
       }
     />

@@ -24,6 +24,7 @@ type PlayButtonProps = {
   variant?: PlayButtonVariant;
   /** Diameter. Follows the mascot dial (48px, 56px for kids) when left out. */
   size?: number;
+  disabled?: boolean;
 };
 
 /**
@@ -31,7 +32,7 @@ type PlayButtonProps = {
  * `IconButton` ignores presses. This one stays pressable, so a slow stream
  * can still be paused before it starts.
  */
-export const PlayButton = ({ isPlaying, isBuffering, onPress, variant = 'primary', size }: PlayButtonProps) => {
+export const PlayButton = ({ isPlaying, isBuffering, onPress, variant = 'primary', size, disabled = false }: PlayButtonProps) => {
   const { t } = useTranslation();
   const { touch } = useAudience();
   const palette = COLORS[variant];
@@ -44,9 +45,10 @@ export const PlayButton = ({ isPlaying, isBuffering, onPress, variant = 'primary
       pressedBg={palette.pressed}
       radius="pill"
       onPress={onPress}
+      disabled={disabled}
       hitSlop={Math.max(0, (touch - diameter) / 2)}
       accessibilityLabel={isPlaying ? t('player.pause') : t('player.play')}
-      accessibilityState={{ busy: isBuffering }}
+      accessibilityState={{ busy: isBuffering, disabled }}
       style={{ width: diameter, height: diameter }}>
       {isBuffering ? <Spinner color={palette.icon} /> : <Icon as={isPlaying ? Pause : Play} size={Math.round(diameter * 0.46)} color={palette.icon} filled />}
     </Tap>

@@ -22,6 +22,7 @@ import { ui } from './ar/ui.ts';
 import { player } from './ar/player.ts';
 import { errors } from './ar/errors.ts';
 import { genres } from './ar/genres.ts';
+import { readAloud } from './ar/readAloud.ts';
 
 /** Arabic texts, one file per area in ar/, with the keys of en/ and the six Arabic plural forms. */
 export const ar = {
@@ -49,4 +50,5 @@ export const ar = {
   player,
   errors,
   genres,
+  readAloud,
 };

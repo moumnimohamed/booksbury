@@ -16,6 +16,8 @@ import { Cover } from './Cover';
 
 const styles = StyleSheet.create({
   texts: { flex: 1, gap: 2 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  meta: { flexShrink: 1 },
   state: { marginTop: space[1] },
   coverButton: { marginRight: space[3] },
 });
@@ -35,6 +37,10 @@ type BookListItemProps = {
   /** Listening progress, shown as a thin ink bar when started. */
   positionSec?: number;
   durationSec?: number;
+  /** Progress as a share from 0 to 1, for books measured otherwise than in seconds (text read aloud). Wins over the position. */
+  progress?: number;
+  /** A short neutral badge next to the meta line, such as the language of a text: "Fr". */
+  badge?: { text: string; spokenLabel: string };
   /** A state worth a word, such as "No audio yet". Shown as a neutral tag in place of the progress bar. */
   status?: string;
   /** Shows a round button that generates a cover from the title. */
@@ -52,28 +58,36 @@ export const BookListItem = ({
   onPress,
   positionSec = 0,
   durationSec = 0,
+  progress,
+  badge,
   status,
   onGenerateCover,
   isGeneratingCover = false,
 }: BookListItemProps) => {
   const { t } = useTranslation();
-  const ratio = progressRatio(positionSec, durationSec);
+  const ratio = progress ?? progressRatio(positionSec, durationSec);
+  const spokenLabel = [title, author, badge?.spokenLabel].filter((part) => !!part).join(', ');
 
   return (
     <Box row align="center" bg="surface0" radius="md" border shadow="card">
       {/* The cover button is a sibling of the row's tap area, not a child, so screen readers reach both. */}
-      <Tap onPress={onPress} accessibilityLabel={`${title}, ${author}`} row flex align="center" gap={3} p={3}>
+      <Tap onPress={onPress} accessibilityLabel={spokenLabel} row flex align="center" gap={3} p={3}>
         <Cover uri={coverUri} fill={coverFill} width={COVER_WIDTH} aspectRatio={layout.coverAspectRatio} radius="sm" />
         <View style={styles.texts}>
           <Text variant="headline" numberOfLines={1}>
             {title}
           </Text>
-          <Text variant="label" color="inkMuted" numberOfLines={1}>
-            {author}
-          </Text>
-          <Text variant="caption" color="inkSubtle" numberOfLines={1}>
-            {meta}
-          </Text>
+          {!!author && (
+            <Text variant="label" color="inkMuted" numberOfLines={1}>
+              {author}
+            </Text>
+          )}
+          <View style={styles.metaRow}>
+            {!!badge && <Tag label={badge.text} />}
+            <Text variant="caption" color="inkSubtle" numberOfLines={1} style={styles.meta}>
+              {meta}
+            </Text>
+          </View>
           {!!status && (
             <View style={styles.state}>
               <Tag label={status} />

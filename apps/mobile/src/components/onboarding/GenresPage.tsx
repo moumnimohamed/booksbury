@@ -28,7 +28,7 @@ export const GenresPage = ({ isActive, index, progress, pickedGenres, onToggleGe
       progress={progress}
       title={t('onboarding.genresTitle')}
       subtitle={t('onboarding.genresSubtitle')}
-      picture={<Dunkey mood={pickedGenres.length > 0 ? 'cheer' : 'happy'} size={DUNKEY_SIZE} />}>
+      picture={<Dunkey mood={pickedGenres.length > 0 ? 'celebrate' : 'happy'} size={DUNKEY_SIZE} />}>
       <ScrollView showsVerticalScrollIndicator={false}>
         <Box row wrap gap={3} justify="center" pb={2}>
           {genresFor(language).map((genre) => (

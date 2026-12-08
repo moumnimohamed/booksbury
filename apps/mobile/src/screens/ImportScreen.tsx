@@ -1,4 +1,5 @@
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import FileText from 'lucide-react-native/icons/file-text';
 import Info from 'lucide-react-native/icons/info';
 import Link from 'lucide-react-native/icons/link';
 import { useEffect, useState } from 'react';
@@ -6,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet } from 'react-native';
 
 import { Cover } from '@/components/audiobook/Cover';
+import { OptionRows } from '@/components/audiobook/OptionRows';
 import { Box } from '@/components/ui/Box';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
@@ -61,6 +63,7 @@ const AudioStatus = ({ bookId }: { bookId: string }) => {
  */
 export const ImportScreen = () => {
   const { t } = useTranslation();
+  const router = useRouter();
   const params = useLocalSearchParams<{ url?: string }>();
   const { state, run, reset } = useAsyncTask<VideoMetadata>();
   const { addVideo, isInLibrary } = useAddVideo();
@@ -175,6 +178,16 @@ export const ImportScreen = () => {
             disabled={videoUrl.trim().length === 0}
             onPress={() => void handleFetchVideo(videoUrl)}
           />
+        )}
+
+        {!video && (
+          <Box gap={2}>
+            {/* Replaces this modal, so adding the text leads straight to its reader instead of back here. */}
+            <OptionRows items={[{ icon: FileText, title: t('readAloud.addTextEntry'), hasChevron: true, onPress: () => router.replace('/import-text') }]} />
+            <Text variant="caption" color="inkSubtle">
+              {t('readAloud.addTextHint')}
+            </Text>
+          </Box>
         )}
       </ScrollView>
     </Screen>

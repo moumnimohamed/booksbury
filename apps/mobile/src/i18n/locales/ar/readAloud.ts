@@ -1,0 +1,56 @@
+import type { readAloud as source } from '../en/readAloud';
+import type { LocaleOf } from '../shape';
+
+// ⁦ and ⁩ (isolates) keep ".txt" and ".epub" in their Latin order inside a right-to-left line.
+export const readAloud: LocaleOf<typeof source> = {
+  part: 'الجزء {{number}}',
+  failedTitle: 'توقفت القراءة',
+
+  addTextEntry: 'إضافة نص للقراءة بصوت عالٍ',
+  addTextHint: 'الصق نصًا، أو اختر ملف ⁦.txt⁩ أو ⁦.epub⁩. يقرؤه لك دنكي على هذا الهاتف.',
+
+  importTitle: 'إضافة نص',
+  titleLabel: 'العنوان',
+  titlePlaceholder: 'عنوان النص',
+  authorLabel: 'المؤلف (اختياري)',
+  authorPlaceholder: 'من كتبه',
+  languageLabel: 'لغة النص',
+  languageHint: 'تحدد الصوت الذي يقرؤه.',
+  pasteLabel: 'النص',
+  pastePlaceholder: 'الصق النص الذي تريد سماعه',
+  or: 'أو',
+  chooseFile: 'اختيار ملف (⁦.txt⁩، ⁦.epub⁩)',
+  chooseOtherFile: 'اختيار ملف آخر',
+  chaptersFound_zero: 'لم يُعثر على أي فصل',
+  chaptersFound_one: 'عُثر على فصل واحد',
+  chaptersFound_two: 'عُثر على فصلين',
+  chaptersFound_few: 'عُثر على {{count}} فصول',
+  chaptersFound_many: 'عُثر على {{count}} فصلًا',
+  chaptersFound_other: 'عُثر على {{count}} فصل',
+  pasteInstead: 'لصق نص بدلًا من ذلك',
+  addAndRead: 'إضافة وقراءة',
+
+  section: 'القراءة الصوتية',
+  addText: 'إضافة نص',
+  emptyTitle: 'لا توجد نصوص بعد',
+  emptyBody: 'أضف نصًا وسيقرؤه لك دنكي بصوت عالٍ، جملة بعد جملة.',
+  readingProgress: 'تقدم القراءة',
+  deleteConfirmTitle: 'حذف هذا النص؟',
+  deleteConfirmMessage: 'سيُحذف «{{title}}» من هذا الجهاز مع فصوله وموضع القراءة.',
+
+  emptyChapter: 'لا يوجد نص في هذا الجزء.',
+  followVoice: 'متابعة الصوت',
+  sentenceOf: 'الجملة {{current}} من {{total}}',
+  previousSentence: 'الجملة السابقة',
+  nextSentence: 'الجملة التالية',
+  voiceValue: '{{name}}، {{accent}}',
+  voiceLabel: 'الصوت {{name}}. تغيير الصوت',
+  accentUs: 'أمريكي',
+  accentGb: 'بريطاني',
+  voiceTitle: 'نزّل الصوت مرة واحدة',
+  voiceBody: 'حجم صوت هذا النص {{size}} ميغابايت. يُنزَّل مرة واحدة، ثم تعمل القراءة دون اتصال.',
+  downloadVoice: 'تنزيل الصوت والتشغيل',
+  voiceDownload: 'تنزيل الصوت',
+  downloadingVoice: 'جارٍ تنزيل الصوت… {{percent}}%',
+  preparingVoice: 'جارٍ تجهيز الصوت… {{percent}}%',
+};

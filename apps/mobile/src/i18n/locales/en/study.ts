@@ -16,6 +16,8 @@ export const study = {
   wordsGainedTitle: 'Words gained',
   cheer: 'Mzyan!',
   cheerNamed: 'Mzyan, {{name}}!',
+  streakMilestone_one: '{{count}}-day streak!',
+  streakMilestone_other: '{{count}}-day streak!',
   statRemembered_one: 'remembered',
   statRemembered_other: 'remembered',
   statNotYet: 'not yet',

@@ -2,12 +2,13 @@ import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import ChevronUp from 'lucide-react-native/icons/chevron-up';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { Box } from '@/components/ui/Box';
 import { Button } from '@/components/ui/Button';
 import { Divider } from '@/components/ui/Divider';
 import { IconButton } from '@/components/ui/IconButton';
+import { SheetScrollView } from '@/components/ui/SheetScrollView';
 import { Text } from '@/components/ui/Text';
 import { IMAGE_PROVIDERS, type ImageProvider } from '@/services/cover/imageProviders';
 import { useImageAttemptStore, type ImageAttempt } from '@/store/imageAttemptStore';
@@ -77,7 +78,7 @@ export const ImageProviderOrderSheet = () => {
         </Text>
         <Text color="inkMuted">{t('ai.orderIntro')}</Text>
       </Box>
-      <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
+      <SheetScrollView style={styles.list} contentContainerStyle={styles.listContent}>
         <Box bg="surface100" radius="lg" style={styles.group}>
           {shownProviders.map((provider, index) => {
             const reason = skipReason(provider);
@@ -135,7 +136,7 @@ export const ImageProviderOrderSheet = () => {
             <Button variant="ghost" full label={t('ai.resetOrder')} onPress={handleReset} />
           </Box>
         )}
-      </ScrollView>
+      </SheetScrollView>
     </Box>
   );
 };

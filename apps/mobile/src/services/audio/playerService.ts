@@ -12,6 +12,7 @@ import { PLAYBACK_RATES, type Audiobook, type PlaybackRate } from '@/types/audio
 import { findChapterIndex } from '@/utils/chapterParser';
 import { clamp } from '@/utils/time';
 
+import { audioFocus } from './audioFocus';
 import { audioSourceService } from './audioSourceService';
 
 /** How often the position is written to storage while audio is playing. */
@@ -177,6 +178,7 @@ class PlayerService {
     if (durationSec > 0 && positionSec >= durationSec - FINISHED_MARGIN_SEC) {
       void this.player.seekTo(0);
     }
+    audioFocus.claim('book');
     void this.requestNotifications();
     this.applyRate();
     this.player.play();
@@ -485,3 +487,5 @@ class PlayerService {
 }
 
 export const playerService = new PlayerService();
+
+audioFocus.register('book', () => playerService.pause());

@@ -1,11 +1,12 @@
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import CircleCheck from 'lucide-react-native/icons/circle-check';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { Box } from '@/components/ui/Box';
 import { Divider } from '@/components/ui/Divider';
 import { Icon } from '@/components/ui/Icon';
+import { SheetScrollView } from '@/components/ui/SheetScrollView';
 import { Tag } from '@/components/ui/Tag';
 import { Tap } from '@/components/ui/Tap';
 import { Text } from '@/components/ui/Text';
@@ -51,7 +52,7 @@ export const ConnectAiList = ({ onSelect, title }: ConnectAiListProps) => {
           <Text color="inkMuted">{t('ai.listIntro')}</Text>
         </Box>
       )}
-      <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
+      <SheetScrollView style={styles.list} contentContainerStyle={styles.listContent}>
         {CONNECTED_AI_GROUPS.map(({ group, titleKey, ais }) => (
           <Box key={group} gap={2}>
             <Text variant="label" color="inkMuted" accessibilityRole="header" style={styles.groupTitle}>
@@ -122,7 +123,7 @@ export const ConnectAiList = ({ onSelect, title }: ConnectAiListProps) => {
             ))}
           </Box>
         </Box>
-      </ScrollView>
+      </SheetScrollView>
     </Box>
   );
 };

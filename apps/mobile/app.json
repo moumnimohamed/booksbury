@@ -64,6 +64,7 @@
         }
       ],
       "@react-native-community/datetimepicker",
+      "@kesha-antonov/react-native-background-downloader",
       "expo-localization",
       [
         "expo-notifications",

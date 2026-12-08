@@ -57,6 +57,7 @@ export const player: LocaleOf<typeof source> = {
 
   readAlongTitle: 'اقرأ وأنت تستمع',
   readAlongBody: 'اجلب نص هذا الكتاب لتتابعه وأنت تستمع.',
+  readAlongAfterAudio: 'نزّل الصوت أولًا. يمكنك بعدها جلب نصه لتتابعه.',
   getText: 'جلب النص',
   noTextYet: 'لا يوجد نص بعد',
   noTextInChapter: 'لا يوجد نص في هذا الفصل',

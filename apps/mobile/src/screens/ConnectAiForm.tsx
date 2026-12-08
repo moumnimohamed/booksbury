@@ -5,12 +5,13 @@ import Info from 'lucide-react-native/icons/info';
 import KeyRound from 'lucide-react-native/icons/key-round';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { toast } from 'sonner-native';
 
 import { Box } from '@/components/ui/Box';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
+import { SheetScrollView } from '@/components/ui/SheetScrollView';
 import { Tag } from '@/components/ui/Tag';
 import { Tap } from '@/components/ui/Tap';
 import { Text } from '@/components/ui/Text';
@@ -90,7 +91,7 @@ export const ConnectAiForm = ({ aiId, onDone }: ConnectAiFormProps) => {
 
   return (
     <Box style={styles.root}>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <SheetScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Box gap={1}>
           <Text variant="title" accessibilityRole="header">
             {ai.name}
@@ -145,7 +146,7 @@ export const ConnectAiForm = ({ aiId, onDone }: ConnectAiFormProps) => {
             <Button variant="primary" full label={t('ai.connect')} loading={isCheckingKey} disabled={!keyDraft.trim()} onPress={() => void handleConnect()} />
           </>
         )}
-      </ScrollView>
+      </SheetScrollView>
     </Box>
   );
 };

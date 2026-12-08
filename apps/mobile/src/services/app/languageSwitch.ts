@@ -7,6 +7,9 @@ import { confirmAction } from '@/utils/confirm';
 
 import { applyLayoutDirection } from './layoutDirection';
 
+/** Set once the learner was asked to reopen the app, until the next launch. */
+let hasAskedToReopen = false;
+
 /**
  * Makes the layout follow the saved language, restarting the app when the
  * reading direction changes. When the restart cannot be done, a toast asks to
@@ -18,7 +21,10 @@ import { applyLayoutDirection } from './layoutDirection';
  */
 export const followLanguageDirection = async (language: AppLanguage): Promise<void> => {
   const result = await applyLayoutDirection(language);
-  if (result === 'manual') toast(i18n.t('language.restartManual'));
+  // The onboarding calls this on every page swipe after the language page: the request to reopen shows once per launch, not on each swipe.
+  if (result !== 'manual' || hasAskedToReopen) return;
+  hasAskedToReopen = true;
+  toast(i18n.t('language.restartManual'));
 };
 
 /**

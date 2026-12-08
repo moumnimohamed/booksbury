@@ -1,3 +1,4 @@
+import { BottomSheetTextInput, useBottomSheetInternal } from '@gorhom/bottom-sheet';
 import type { LucideIcon } from 'lucide-react-native';
 import type { ComponentRef, ReactNode, Ref } from 'react';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
@@ -33,11 +34,30 @@ type TextFieldProps = Omit<TextInputProps, 'style' | 'ref'> & {
   ref?: Ref<ComponentRef<typeof TextInput>>;
 };
 
-/** A neutral text field: `surface100` fill, body text, an optional label above. */
+type FieldInputProps = TextInputProps & {
+  isInSheet: boolean;
+  inputRef?: Ref<ComponentRef<typeof TextInput>>;
+};
+
+/** The sheet's input reports the keyboard to the sheet. It only works inside one, so outside the plain input is used. */
+const FieldInput = ({ isInSheet, inputRef, ...props }: FieldInputProps) =>
+  isInSheet ? (
+    // Same native input: the library types its ref as `TextInput | undefined` where React Native 0.88 uses its instance type.
+    <BottomSheetTextInput ref={inputRef as Ref<TextInput>} {...props} />
+  ) : (
+    <TextInput ref={inputRef} {...props} />
+  );
+
+/**
+ * A neutral text field: `surface100` fill, body text, an optional label
+ * above. Inside a `Sheet` it tells the sheet when the keyboard opens, so the
+ * sheet rises above it.
+ */
 export const TextField = ({ label, icon, trailing, pill = false, errorText, minHeight = 96, multiline, value, ref, ...rest }: TextFieldProps) => {
   const { colors } = useTheme();
   const { touch } = useAudience();
   const isArabic = typeof value === 'string' && ARABIC.test(value);
+  const isInSheet = useBottomSheetInternal(true) !== null;
 
   return (
     <View style={styles.wrapper}>
@@ -57,8 +77,9 @@ export const TextField = ({ label, icon, trailing, pill = false, errorText, minH
           },
         ]}>
         {!!icon && <Icon as={icon} size={20} color="inkMuted" />}
-        <TextInput
-          ref={ref}
+        <FieldInput
+          isInSheet={isInSheet}
+          inputRef={ref}
           {...rest}
           value={value}
           multiline={multiline}

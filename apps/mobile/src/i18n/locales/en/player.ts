@@ -37,6 +37,7 @@ export const player = {
 
   readAlongTitle: 'Read along',
   readAlongBody: 'Get the text of this book to follow it while you listen.',
+  readAlongAfterAudio: 'Download the audio first. You can then get its text to follow along.',
   getText: 'Get the text',
   noTextYet: 'No text yet',
   noTextInChapter: 'No text in this chapter',

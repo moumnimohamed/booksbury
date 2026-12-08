@@ -4,11 +4,12 @@ import Search from 'lucide-react-native/icons/search';
 import SearchX from 'lucide-react-native/icons/search-x';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Box } from '@/components/ui/Box';
 import { Divider } from '@/components/ui/Divider';
 import { Icon } from '@/components/ui/Icon';
+import { SheetScrollView } from '@/components/ui/SheetScrollView';
 import { Tap } from '@/components/ui/Tap';
 import { Text } from '@/components/ui/Text';
 import { TextField } from '@/components/ui/TextField';
@@ -145,9 +146,9 @@ export const TextSearchSheet = ({ book, onClose }: TextSearchSheetProps) => {
           returnKeyType="search"
         />
       </Box>
-      <ScrollView style={styles.results} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.resultsContent}>
+      <SheetScrollView style={styles.results} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.resultsContent}>
         {resultsBody()}
-      </ScrollView>
+      </SheetScrollView>
     </View>
   );
 };

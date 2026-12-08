@@ -5,7 +5,7 @@ import Mail from 'lucide-react-native/icons/mail';
 import UserRound from 'lucide-react-native/icons/user-round';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { toast } from 'sonner-native';
 
 import { Dunkey } from '@/components/mascot/Dunkey';
@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Sheet } from '@/components/ui/Sheet';
+import { SheetScrollView } from '@/components/ui/SheetScrollView';
 import { Text } from '@/components/ui/Text';
 import { TextField } from '@/components/ui/TextField';
 import { currentLearnerName } from '@/hooks/useLearnerName';
@@ -108,7 +109,7 @@ export const SignInSheet = () => {
 
   return (
     <Sheet isOpen={isOpen} onClose={handleClose}>
-      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <SheetScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Box px={4} pt={1} style={styles.content}>
           <Box row align="center" gap={3}>
             <Dunkey mood="happy" size={DUNKEY_SIZE} />
@@ -205,7 +206,7 @@ export const SignInSheet = () => {
             {t('auth.privacyNote')}
           </Text>
         </Box>
-      </ScrollView>
+      </SheetScrollView>
     </Sheet>
   );
 };

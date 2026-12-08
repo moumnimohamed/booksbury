@@ -1,10 +1,11 @@
 import { useRouter } from 'expo-router';
 import List from 'lucide-react-native/icons/list';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { ChapterRow } from '@/components/audiobook/ChapterRow';
 import { OptionRows } from '@/components/audiobook/OptionRows';
+import { SheetScrollView } from '@/components/ui/SheetScrollView';
 import { Text } from '@/components/ui/Text';
 import { useBookPlayer } from '@/hooks/useBookPlayer';
 import { space } from '@/theme/tokens';
@@ -39,7 +40,7 @@ export const ChaptersSheet = ({ book, onClose }: ChaptersSheetProps) => {
       <Text variant="title" accessibilityRole="header" style={styles.title}>
         {t('book.chaptersTitle')}
       </Text>
-      <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
+      <SheetScrollView style={styles.list} contentContainerStyle={styles.listContent}>
         {book.chapters.map((chapter) => (
           <ChapterRow
             key={chapter.id}
@@ -66,7 +67,7 @@ export const ChaptersSheet = ({ book, onClose }: ChaptersSheetProps) => {
             ]}
           />
         </View>
-      </ScrollView>
+      </SheetScrollView>
     </>
   );
 };

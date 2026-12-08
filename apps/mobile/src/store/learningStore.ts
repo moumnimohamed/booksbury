@@ -30,6 +30,8 @@ type LearningState = {
   /** Writes waiting for Appwrite, oldest first. */
   outbox: OutboxItem[];
   reminder: ReminderSettings;
+  /** The learner's local day (`YYYY-MM-DD`) of the last card swipe, or `null` before the first. Dunkey's mood on Home reads it. */
+  lastStudyDay: string | null;
   /** Not persisted: a flush is sending the queue. */
   isFlushing: boolean;
 };
@@ -118,6 +120,7 @@ export const useLearningStore = create<LearningState & LearningActions>()(
         progress: {},
         outbox: [],
         reminder: DEFAULT_REMINDER,
+        lastStudyDay: null,
         isFlushing: false,
 
         swipe: (cardId, result, sessionId) => {
@@ -125,6 +128,7 @@ export const useLearningStore = create<LearningState & LearningActions>()(
           const change = applySwipe(get().progress[cardId], cardId, result, { now, sessionId, day: dayKey(now) });
           if (!change) return null;
           saveChange(change);
+          set({ lastStudyDay: dayKey(now) });
           useRewardStore.getState().award('review');
           return change;
         },
@@ -157,7 +161,12 @@ export const useLearningStore = create<LearningState & LearningActions>()(
           const now = Date.now();
           const pending = new Set(get().outbox.flatMap((item) => (item.kind === 'progress' || item.kind === 'deleteProgress' ? [item.rowId] : [])));
           const { progress, toSend } = mergeRemoteProgress(get().progress, remoteProgress, pending);
-          set({ progress });
+          // A swipe on another phone counts as studying here too.
+          const lastReviewedAt = Object.values(progress).reduce((latest, card) => Math.max(latest, card.lastReviewedAt ?? 0), 0);
+          const remoteStudyDay = lastReviewedAt > 0 ? dayKey(lastReviewedAt) : null;
+          const localStudyDay = get().lastStudyDay;
+          const lastStudyDay = remoteStudyDay !== null && (localStudyDay === null || remoteStudyDay > localStudyDay) ? remoteStudyDay : localStudyDay;
+          set({ progress, lastStudyDay });
           const resend = toSend.map((cardId) => queueItem('progress', cardId, progress[cardId], now));
 
           const local = get().reminder;
@@ -204,7 +213,7 @@ export const useLearningStore = create<LearningState & LearningActions>()(
 
         clear: () => {
           if (wakeTimer) clearTimeout(wakeTimer);
-          set({ progress: {}, outbox: [], reminder: DEFAULT_REMINDER, isFlushing: false });
+          set({ progress: {}, outbox: [], reminder: DEFAULT_REMINDER, lastStudyDay: null, isFlushing: false });
         },
       };
     },
@@ -212,7 +221,7 @@ export const useLearningStore = create<LearningState & LearningActions>()(
       name: storageKey('learning'),
       version: 1,
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ progress, outbox, reminder }) => ({ progress, outbox, reminder }),
+      partialize: ({ progress, outbox, reminder, lastStudyDay }) => ({ progress, outbox, reminder, lastStudyDay }),
     },
   ),
 );

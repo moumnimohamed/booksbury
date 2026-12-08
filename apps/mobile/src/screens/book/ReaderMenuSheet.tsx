@@ -5,12 +5,13 @@ import List from 'lucide-react-native/icons/list';
 import Search from 'lucide-react-native/icons/search';
 import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, Text as PageText, View } from 'react-native';
+import { StyleSheet, Text as PageText, View } from 'react-native';
 
 import { OptionRows } from '@/components/audiobook/OptionRows';
 import { Box } from '@/components/ui/Box';
 import { Button } from '@/components/ui/Button';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { SheetScrollView } from '@/components/ui/SheetScrollView';
 import { Tap } from '@/components/ui/Tap';
 import { Text } from '@/components/ui/Text';
 import { useAudience } from '@/hooks/useAudience';
@@ -85,9 +86,10 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
 };
 
 type ReaderMenuSheetProps = {
-  book: Audiobook;
+  /** Without a book (the read-aloud screen), only the text settings are shown. */
+  book?: Audiobook;
   /** Swaps the sheet content to the search, the chapter list or the book options. */
-  onOpen: (kind: BookSheetKind) => void;
+  onOpen?: (kind: BookSheetKind) => void;
 };
 
 /**
@@ -103,6 +105,7 @@ export const ReaderMenuSheet = ({ book, onOpen }: ReaderMenuSheetProps) => {
   const setReader = useSettingsStore((state) => state.setReader);
   const resetReader = useSettingsStore((state) => state.resetReader);
   const { page, text } = useReaderStyle();
+  const bookMenu = book && onOpen ? { book, onOpen } : null;
 
   const sizeIndex = READER_FONT_SIZES.indexOf(prefs.fontSize);
   const handleFontSizeStep = (delta: number): void => {
@@ -119,13 +122,21 @@ export const ReaderMenuSheet = ({ book, onOpen }: ReaderMenuSheetProps) => {
   };
 
   return (
-    <ScrollView style={styles.list} contentContainerStyle={styles.content}>
-      <OptionRows
-        items={[
-          { icon: Search, title: t('book.searchInText'), hasChevron: true, onPress: () => onOpen('search') },
-          { icon: List, title: t('book.chaptersTitle'), value: String(book.chapters.length), hasChevron: true, onPress: () => onOpen('chapters') },
-        ]}
-      />
+    <SheetScrollView style={styles.list} contentContainerStyle={styles.content}>
+      {!!bookMenu && (
+        <OptionRows
+          items={[
+            { icon: Search, title: t('book.searchInText'), hasChevron: true, onPress: () => bookMenu.onOpen('search') },
+            {
+              icon: List,
+              title: t('book.chaptersTitle'),
+              value: String(bookMenu.book.chapters.length),
+              hasChevron: true,
+              onPress: () => bookMenu.onOpen('chapters'),
+            },
+          ]}
+        />
+      )}
 
       <Box gap={4}>
         <Box row align="center" justify="between">
@@ -253,7 +264,7 @@ export const ReaderMenuSheet = ({ book, onOpen }: ReaderMenuSheetProps) => {
         </View>
       </Box>
 
-      <OptionRows items={[{ icon: Ellipsis, title: t('book.bookOptions'), hasChevron: true, onPress: () => onOpen('options') }]} />
-    </ScrollView>
+      {!!bookMenu && <OptionRows items={[{ icon: Ellipsis, title: t('book.bookOptions'), hasChevron: true, onPress: () => bookMenu.onOpen('options') }]} />}
+    </SheetScrollView>
   );
 };

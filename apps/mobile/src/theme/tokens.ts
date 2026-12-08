@@ -112,7 +112,7 @@ export const fontFor = (weight: FontWeightName, isArabic = false): string => {
  * below need about 1.6 times the font size. In a Latin line height the dots are
  * cut off, so Arabic text gets a taller line.
  */
-const ARABIC_LINE_RATIO = 1.6;
+export const ARABIC_LINE_RATIO = 1.6;
 
 export const lineHeightFor = (variant: TextVariant, isArabic = false): number => {
   const { fontSize, lineHeight } = typography[variant];

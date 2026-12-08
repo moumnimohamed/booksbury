@@ -9,7 +9,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { BookCard } from '@/components/audiobook/BookCard';
 import { SuggestionCard } from '@/components/audiobook/SuggestionCard';
 import { ExtensionCard } from '@/components/extension/ExtensionCard';
-import { Dunkey, type DunkeyMood } from '@/components/mascot/Dunkey';
+import { Dunkey } from '@/components/mascot/Dunkey';
 import { SpeechBubble } from '@/components/mascot/SpeechBubble';
 import { LevelChip } from '@/components/rewards/LevelChip';
 import { StreakChip } from '@/components/rewards/StreakChip';
@@ -29,9 +29,9 @@ import { useAddVideo } from '@/hooks/useAddVideo';
 import { useAudience } from '@/hooks/useAudience';
 import { useBottomSpace } from '@/hooks/useBottomSpace';
 import { useLearnerName } from '@/hooks/useLearnerName';
+import { useNow } from '@/hooks/useNow';
 import { useGenreVideos } from '@/hooks/useGenreVideos';
 import { useBooks } from '@/hooks/useLibrary';
-import { useRewards } from '@/hooks/useRewards';
 import { coverService } from '@/services/cover/coverService';
 import { useAuthStore } from '@/store/authStore';
 import { useFlashcardStore } from '@/store/flashcardStore';
@@ -41,8 +41,9 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { warmUpSuggestionCovers } from '@/store/suggestionCoverStore';
 import { space, typography } from '@/theme/tokens';
 import type { Audiobook } from '@/types/audiobook';
-import { XP } from '@/utils/rewards';
+import { getDonkeyMood, type HomeDonkeyMood } from '@/utils/donkeyMood';
 import { buildDeck } from '@/utils/learning';
+import { XP } from '@/utils/rewards';
 import { reviewMinutes } from '@/utils/srs';
 import { formatDuration, progressRatio } from '@/utils/time';
 
@@ -61,14 +62,16 @@ const SHELF_SIZE = 10;
 /** Dunkey stands inside a card here, so he is smaller than the mascot dial's full size. */
 const CARD_MASCOT_SCALE = 0.75;
 
-type HomeMood = Exclude<DunkeyMood, 'cheer'>;
+type DunkeyLine = 'cardsWaiting' | 'justListen' | Exclude<HomeDonkeyMood, 'neutral'>;
 
-/** What Dunkey says on Home, by mood, as text keys: one without a name, one with `{{name}}`. Short, and never a reproach. */
+/** What Dunkey says on Home, as text keys: one without a name, one with `{{name}}`. Short. A neutral Dunkey talks about the cards. */
 const DUNKEY_LINES = {
-  chill: { plain: 'home.dunkeyChill', named: 'home.dunkeyChillNamed' },
-  happy: { plain: 'home.dunkeyHappy', named: 'home.dunkeyHappyNamed' },
+  cardsWaiting: { plain: 'home.dunkeyHappy', named: 'home.dunkeyHappyNamed' },
+  justListen: { plain: 'home.dunkeyChill', named: 'home.dunkeyChillNamed' },
   sleepy: { plain: 'home.dunkeySleepy', named: 'home.dunkeySleepyNamed' },
-} as const satisfies Record<HomeMood, { plain: ParseKeys; named: ParseKeys }>;
+  sad: { plain: 'home.dunkeySad', named: 'home.dunkeySadNamed' },
+  grumpy: { plain: 'home.dunkeyGrumpy', named: 'home.dunkeyGrumpyNamed' },
+} as const satisfies Record<DunkeyLine, { plain: ParseKeys; named: ParseKeys }>;
 
 type ShelfProps = { title: string; children: ReactNode; onSeeAll?: () => void };
 
@@ -155,20 +158,22 @@ const ReviewCard = () => {
   const { t } = useTranslation();
   const router = useRouter();
   const { isKids, mascotSize } = useAudience();
-  const { streak } = useRewards();
   const learnerName = useLearnerName();
   const cards = useFlashcardStore((state) => state.cards);
   const progress = useLearningStore((state) => state.progress);
+  const lastStudyDay = useLearningStore((state) => state.lastStudyDay);
+  const now = useNow();
   // The swipe deck: every card not known yet.
   const dueCards = buildDeck(cards, progress, 'all').length;
   const hasDueCards = dueCards > 0;
 
-  const pickMood = (): HomeMood => {
-    if (streak.isBroken) return 'sleepy';
-    return hasDueCards ? 'happy' : 'chill';
+  const dunkeyMood = getDonkeyMood(lastStudyDay, now);
+  const pickLine = (): DunkeyLine => {
+    if (dunkeyMood !== 'neutral') return dunkeyMood;
+    return hasDueCards ? 'cardsWaiting' : 'justListen';
   };
-  const dunkeyMood = pickMood();
-  const dunkeyLine = learnerName ? t(DUNKEY_LINES[dunkeyMood].named, { name: learnerName }) : t(DUNKEY_LINES[dunkeyMood].plain);
+  const lineKeys = DUNKEY_LINES[pickLine()];
+  const dunkeyLine = learnerName ? t(lineKeys.named, { name: learnerName }) : t(lineKeys.plain);
   const dunkeySize = Math.round(mascotSize * CARD_MASCOT_SCALE);
 
   if (!hasDueCards) {

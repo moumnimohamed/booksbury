@@ -19,6 +19,8 @@ export const study: LocaleOf<typeof source> = {
   wordsGainedTitle: 'Mots acquis',
   cheer: 'Mzyan !',
   cheerNamed: 'Mzyan, {{name}} !',
+  streakMilestone_one: 'Série de {{count}} jour !',
+  streakMilestone_other: 'Série de {{count}} jours !',
   statRemembered_one: 'retenu',
   statRemembered_other: 'retenus',
   statNotYet: 'pas encore',
