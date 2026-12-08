@@ -1,5 +1,6 @@
 import Pause from 'lucide-react-native/icons/pause';
 import Play from 'lucide-react-native/icons/play';
+import { useTranslation } from 'react-i18next';
 
 import { Icon } from '@/components/ui/Icon';
 import { Spinner } from '@/components/ui/Spinner';
@@ -31,6 +32,7 @@ type PlayButtonProps = {
  * can still be paused before it starts.
  */
 export const PlayButton = ({ isPlaying, isBuffering, onPress, variant = 'primary', size }: PlayButtonProps) => {
+  const { t } = useTranslation();
   const { touch } = useAudience();
   const palette = COLORS[variant];
   const diameter = size ?? touch;
@@ -43,14 +45,10 @@ export const PlayButton = ({ isPlaying, isBuffering, onPress, variant = 'primary
       radius="pill"
       onPress={onPress}
       hitSlop={Math.max(0, (touch - diameter) / 2)}
-      accessibilityLabel={isPlaying ? 'Pause' : 'Play'}
+      accessibilityLabel={isPlaying ? t('player.pause') : t('player.play')}
       accessibilityState={{ busy: isBuffering }}
       style={{ width: diameter, height: diameter }}>
-      {isBuffering ? (
-        <Spinner color={palette.icon} />
-      ) : (
-        <Icon as={isPlaying ? Pause : Play} size={Math.round(diameter * 0.46)} color={palette.icon} filled />
-      )}
+      {isBuffering ? <Spinner color={palette.icon} /> : <Icon as={isPlaying ? Pause : Play} size={Math.round(diameter * 0.46)} color={palette.icon} filled />}
     </Tap>
   );
 };

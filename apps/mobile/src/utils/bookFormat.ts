@@ -1,10 +1,10 @@
+import type { TFunction } from 'i18next';
+
 import type { Audiobook, PlaybackProgress } from '../types/audiobook';
-import { formatDuration, progressRatio } from './time';
+import { formatDuration, progressRatio } from './time.ts';
 
-const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`;
-
-export const chapterCountLabel = (book: Audiobook): string => {
-  return plural(book.chapters.length, 'chapter');
+export const chapterCountLabel = (book: Audiobook, t: TFunction): string => {
+  return t('book.chapters', { count: book.chapters.length });
 };
 
 export const progressPercent = (progress: PlaybackProgress | undefined): number => {
@@ -14,24 +14,25 @@ export const progressPercent = (progress: PlaybackProgress | undefined): number 
 };
 
 /** One line summary for list rows, for example "12 chapters · 5h 20m · 40%". */
-export const bookMeta = (book: Audiobook, progress?: PlaybackProgress): string => {
-  const parts = [chapterCountLabel(book)];
+export const bookMeta = (book: Audiobook, t: TFunction, progress?: PlaybackProgress): string => {
+  const parts = [chapterCountLabel(book, t)];
   if (book.durationSec > 0) parts.push(formatDuration(book.durationSec));
   if (progress?.finished) {
-    parts.push('Finished');
+    parts.push(t('book.finished'));
   } else if (progress && progress.positionSec > 0) {
-    parts.push(`${progressPercent(progress)}%`);
+    parts.push(t('ui.percent', { value: progressPercent(progress) }));
   } else if (!book.audioSource) {
-    parts.push('No audio yet');
+    parts.push(t('book.noAudioYet'));
   }
   return parts.join(' · ');
 };
 
-export const formatDate = (iso: string | number | null): string => {
-  if (iso === null) return 'Unknown';
+/** A day such as "4 Dec 2026", written in `language` (the app language, not the device's). */
+export const formatDate = (iso: string | number | null, t: TFunction, language: string): string => {
+  if (iso === null) return t('book.unknownDate');
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return 'Unknown';
-  return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  if (Number.isNaN(date.getTime())) return t('book.unknownDate');
+  return date.toLocaleDateString(language, { year: 'numeric', month: 'short', day: 'numeric' });
 };
 
 export const publishedYear = (iso: string | null): string => {

@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react-native';
 import { useState, type ComponentRef, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { useAudience } from '@/hooks/useAudience';
@@ -42,6 +43,7 @@ type MenuProps = {
  * the "⋯" menu of a flashcard. Tapping outside closes it.
  */
 export const Menu = ({ items, trigger, placement = 'below' }: MenuProps) => {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const { touch } = useAudience();
   const window = useWindowDimensions();
@@ -70,7 +72,7 @@ export const Menu = ({ items, trigger, placement = 'below' }: MenuProps) => {
         {trigger(handleOpen)}
       </View>
       <Modal visible={menuAnchor !== null} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={handleClose}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={handleClose} accessibilityRole="button" accessibilityLabel="Close menu" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={handleClose} accessibilityRole="button" accessibilityLabel={t('ui.closeMenu')} />
         {menuAnchor !== null && (
           <Glass strong radius="md" style={[styles.menu, menuPosition(menuAnchor)]} accessibilityRole="menu">
             {items.map((item) => {

@@ -1,12 +1,7 @@
-import {
-  createAudioPlayer,
-  requestNotificationPermissionsAsync,
-  setAudioModeAsync,
-  type AudioPlayer,
-  type AudioStatus,
-} from 'expo-audio';
+import { createAudioPlayer, requestNotificationPermissionsAsync, setAudioModeAsync, type AudioPlayer, type AudioStatus } from 'expo-audio';
 import { AppState, Platform, type AppStateStatus, type NativeEventSubscription } from 'react-native';
 
+import { i18n } from '@/i18n/i18n';
 import { playbackRepository } from '@/services/storage/playbackRepository';
 import { useLibraryStore } from '@/store/libraryStore';
 import { initialPlayerState, usePlayerStore } from '@/store/playerStore';
@@ -35,8 +30,7 @@ type OpenOptions = {
   autoplay?: boolean;
 };
 
-const isPlaybackRate = (value: number): value is PlaybackRate =>
-  (PLAYBACK_RATES as readonly number[]).includes(value);
+const isPlaybackRate = (value: number): value is PlaybackRate => (PLAYBACK_RATES as readonly number[]).includes(value);
 
 /**
  * The playback engine.
@@ -146,9 +140,7 @@ class PlayerService {
     if (!uri) {
       usePlayerStore.setState({
         isBuffering: false,
-        playbackError: book.audioSource
-          ? 'The audio file of this book is missing. Attach it again.'
-          : 'This book has no audio yet. Attach an audio file or link.',
+        playbackError: i18n.t(book.audioSource ? 'errors.audioFileMissing' : 'errors.bookHasNoAudio'),
       });
       return;
     }
@@ -164,7 +156,7 @@ class PlayerService {
       this.player = player;
       this.statusSubscription = player.addListener('playbackStatusUpdate', this.handleStatus);
     } catch (error) {
-      this.fail(error instanceof Error ? error.message : 'The audio could not be opened.');
+      this.fail(error instanceof Error ? error.message : i18n.t('errors.audioNotOpened'));
     }
   }
 

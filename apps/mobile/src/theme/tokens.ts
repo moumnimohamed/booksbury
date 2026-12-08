@@ -107,6 +107,18 @@ export const fontFor = (weight: FontWeightName, isArabic = false): string => {
   return { medium: fonts.arabicMedium, bold: fonts.arabicBold, extraBold: fonts.arabicExtraBold }[weight];
 };
 
+/**
+ * Baloo Bhaijaan 2 is taller than Nunito: its letters with their dots above and
+ * below need about 1.6 times the font size. In a Latin line height the dots are
+ * cut off, so Arabic text gets a taller line.
+ */
+const ARABIC_LINE_RATIO = 1.6;
+
+export const lineHeightFor = (variant: TextVariant, isArabic = false): number => {
+  const { fontSize, lineHeight } = typography[variant];
+  return isArabic ? Math.max(lineHeight, Math.ceil(fontSize * ARABIC_LINE_RATIO)) : lineHeight;
+};
+
 export const sizes = {
   touchMin: 48,
   touchKids: 56,
@@ -136,18 +148,6 @@ export type Theme = {
 // Module constants, so components that take the theme as a dependency keep their memoisation.
 export const lightTheme: Theme = { isDark: false, colors: lightColors, shadows: shadows.light };
 export const darkTheme: Theme = { isDark: true, colors: darkColors, shadows: shadows.dark };
-
-/** Artwork colours of Dunkey. Fixed: they do not change between themes. */
-export const mascotColors = {
-  coat: '#9a958c',
-  coatDark: '#7f7a71',
-  muzzle: '#f3e9d2',
-  innerEar: '#e7c9b5',
-  fez: '#ffcc00',
-  tassel: '#1f1b14',
-  eye: '#1f1b14',
-  eyeWhite: '#ffffff',
-} as const;
 
 /**
  * The official Chrome logo (2022), to show where the extension runs. Fixed in

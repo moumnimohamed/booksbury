@@ -1,0 +1,38 @@
+export const errors = {
+  youtubeInvalidUrl: 'This does not look like a YouTube video link.',
+  youtubeNotFound: 'No video was found for this link, or it was removed.',
+  youtubePrivate: 'This video is private or age restricted.',
+  youtubeUnavailable: 'This video cannot be played.',
+  youtubeNoAudio: 'YouTube did not offer a downloadable audio for this video.',
+  youtubeNoCaptions: 'This video has no captions, so there is no text to get.',
+  youtubeRateLimited: 'YouTube is limiting caption requests. Try again in a few minutes.',
+  youtubeNetwork: 'Could not reach YouTube. Check your connection.',
+  youtubeUnknown: 'YouTube answered in an unexpected way.',
+  youtubeCaptionsStatus: 'YouTube answered with an error ({{status}}) for the captions.',
+  noBookFound: 'No book was found. Check your connection and try again.',
+
+  downloadStatus: 'YouTube answered with an error ({{status}}) during the download.',
+  downloadIncomplete: 'YouTube sent an incomplete part of the audio.',
+  downloadInterrupted: 'The download was interrupted. Check your connection and try again.',
+  audioNotDownloaded: 'The audio could not be downloaded.',
+  audioDownloadUnavailable: 'Downloading audio is not available on this platform.',
+  localFilesUnavailable: 'Local files are not available on this platform.',
+  fileNotCopied: 'The file could not be copied into the app.',
+  linkIncomplete: 'Enter a complete link, starting with https://',
+  linkNotHttp: 'Only http and https links can be played.',
+  linkIsYoutube: 'YouTube links are not audio files. Download the audio from YouTube instead.',
+
+  audioFileMissing: 'The audio file of this book is missing. Attach it again.',
+  bookHasNoAudio: 'This book has no audio yet. Attach an audio file or link.',
+  audioNotOpened: 'The audio could not be opened.',
+
+  textNotExtracted: 'The text could not be extracted.',
+  textNotMade: 'The text could not be made.',
+  speechNeedsInstalledApp: 'Making text from audio needs the installed app, not Expo Go.',
+  speechNeedsDownloadedAudio: 'Download the audio first. Text is made from audio saved on this phone.',
+  speechAudioMissing: 'The audio file of this book is missing.',
+  audioLengthUnknown: 'The length of the audio is unknown.',
+  speechModelNotDownloaded: 'The speech model could not be downloaded ({{status}}).',
+
+  translationNoAnswer: 'The translation service did not answer. Check your connection and try again.',
+};

@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 import { playerService } from '@/services/audio/playerService';
 import { useAudioDownloadStore } from '@/store/audioDownloadStore';
 import { useLibraryStore } from '@/store/libraryStore';
@@ -13,11 +15,13 @@ import { confirmDestructive } from '@/utils/confirm';
  * Resolves to `true` when the book was deleted.
  */
 export const useDeleteBook = () => {
+  const { t } = useTranslation();
+
   return async (book: Pick<Audiobook, 'id' | 'title'>): Promise<boolean> => {
     const confirmed = await confirmDestructive({
-      title: 'Delete this audiobook?',
-      message: `"${book.title}" is removed from this device with its chapters, progress, text and attached audio file.`,
-      confirmLabel: 'Delete',
+      title: t('book.deleteConfirmTitle'),
+      message: t('book.deleteConfirmMessage', { title: book.title }),
+      confirmLabel: t('common.delete'),
     });
     if (!confirmed) return false;
 

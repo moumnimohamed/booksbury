@@ -1,0 +1,15 @@
+export const ui = {
+  closeMenu: 'Close menu',
+  deleteItem: 'Delete {{label}}',
+  somethingWentWrong: 'Something went wrong.',
+  percent: '{{value}}%',
+  morning: 'morning',
+  afternoon: 'afternoon',
+  evening: 'evening',
+  spokenHours_one: '{{count}} hour',
+  spokenHours_other: '{{count}} hours',
+  spokenMinutes_one: '{{count}} minute',
+  spokenMinutes_other: '{{count}} minutes',
+  spokenSeconds_one: '{{count}} second',
+  spokenSeconds_other: '{{count}} seconds',
+};

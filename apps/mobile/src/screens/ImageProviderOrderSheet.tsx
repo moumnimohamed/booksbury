@@ -1,6 +1,7 @@
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import ChevronUp from 'lucide-react-native/icons/chevron-up';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet } from 'react-native';
 
 import { Box } from '@/components/ui/Box';
@@ -31,6 +32,7 @@ const styles = StyleSheet.create({
  * changes, and the next picture follows it.
  */
 export const ImageProviderOrderSheet = () => {
+  const { t } = useTranslation();
   const savedOrder = useSettingsStore((state) => state.imageProviderOrder);
   const setImageProviderOrder = useSettingsStore((state) => state.setImageProviderOrder);
   const connectedAiIds = useSettingsStore((state) => state.connectedAiIds);
@@ -41,9 +43,9 @@ export const ImageProviderOrderSheet = () => {
   /** "Last try: painted" or "Last try: its free allowance is used up", so a skipped first choice is explained. */
   const lastTryLine = (attempt: ImageAttempt | undefined): string | null => {
     if (!attempt) return null;
-    if (attempt.isPainted) return 'Last try: painted';
+    if (attempt.isPainted) return t('ai.lastTryPainted');
     const reason = attempt.message.replace(/\.$/, '');
-    return `Last try: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`;
+    return t('ai.lastTryFailed', { reason: `${reason.charAt(0).toLowerCase()}${reason.slice(1)}` });
   };
 
   const providers = orderByIds(IMAGE_PROVIDERS, savedOrder);
@@ -62,8 +64,8 @@ export const ImageProviderOrderSheet = () => {
 
   /** Why an AI will be skipped right now, or `null` when it is used. */
   const skipReason = (provider: ImageProvider): string | null => {
-    if (provider.isAvailable && !connectedAiIds.includes(provider.id)) return 'Not connected, skipped';
-    if (isKidsMode && !provider.hasSafeFilter) return 'No safe filter, skipped in Kids mode';
+    if (provider.isAvailable && !connectedAiIds.includes(provider.id)) return t('ai.skipNotConnected');
+    if (isKidsMode && !provider.hasSafeFilter) return t('ai.skipNoSafeFilter');
     return null;
   };
 
@@ -71,9 +73,9 @@ export const ImageProviderOrderSheet = () => {
     <Box style={styles.root}>
       <Box px={4} pt={1} pb={3} gap={1}>
         <Text variant="title" accessibilityRole="header">
-          AI order
+          {t('profile.aiOrder')}
         </Text>
-        <Text color="inkMuted">The app asks the first AI for a picture. If it fails or is busy, it asks the next one, and the toast says which ones were skipped.</Text>
+        <Text color="inkMuted">{t('ai.orderIntro')}</Text>
       </Box>
       <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
         <Box bg="surface100" radius="lg" style={styles.group}>
@@ -89,7 +91,7 @@ export const ImageProviderOrderSheet = () => {
                   <Box flex gap={1}>
                     <Text color={reason ? 'inkMuted' : 'ink'}>{provider.name}</Text>
                     <Text variant="caption" color="inkMuted">
-                      {reason ?? provider.note}
+                      {reason ?? t(provider.noteKey)}
                     </Text>
                     {!!lastTryLine(lastAttempts[provider.id]) && (
                       <Text variant="caption" color={lastAttempts[provider.id]?.isPainted ? 'success' : 'inkSubtle'}>
@@ -102,7 +104,7 @@ export const ImageProviderOrderSheet = () => {
                     variant="outline"
                     size={ARROW_SIZE}
                     disabled={index === 0}
-                    accessibilityLabel={`Move ${provider.name} up, now number ${index + 1}`}
+                    accessibilityLabel={t('ai.moveUp', { name: provider.name, position: index + 1 })}
                     onPress={() => handleMove(index, -1)}
                   />
                   <IconButton
@@ -110,7 +112,7 @@ export const ImageProviderOrderSheet = () => {
                     variant="outline"
                     size={ARROW_SIZE}
                     disabled={index === shownProviders.length - 1}
-                    accessibilityLabel={`Move ${provider.name} down, now number ${index + 1}`}
+                    accessibilityLabel={t('ai.moveDown', { name: provider.name, position: index + 1 })}
                     onPress={() => handleMove(index, 1)}
                   />
                 </Box>
@@ -123,14 +125,14 @@ export const ImageProviderOrderSheet = () => {
             <Button
               variant="neutral"
               full
-              label={isUnconnectedShown ? 'Hide paid AIs not connected' : `Show paid AIs not connected (${unconnectedCount})`}
+              label={isUnconnectedShown ? t('ai.hideUnconnected') : t('ai.showUnconnected', { number: unconnectedCount })}
               onPress={handleToggleUnconnected}
             />
           </Box>
         )}
         {!isDefaultOrder && (
           <Box px={4} pt={4}>
-            <Button variant="ghost" full label="Reset order" onPress={handleReset} />
+            <Button variant="ghost" full label={t('ai.resetOrder')} onPress={handleReset} />
           </Box>
         )}
       </ScrollView>

@@ -3,6 +3,7 @@ import AlignLeft from 'lucide-react-native/icons/align-left';
 import Search from 'lucide-react-native/icons/search';
 import SearchX from 'lucide-react-native/icons/search-x';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { Box } from '@/components/ui/Box';
@@ -45,6 +46,7 @@ type TextSearchSheetProps = {
  * spoken line.
  */
 export const TextSearchSheet = ({ book, onClose }: TextSearchSheetProps) => {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const transcript = useTranscriptStore((state) => state.transcripts[book.id]);
   const load = useTranscriptStore((state) => state.load);
@@ -80,23 +82,22 @@ export const TextSearchSheet = ({ book, onClose }: TextSearchSheetProps) => {
   );
 
   const resultsBody = (): ReactNode => {
-    if (segments.length === 0) return message(AlignLeft, 'No text yet', 'Get the text of this book first, from the player.');
+    if (segments.length === 0) return message(AlignLeft, t('book.noTextTitle'), t('book.noTextBody'));
     if (term.length < 2) {
       return (
         <Box py={5}>
           <Text color="inkMuted" align="center">
-            Type a word or a few to find them in the book.
+            {t('book.searchPrompt')}
           </Text>
         </Box>
       );
     }
-    if (results.length === 0) return message(SearchX, 'Not found', `"${term}" is not in the text.`);
+    if (results.length === 0) return message(SearchX, t('book.searchNotFoundTitle'), t('book.searchNotFoundBody', { term }));
 
-    const resultWord = results.length === 1 ? 'result' : 'results';
     return (
       <>
         <Text variant="label" color="inkMuted">
-          {results.length >= RESULT_LIMIT ? `First ${RESULT_LIMIT} results` : `${results.length} ${resultWord}`}
+          {results.length >= RESULT_LIMIT ? t('book.firstResults', { count: RESULT_LIMIT }) : t('book.results', { count: results.length })}
         </Text>
         {results.map((index, position) => {
           const segment = segments[index];
@@ -105,7 +106,10 @@ export const TextSearchSheet = ({ book, onClose }: TextSearchSheetProps) => {
           return (
             <View key={index}>
               {position > 0 && <Divider />}
-              <Tap onPress={() => handleOpenResult(index)} accessibilityLabel={`${segment.text}. At ${formatClock(segment.startSec)}. Go there`} style={styles.result}>
+              <Tap
+                onPress={() => handleOpenResult(index)}
+                accessibilityLabel={t('book.searchResultLabel', { text: segment.text, time: formatClock(segment.startSec) })}
+                style={styles.result}>
                 <Text variant="caption" color="inkSubtle" numberOfLines={1}>
                   {chapter ? `${chapter.index + 1} · ${chapter.title} · ` : ''}
                   {formatClock(segment.startSec)}
@@ -127,15 +131,15 @@ export const TextSearchSheet = ({ book, onClose }: TextSearchSheetProps) => {
     <View style={styles.sheet}>
       <Box gap={3} px={4} pt={2} pb={2}>
         <Text variant="title" accessibilityRole="header">
-          Search in text
+          {t('book.searchInText')}
         </Text>
         <TextField
           pill
           icon={Search}
           value={searchQuery}
           onChangeText={setSearchQuery}
-          placeholder="Words to find"
-          accessibilityLabel="Search in the text"
+          placeholder={t('book.searchPlaceholder')}
+          accessibilityLabel={t('book.searchInText')}
           autoFocus
           autoCorrect={false}
           returnKeyType="search"

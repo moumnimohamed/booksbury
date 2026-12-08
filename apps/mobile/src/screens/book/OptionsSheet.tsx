@@ -12,6 +12,7 @@ import Search from 'lucide-react-native/icons/search';
 import Share from 'lucide-react-native/icons/share';
 import Sparkles from 'lucide-react-native/icons/sparkles';
 import Trash2 from 'lucide-react-native/icons/trash-2';
+import { useTranslation } from 'react-i18next';
 import { ScrollView, Share as ShareSheet, StyleSheet } from 'react-native';
 
 import { OptionRows } from '@/components/audiobook/OptionRows';
@@ -42,6 +43,7 @@ type OptionsSheetProps = {
 
 /** The "…" menu of a book: everything that is not listening. */
 export const OptionsSheet = ({ book, onClose, onOpen }: OptionsSheetProps) => {
+  const { t } = useTranslation();
   const router = useRouter();
   const toggleSaved = useLibraryStore((state) => state.toggleSaved);
   const setCover = useLibraryStore((state) => state.setCover);
@@ -62,8 +64,8 @@ export const OptionsSheet = ({ book, onClose, onOpen }: OptionsSheetProps) => {
   };
 
   const coverTitle = (): string => {
-    if (isPaintingCover) return 'Generating cover…';
-    return book.cover ? 'New cover' : 'Generate cover';
+    if (isPaintingCover) return t('book.generatingCover');
+    return book.cover ? t('book.newCover') : t('book.generateCover');
   };
 
   const handleGenerateCover = (): void => {
@@ -88,14 +90,14 @@ export const OptionsSheet = ({ book, onClose, onOpen }: OptionsSheetProps) => {
         items={[
           {
             icon: book.saved ? BookmarkCheck : Bookmark,
-            title: book.saved ? 'Saved' : 'Save',
+            title: book.saved ? t('book.saved') : t('common.save'),
             isSelected: book.saved,
             onPress: () => void toggleSaved(book.id),
           },
-          { icon: List, title: 'Chapters', value: String(book.chapters.length), hasChevron: true, onPress: () => onOpen('chapters') },
-          { icon: Search, title: 'Search in text', hasChevron: true, onPress: () => onOpen('search') },
-          { icon: ALargeSmall, title: 'Text settings', hasChevron: true, onPress: () => onOpen('reader') },
-          { icon: Book, title: 'About this book', hasChevron: true, onPress: () => go({ pathname: '/book/[id]/about', params: { id: book.id } }) },
+          { icon: List, title: t('book.chaptersTitle'), value: String(book.chapters.length), hasChevron: true, onPress: () => onOpen('chapters') },
+          { icon: Search, title: t('book.searchInText'), hasChevron: true, onPress: () => onOpen('search') },
+          { icon: ALargeSmall, title: t('book.textSettings'), hasChevron: true, onPress: () => onOpen('reader') },
+          { icon: Book, title: t('book.aboutThisBook'), hasChevron: true, onPress: () => go({ pathname: '/book/[id]/about', params: { id: book.id } }) },
         ]}
       />
 
@@ -103,27 +105,27 @@ export const OptionsSheet = ({ book, onClose, onOpen }: OptionsSheetProps) => {
         items={[
           {
             icon: Music,
-            title: 'Audio',
-            value: book.audioSource ? audioSourceService.describe(book.audioSource) : 'None',
+            title: t('book.audio'),
+            value: book.audioSource ? audioSourceService.describe(book.audioSource) : t('common.none'),
             hasChevron: true,
             onPress: () => go({ pathname: '/book/[id]/audio', params: { id: book.id } }),
           },
-          { icon: List, title: 'Edit chapters', hasChevron: true, onPress: () => go({ pathname: '/book/[id]/edit-chapters', params: { id: book.id } }) },
+          { icon: List, title: t('book.editChapters'), hasChevron: true, onPress: () => go({ pathname: '/book/[id]/edit-chapters', params: { id: book.id } }) },
         ]}
       />
 
       <OptionRows
         items={[
           { icon: Sparkles, title: coverTitle(), onPress: handleGenerateCover },
-          ...(book.cover ? [{ icon: ImageIcon, title: 'Use video thumbnail', onPress: () => void setCover(book.id, null) }] : []),
+          ...(book.cover ? [{ icon: ImageIcon, title: t('book.useVideoThumbnail'), onPress: () => void setCover(book.id, null) }] : []),
         ]}
       />
 
       <OptionRows
         items={[
-          ...(transcript ? [{ icon: Share, title: 'Share the text', onPress: handleShare }] : []),
-          ...(book.sourceUrl ? [{ icon: MonitorPlay, title: 'Open on YouTube', onPress: () => void openBrowserAsync(book.sourceUrl) }] : []),
-          { icon: Trash2, title: 'Delete book', isDanger: true, onPress: () => void handleDelete() },
+          ...(transcript ? [{ icon: Share, title: t('book.shareText'), onPress: handleShare }] : []),
+          ...(book.sourceUrl ? [{ icon: MonitorPlay, title: t('book.openOnYouTube'), onPress: () => void openBrowserAsync(book.sourceUrl) }] : []),
+          { icon: Trash2, title: t('book.deleteBook'), isDanger: true, onPress: () => void handleDelete() },
         ]}
       />
     </ScrollView>

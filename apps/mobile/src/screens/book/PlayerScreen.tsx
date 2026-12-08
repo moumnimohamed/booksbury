@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import BookOpen from 'lucide-react-native/icons/book-open';
 import Ellipsis from 'lucide-react-native/icons/ellipsis';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -63,6 +64,7 @@ type PlayerViewProps = {
  * Everything else lives behind the "…" button.
  */
 const PlayerView = ({ book, isModal }: PlayerViewProps) => {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { isDark } = useTheme();
   const { page } = useReaderStyle();
@@ -79,11 +81,11 @@ const PlayerView = ({ book, isModal }: PlayerViewProps) => {
             <Icon as={BookOpen} size={28} />
           </Box>
           <Text variant="headline" align="center">
-            {isModal ? 'Nothing is playing' : 'Book not found'}
+            {isModal ? t('book.nothingPlaying') : t('book.notFoundTitle')}
           </Text>
           {!isModal && (
             <Text color="inkMuted" align="center">
-              It may have been deleted.
+              {t('book.notFoundBody')}
             </Text>
           )}
         </Box>
@@ -101,10 +103,10 @@ const PlayerView = ({ book, isModal }: PlayerViewProps) => {
       backgroundColor={page.background}
       header={
         <ScreenHeader
-          title={hasChapters ? `Chapter ${player.chapterIndex + 1} of ${book.chapters.length}` : book.title}
+          title={hasChapters ? t('book.chapterOf', { current: player.chapterIndex + 1, total: book.chapters.length }) : book.title}
           leading={leading}
           tint={{ background: page.background, text: page.text }}
-          actions={[{ icon: Ellipsis, sf: 'ellipsis', label: 'More options', onPress: () => open('options') }]}
+          actions={[{ icon: Ellipsis, sf: 'ellipsis', label: t('book.moreOptions'), onPress: () => open('options') }]}
         />
       }>
       <Box row align="center" gap={3} px={4} pt={1} pb={3}>
@@ -129,9 +131,7 @@ const PlayerView = ({ book, isModal }: PlayerViewProps) => {
         <TranscriptReader book={book} bottomInset={playerHeight + playerBottom} />
       </View>
 
-      <View
-        style={[styles.player, { bottom: playerBottom }]}
-        onLayout={(event: LayoutChangeEvent) => setPlayerHeight(event.nativeEvent.layout.height)}>
+      <View style={[styles.player, { bottom: playerBottom }]} onLayout={(event: LayoutChangeEvent) => setPlayerHeight(event.nativeEvent.layout.height)}>
         <AudioPlayer book={book} scope="chapter" strong={page.isDark !== isDark} onChapters={() => open('chapters')} />
       </View>
       {sheet}

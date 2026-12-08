@@ -1,5 +1,6 @@
 import { toast } from 'sonner-native';
 
+import { i18n } from '@/i18n/i18n';
 import { skippedSummary } from '@/utils/imageProviderChain';
 
 import type { PaintResult } from './coverService';
@@ -11,7 +12,7 @@ import type { PaintResult } from './coverService';
  */
 export const toastPainted = (title: string, { cover, skipped }: PaintResult): void => {
   const lines: string[] = [];
-  if (cover.provider) lines.push(`Painted by ${cover.provider}`);
-  if (skipped.length > 0) lines.push(`Skipped ${skippedSummary(skipped)}`);
+  if (cover.provider) lines.push(i18n.t('ai.paintedBy', { provider: cover.provider }));
+  if (skipped.length > 0) lines.push(i18n.t('ai.skipped', { summary: skippedSummary(skipped) }));
   toast.success(title, { description: lines.length > 0 ? lines.join('\n') : undefined });
 };

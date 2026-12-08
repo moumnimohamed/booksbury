@@ -1,4 +1,5 @@
 import Flame from 'lucide-react-native/icons/flame';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/ui/Icon';
@@ -16,14 +17,14 @@ const styles = StyleSheet.create({
  * a missed day it turns neutral with an outline flame, without blame.
  */
 export const StreakChip = () => {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const { streak } = useRewards();
-  const label = streak.days === 1 ? '1 day streak' : `${streak.days} day streak`;
 
   return (
     <View
       accessible
-      accessibilityLabel={streak.isBroken ? 'No streak right now' : label}
+      accessibilityLabel={streak.isBroken ? t('rewards.noStreak') : t('rewards.streak', { count: streak.days })}
       style={[styles.chip, { backgroundColor: streak.isBroken ? colors.surface100 : colors.surface0, borderColor: colors.line }]}>
       <Icon as={Flame} size={18} color={streak.days > 0 ? 'sun300' : 'inkSubtle'} filled={streak.days > 0} />
       <Text variant="label" color={streak.days > 0 ? 'ink' : 'inkMuted'}>

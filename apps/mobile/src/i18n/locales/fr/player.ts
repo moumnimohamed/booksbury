@@ -1,0 +1,56 @@
+import type { player as source } from '../en/player';
+import type { LocaleOf } from '../shape';
+
+export const player: LocaleOf<typeof source> = {
+  play: 'Lecture',
+  pause: 'Pause',
+  playbackPosition: 'Position de lecture',
+  positionOfDuration: '{{position}} sur {{duration}}',
+  chapters: 'Chapitres',
+  speedValue: '{{rate}}x',
+  speedLabel: 'Vitesse {{rate}}x. Changer la vitesse',
+  skipBack_one: 'Reculer de {{count}} seconde',
+  skipBack_other: 'Reculer de {{count}} secondes',
+  skipForward_one: 'Avancer de {{count}} seconde',
+  skipForward_other: 'Avancer de {{count}} secondes',
+  cards_one: '{{count}} carte',
+  cards_other: '{{count}} cartes',
+  cardsLabel_one: '{{count}} carte de ce livre. Ouvrir les flashcards',
+  cardsLabel_other: '{{count}} cartes de ce livre. Ouvrir les flashcards',
+
+  audioDownload: 'Téléchargement de l’audio',
+  downloadingAudio: 'Téléchargement de l’audio, {{received}} sur {{total}}',
+  findingAudio: 'Recherche de l’audio',
+  noAudioYet: 'Pas encore d’audio',
+  downloadAudio: 'Télécharger l’audio',
+  otherAudioOptions: 'Autres options audio',
+  noAudioAttached: 'Aucun audio associé',
+
+  nowPlaying: 'En cours de lecture : {{title}}. Ouvrir le lecteur',
+  stopHint: 'Appui long pour arrêter la lecture',
+  listeningProgress: 'Progression de l’écoute',
+  signInToListen: 'Connecte-toi pour écouter. Ta position dans chaque livre est enregistrée dans ton compte.',
+
+  signInToCatchWords: 'Connecte-toi pour attraper des mots. Tes flashcards sont enregistrées dans ton compte.',
+  selectableText: 'Texte sélectionnable',
+  addToFlashcards: 'Ajouter aux flashcards',
+  savedToFlashcards: 'Ajouté aux flashcards',
+  xpGained: '+{{amount}} XP',
+  followAudio: 'Suivre l’audio',
+
+  readAlongTitle: 'Lis en écoutant',
+  readAlongBody: 'Récupère le texte de ce livre pour le suivre pendant que tu écoutes.',
+  getText: 'Récupérer le texte',
+  noTextYet: 'Pas encore de texte',
+  noTextInChapter: 'Pas de texte dans ce chapitre',
+  makeText: 'Créer le texte',
+  gettingText: 'Récupération du texte',
+  readingCaptions: 'Lecture des sous-titres.',
+  makingText: 'Création du texte',
+  listeningOnPhone: 'Écoute de l’audio sur ce téléphone. {{percent}} %',
+  makingRestOfText: 'Création du reste du texte… {{percent}} %',
+  stop: 'Arrêter',
+
+  untitled: 'Sans titre',
+  unknownChannel: 'Chaîne inconnue',
+};

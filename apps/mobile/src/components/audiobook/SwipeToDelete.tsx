@@ -1,5 +1,6 @@
 import Trash2 from 'lucide-react-native/icons/trash-2';
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 import { Box } from '@/components/ui/Box';
@@ -22,6 +23,7 @@ type SwipeToDeleteProps = {
 
 /** Wraps a list row: swiping it to the left reveals a round Delete button in the danger colour. */
 export const SwipeToDelete = ({ children, label, onDelete }: SwipeToDeleteProps) => {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const { touch } = useAudience();
 
@@ -38,7 +40,7 @@ export const SwipeToDelete = ({ children, label, onDelete }: SwipeToDeleteProps)
             const isDeleted = await onDelete();
             if (!isDeleted) row.close();
           }}
-          accessibilityLabel={`Delete ${label}`}
+          accessibilityLabel={t('ui.deleteItem', { label })}
           center
           style={{ width: layout.swipeAction }}>
           <Box center bg="danger" radius="pill" style={{ width: touch, height: touch }}>

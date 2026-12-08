@@ -3,7 +3,8 @@ import { toast } from 'sonner-native';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
-import { DEFAULT_GENRE_KEYS, GENRES, SUGGESTIONS_PER_GENRE, genreByKey } from '@/constants/categories';
+import { SUGGESTIONS_PER_GENRE, genreByKey, genresFor, shelfGenreKeys } from '@/constants/categories';
+import { i18n } from '@/i18n/i18n';
 import { isAppwriteConfigured } from '@/services/appwrite/appwrite';
 import { fetchSharedCovers, replaceSharedCover, shareCover } from '@/services/appwrite/suggestionCoverSync';
 import { CoverError, coverService } from '@/services/cover/coverService';
@@ -80,7 +81,7 @@ export const useSuggestionCoverStore = create<SuggestionCoverStore>()(
         if (get().paintingVideoIds[book.videoId]) return;
         const uid = sharingUid();
         if (!uid) {
-          toast.error('Sign in first', { description: 'Covers of suggested books are saved for everyone, so they need an account.' });
+          toast.error(i18n.t('ai.signInFirst'), { description: i18n.t('ai.sharedCoversNeedAccount') });
           return;
         }
         set((state) => ({ paintingVideoIds: { ...state.paintingVideoIds, [book.videoId]: true } }));
@@ -94,15 +95,15 @@ export const useSuggestionCoverStore = create<SuggestionCoverStore>()(
             shared = await replaceSharedCover(uid, book, painted.cover, get().covers[book.videoId]?.remoteFileId ?? null);
           } catch (error) {
             coverService.discard(painted.cover);
-            toast.error('Cover not saved', { description: errorMessage(error, 'It was painted but could not be saved for everyone. Try again.') });
+            toast.error(i18n.t('ai.coverNotSaved'), { description: errorMessage(error, i18n.t('ai.coverNotSavedDetail')) });
             return;
           }
           get().adopt({ [book.videoId]: shared });
           toastPainted(book.title, painted);
         } catch (error) {
           const reasons = error instanceof CoverError ? skippedSummary(error.failures) : '';
-          toast.error('No cover this time', {
-            description: reasons || errorMessage(error, 'The cover could not be painted.'),
+          toast.error(i18n.t('ai.noCover'), {
+            description: reasons || errorMessage(error, i18n.t('ai.coverNotPainted')),
             duration: ERROR_TOAST_MS,
           });
         } finally {
@@ -161,15 +162,16 @@ let isWarmingUp = false;
 
 /** The first books of every genre, the learner's favourite genres first. Searches are cached for the session. */
 const findSuggestedBooks = async (): Promise<SuggestionBook[]> => {
-  const favorites = useSettingsStore.getState().favoriteGenres;
+  const { favoriteGenres, language } = useSettingsStore.getState();
+  // The shelves of the app language: their books are the ones on screen.
   const genreKeys = coverQueueOrder(
-    GENRES.map((genre) => genre.key),
-    favorites.length > 0 ? favorites : DEFAULT_GENRE_KEYS,
+    genresFor(language).map((genre) => genre.key),
+    shelfGenreKeys(favoriteGenres, language),
   );
   const books: SuggestionBook[] = [];
   // One genre after the other, so YouTube is not asked for a dozen searches at once.
   for (const key of genreKeys) {
-    const genre = genreByKey(key);
+    const genre = genreByKey(key, language);
     if (!genre) continue;
     try {
       const videos = await youtubeService.searchGenre(genre);

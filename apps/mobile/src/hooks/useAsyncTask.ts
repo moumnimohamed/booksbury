@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+
+import { i18n } from '@/i18n/i18n';
 import { errorMessage } from '@/utils/errors';
 
 export type AsyncTaskState<T> =
@@ -32,7 +34,7 @@ export const useAsyncTask = <T>() => {
       return data;
     } catch (error) {
       if (current.signal.aborted) return null;
-      setTaskState({ status: 'error', data: null, error: errorMessage(error, 'Something went wrong.') });
+      setTaskState({ status: 'error', data: null, error: errorMessage(error, i18n.t('ui.somethingWentWrong')) });
       return null;
     }
   }, []);

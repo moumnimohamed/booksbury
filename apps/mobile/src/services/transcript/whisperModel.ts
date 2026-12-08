@@ -2,6 +2,7 @@ import { fetch as streamingFetch } from 'expo/fetch';
 import { Directory, File, Paths } from 'expo-file-system';
 import { initWhisper, type WhisperContext } from 'whisper.rn/index';
 
+import { i18n } from '@/i18n/i18n';
 import type { WhisperModelName } from '@/store/settingsStore';
 
 /**
@@ -41,7 +42,7 @@ const download = async (name: WhisperModelName, onProgress?: (ratio: number) => 
   if (partial.exists) partial.delete();
 
   const response = await streamingFetch(MODELS[name].url, { signal });
-  if (!response.ok || !response.body) throw new Error(`The speech model could not be downloaded (${response.status}).`);
+  if (!response.ok || !response.body) throw new Error(i18n.t('errors.speechModelNotDownloaded', { status: response.status }));
   const totalBytes = Number(response.headers.get('content-length') ?? 0);
 
   partial.create();

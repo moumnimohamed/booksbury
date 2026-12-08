@@ -2,16 +2,18 @@
  * XP, levels and streaks (DESIGN.md, "Gamification"). Pure functions: the
  * state lives in `src/store/rewardStore.ts`.
  */
+import type { ParseKeys } from 'i18next';
+
 export const XP = { review: 10, cardCreated: 5, chapterFinished: 25 } as const;
 export type RewardKind = keyof typeof XP;
 
-/** Donkey-themed titles and the XP each level starts at. */
+/** Donkey-themed titles (Foal, Trotter, Scholar donkey, Caravan leader), as text keys, and the XP each level starts at. */
 const NAMED_LEVELS = [
-  { title: 'Foal', startXp: 0 },
-  { title: 'Trotter', startXp: 100 },
-  { title: 'Scholar donkey', startXp: 300 },
-  { title: 'Caravan leader', startXp: 700 },
-] as const;
+  { titleKey: 'rewards.levelFoal', startXp: 0 },
+  { titleKey: 'rewards.levelTrotter', startXp: 100 },
+  { titleKey: 'rewards.levelScholar', startXp: 300 },
+  { titleKey: 'rewards.levelCaravanLeader', startXp: 700 },
+] as const satisfies readonly { titleKey: ParseKeys; startXp: number }[];
 
 /** XP between two levels once the named ones are passed. */
 const XP_PER_EXTRA_LEVEL = 600;
@@ -19,7 +21,8 @@ const XP_PER_EXTRA_LEVEL = 600;
 export type LevelInfo = {
   /** 1 for a new learner. */
   level: number;
-  title: string;
+  /** The key of the level's title, read with `t`. */
+  titleKey: (typeof NAMED_LEVELS)[number]['titleKey'];
   /** XP earned inside the level and XP the level takes, for the XP bar. */
   xpInLevel: number;
   xpForLevel: number;
@@ -37,7 +40,7 @@ export const levelFor = (xp: number): LevelInfo => {
     const xpInLevel = (total - lastStart) % XP_PER_EXTRA_LEVEL;
     return {
       level: NAMED_LEVELS.length + extra,
-      title: NAMED_LEVELS[last].title,
+      titleKey: NAMED_LEVELS[last].titleKey,
       xpInLevel,
       xpForLevel: XP_PER_EXTRA_LEVEL,
       progress: xpInLevel / XP_PER_EXTRA_LEVEL,
@@ -47,7 +50,7 @@ export const levelFor = (xp: number): LevelInfo => {
   const index = NAMED_LEVELS.findLastIndex((level) => total >= level.startXp);
   const xpForLevel = NAMED_LEVELS[index + 1].startXp - NAMED_LEVELS[index].startXp;
   const xpInLevel = total - NAMED_LEVELS[index].startXp;
-  return { level: index + 1, title: NAMED_LEVELS[index].title, xpInLevel, xpForLevel, progress: xpInLevel / xpForLevel };
+  return { level: index + 1, titleKey: NAMED_LEVELS[index].titleKey, xpInLevel, xpForLevel, progress: xpInLevel / xpForLevel };
 };
 
 /** The local calendar day of a moment, as "2026-12-01". Streaks count these. */

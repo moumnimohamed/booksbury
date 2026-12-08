@@ -1,7 +1,8 @@
+import type { TFunction } from 'i18next';
+
 const pad = (value: number): string => String(value).padStart(2, '0');
 
-const safeSeconds = (seconds: number): number =>
-  Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0;
+const safeSeconds = (seconds: number): number => (Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0);
 
 /** `75` becomes `1:15`, `3930` becomes `1:05:30`. */
 export const formatClock = (seconds: number): string => {
@@ -27,12 +28,7 @@ export const parseIsoDuration = (value: string): number => {
   const match = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(value);
   if (!match) return 0;
   const [, days, hours, minutes, seconds] = match;
-  return (
-    Number(days ?? 0) * 86400 +
-    Number(hours ?? 0) * 3600 +
-    Number(minutes ?? 0) * 60 +
-    Number(seconds ?? 0)
-  );
+  return Number(days ?? 0) * 86400 + Number(hours ?? 0) * 3600 + Number(minutes ?? 0) * 60 + Number(seconds ?? 0);
 };
 
 export const clamp = (value: number, min: number, max: number): number => {
@@ -45,9 +41,9 @@ export const progressRatio = (positionSec: number, durationSec: number): number 
   return clamp(positionSec / durationSec, 0, 1);
 };
 
-/** "morning", "afternoon" or "evening" for an hour of the day (0 to 23). */
-export const partOfDay = (hour: number): string => {
-  if (hour < 12) return 'morning';
-  if (hour < 18) return 'afternoon';
-  return 'evening';
+/** "morning", "afternoon" or "evening" for an hour of the day (0 to 23), in the app language. */
+export const partOfDay = (hour: number, t: TFunction): string => {
+  if (hour < 12) return t('ui.morning');
+  if (hour < 18) return t('ui.afternoon');
+  return t('ui.evening');
 };

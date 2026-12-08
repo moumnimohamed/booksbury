@@ -2,6 +2,7 @@ import { fetch as streamingFetch } from 'expo/fetch';
 import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 
+import { i18n } from '@/i18n/i18n';
 import { youtubeService } from '@/services/youtube/youtubeService';
 import type { AudioSource } from '@/types/audiobook';
 import { isYouTubeHost } from '@/utils/youtubeUrl';
@@ -56,18 +57,16 @@ const fetchChunk = async (url: string, start: number, end: number, signal?: Abor
   for (let attempt = 1; attempt <= CHUNK_ATTEMPTS; attempt += 1) {
     try {
       const response = await streamingFetch(`${url}&range=${start}-${end}`, { signal });
-      if (!response.ok) throw new AudioSourceError(`YouTube answered with ${response.status} during the download.`);
+      if (!response.ok) throw new AudioSourceError(i18n.t('errors.downloadStatus', { status: response.status }));
       const bytes = new Uint8Array(await response.arrayBuffer());
-      if (bytes.byteLength !== end - start + 1) throw new AudioSourceError('YouTube sent an incomplete part of the audio.');
+      if (bytes.byteLength !== end - start + 1) throw new AudioSourceError(i18n.t('errors.downloadIncomplete'));
       return bytes;
     } catch (error) {
       if (isAbort(error) || signal?.aborted) throw error;
       lastError = error;
     }
   }
-  throw lastError instanceof AudioSourceError
-    ? lastError
-    : new AudioSourceError('The download was interrupted. Check your connection and try again.');
+  throw lastError instanceof AudioSourceError ? lastError : new AudioSourceError(i18n.t('errors.downloadInterrupted'));
 };
 
 export const audioSourceService = {
@@ -76,9 +75,7 @@ export const audioSourceService = {
    * Resolves to `null` when the user cancels.
    */
   async pickFile(bookId: string): Promise<AudioSource | null> {
-    if (!supportsLocalFiles) {
-      throw new AudioSourceError('Local files are not available on this platform.');
-    }
+    if (!supportsLocalFiles) throw new AudioSourceError(i18n.t('errors.localFilesUnavailable'));
     const picked = await File.pickFileAsync({ mimeTypes: 'audio/*' });
     if (picked.canceled) return null;
 
@@ -88,7 +85,7 @@ export const audioSourceService = {
     try {
       await source.copy(new File(audioDirectory(), fileName));
     } catch {
-      throw new AudioSourceError('The file could not be copied into the app.');
+      throw new AudioSourceError(i18n.t('errors.fileNotCopied'));
     }
     return { kind: 'file', fileName, displayName: source.name || fileName };
   },
@@ -102,9 +99,7 @@ export const audioSourceService = {
     onProgress?: (progress: DownloadProgress) => void,
     signal?: AbortSignal,
   ): Promise<AudioSource> {
-    if (!supportsLocalFiles) {
-      throw new AudioSourceError('Downloading audio is not available on this platform.');
-    }
+    if (!supportsLocalFiles) throw new AudioSourceError(i18n.t('errors.audioDownloadUnavailable'));
     const stream = await youtubeService.getAudioStream(book.videoId, signal);
     const totalBytes = stream.sizeBytes;
     const fileName = `${sanitize(book.id)}_${Date.now()}.m4a`;
@@ -134,14 +129,14 @@ export const audioSourceService = {
     try {
       url = new URL(input.trim());
     } catch {
-      throw new AudioSourceError('Enter a complete link, starting with https://');
+      throw new AudioSourceError(i18n.t('errors.linkIncomplete'));
     }
     if (url.protocol !== 'https:' && url.protocol !== 'http:') {
-      throw new AudioSourceError('Only http and https links can be played.');
+      throw new AudioSourceError(i18n.t('errors.linkNotHttp'));
     }
     if (isYouTubeHost(url.hostname)) {
       // A YouTube page is not an audio file. Its audio is downloaded instead.
-      throw new AudioSourceError('YouTube links are not audio files. Use "Download From YouTube" instead.');
+      throw new AudioSourceError(i18n.t('errors.linkIsYoutube'));
     }
     return { kind: 'remote', url: url.toString() };
   },
@@ -165,7 +160,7 @@ export const audioSourceService = {
   },
 
   describe(source: AudioSource | null): string {
-    if (!source) return 'No audio attached';
+    if (!source) return i18n.t('player.noAudioAttached');
     if (source.kind === 'file') return source.displayName;
     try {
       return new URL(source.url).hostname;

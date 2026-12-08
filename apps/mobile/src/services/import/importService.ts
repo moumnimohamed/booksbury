@@ -1,3 +1,4 @@
+import { i18n } from '@/i18n/i18n';
 import { youtubeService } from '@/services/youtube/youtubeService';
 import type { Audiobook } from '@/types/audiobook';
 import { YouTubeError, type VideoMetadata } from '@/types/youtube';
@@ -11,7 +12,7 @@ export const importService = {
   async fetchVideo(input: string, signal?: AbortSignal): Promise<VideoMetadata> {
     const videoId = extractVideoId(input);
     if (!videoId) {
-      throw new YouTubeError('invalid-url', 'This does not look like a YouTube video link.');
+      throw new YouTubeError('invalid-url', i18n.t('importBook.invalidLink'));
     }
     return youtubeService.getVideo(videoId, signal);
   },

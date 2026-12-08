@@ -1,0 +1,30 @@
+import type { ui as source } from '../en/ui';
+import type { LocaleOf } from '../shape';
+
+export const ui: LocaleOf<typeof source> = {
+  closeMenu: 'إغلاق القائمة',
+  deleteItem: 'حذف {{label}}',
+  somethingWentWrong: 'حدث خطأ ما.',
+  percent: '{{value}}%',
+  morning: 'الصباح',
+  afternoon: 'بعد الظهر',
+  evening: 'المساء',
+  spokenHours_zero: '{{count}} ساعة',
+  spokenHours_one: 'ساعة واحدة',
+  spokenHours_two: 'ساعتان',
+  spokenHours_few: '{{count}} ساعات',
+  spokenHours_many: '{{count}} ساعة',
+  spokenHours_other: '{{count}} ساعة',
+  spokenMinutes_zero: '{{count}} دقيقة',
+  spokenMinutes_one: 'دقيقة واحدة',
+  spokenMinutes_two: 'دقيقتان',
+  spokenMinutes_few: '{{count}} دقائق',
+  spokenMinutes_many: '{{count}} دقيقة',
+  spokenMinutes_other: '{{count}} دقيقة',
+  spokenSeconds_zero: '{{count}} ثانية',
+  spokenSeconds_one: 'ثانية واحدة',
+  spokenSeconds_two: 'ثانيتان',
+  spokenSeconds_few: '{{count}} ثوان',
+  spokenSeconds_many: '{{count}} ثانية',
+  spokenSeconds_other: '{{count}} ثانية',
+};

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui/Text';
@@ -11,11 +12,15 @@ const styles = StyleSheet.create({
 
 /** The learner's level as a quiet neutral chip, next to the streak on Home. */
 export const LevelChip = () => {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const { level } = useRewards();
   return (
-    <View accessible accessibilityLabel={`Level ${level.level}, ${level.title}`} style={[styles.chip, { backgroundColor: colors.surface100 }]}>
-      <Text variant="label">Level {level.level}</Text>
+    <View
+      accessible
+      accessibilityLabel={t('rewards.levelWithTitle', { level: level.level, title: t(level.titleKey) })}
+      style={[styles.chip, { backgroundColor: colors.surface100 }]}>
+      <Text variant="label">{t('rewards.level', { level: level.level })}</Text>
     </View>
   );
 };

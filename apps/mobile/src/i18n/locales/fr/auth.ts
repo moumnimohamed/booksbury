@@ -1,0 +1,61 @@
+import type { auth as source } from '../en/auth';
+import type { LocaleOf } from '../shape';
+
+export const auth: LocaleOf<typeof source> = {
+  createAccount: 'Créer un compte',
+  logIn: 'Se connecter',
+  makeYourAccount: 'Crée ton compte',
+  welcomeBack: 'Content de te revoir',
+  defaultReason: 'Tes flashcards vivent dans ton compte, sur tous tes téléphones et dans Chrome.',
+  reasonSaveCards: 'Tes flashcards sont enregistrées dans ton compte, sur tous tes téléphones et dans Chrome.',
+
+  nameOptional: 'Prénom (facultatif)',
+  firstName: 'Prénom',
+  email: 'E-mail',
+  emailPlaceholder: 'nom@exemple.com',
+  password: 'Mot de passe',
+  passwordMin_one: 'Au moins {{count}} caractère',
+  passwordMin_other: 'Au moins {{count}} caractères',
+  yourPassword: 'Ton mot de passe',
+  hidePassword: 'Masquer le mot de passe',
+  showPassword: 'Afficher le mot de passe',
+  continueWithGoogle: 'Continuer avec Google',
+  notNow: 'Pas maintenant',
+  privacyNote: 'Dunkey garde ton prénom, ton e-mail et tes flashcards dans sa base de données Appwrite, uniquement pour ton compte.',
+
+  welcomeNamed: 'Salam {{name}} !',
+  signedIn: 'Connexion réussie',
+  cardsSaved: 'Tes cartes sont enregistrées dans ton compte.',
+  accountNotCreated: 'Compte non créé',
+  notLoggedIn: 'Connexion impossible',
+  notSignedIn: 'Connexion impossible',
+
+  nameTooLong_one: 'Ton prénom doit faire moins de {{count}} caractère.',
+  nameTooLong_other: 'Ton prénom doit faire moins de {{count}} caractères.',
+  invalidEmail: 'Saisis une adresse e-mail comme nom@exemple.com.',
+  passwordTooShort_one: 'Utilise au moins {{count}} caractère.',
+  passwordTooShort_other: 'Utilise au moins {{count}} caractères.',
+  enterPassword: 'Saisis ton mot de passe.',
+
+  errors: {
+    invalidCredentials: 'E-mail ou mot de passe incorrect.',
+    alreadyExists: 'Un compte existe déjà avec cet e-mail. Connecte-toi plutôt.',
+    passwordPersonalData: 'Ton mot de passe ressemble trop à ton nom ou à ton e-mail. Choisis-en un autre.',
+    passwordRecentlyUsed: 'Choisis un mot de passe que tu n’as pas utilisé récemment.',
+    blocked: 'Ce compte est bloqué.',
+    notFound: 'Aucun compte avec cet e-mail. Crée-en un plutôt.',
+    rateLimit: 'Trop d’essais. Attends une minute, puis réessaie.',
+    unknownOrigin: 'Cette application n’est pas encore enregistrée dans le projet Appwrite (Platforms).',
+    projectNotFound: 'Le projet Appwrite de cette version est introuvable. Vérifie l’identifiant du projet.',
+  },
+
+  notSetUp: 'Les comptes ne sont pas encore configurés dans cette version (EXPO_PUBLIC_APPWRITE_ENDPOINT et EXPO_PUBLIC_APPWRITE_PROJECT_ID sont absents).',
+  logInFailed: 'La connexion n’a pas fonctionné. Réessaie.',
+  signUpFailed: 'Le compte n’a pas été créé. Réessaie.',
+  googleNotSetUp: 'La connexion avec Google n’est pas encore configurée dans cette version (EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID est absent).',
+  googleNoToken: 'Google n’a pas renvoyé de jeton d’identité. Vérifie l’identifiant du client web.',
+  signInAlreadyOpen: 'La connexion est déjà ouverte.',
+  playServicesMissing: 'Les services Google Play sont absents ou obsolètes.',
+  signInFailed: 'La connexion n’a pas fonctionné. Réessaie.',
+  accountDidNotOpen: 'Ton compte ne s’est pas ouvert. Réessaie.',
+};

@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 
 import { Cover } from '@/components/audiobook/Cover';
@@ -39,6 +40,7 @@ const styles = StyleSheet.create({
  * the player. Long-press it to stop playback and hide it.
  */
 export const MiniPlayer = () => {
+  const { t } = useTranslation();
   const router = useRouter();
   const bottom = useTabBarBottom();
   const book = usePlayerBook();
@@ -60,8 +62,8 @@ export const MiniPlayer = () => {
         gap={3}
         onPress={() => router.navigate('/player')}
         onLongPress={() => void playerService.stop()}
-        accessibilityLabel={`Now playing ${book.title}. Open player`}
-        accessibilityHint="Long-press to stop playback">
+        accessibilityLabel={t('player.nowPlaying', { title: book.title })}
+        accessibilityHint={t('player.stopHint')}>
         <Cover uri={coverService.resolveUri(book)} width={COVER_SIZE} height={COVER_SIZE} radius="sm" />
         <View style={styles.titles}>
           <Text variant="label" numberOfLines={1}>
@@ -73,8 +75,14 @@ export const MiniPlayer = () => {
         </View>
       </Tap>
       {/* Ink, not yellow: the active tab right under it is the yellow of this area. */}
-      <PlayButton variant="ink" size={PLAY_SIZE} isPlaying={isPlaying} isBuffering={isBuffering} onPress={() => requireAccount('Sign in to listen. Your place in each book is saved to your account.', () => playerService.toggle())} />
-      <ProgressBar value={ratio} height={PROGRESS_HEIGHT} accessibilityLabel="Listening progress" style={styles.progress} />
+      <PlayButton
+        variant="ink"
+        size={PLAY_SIZE}
+        isPlaying={isPlaying}
+        isBuffering={isBuffering}
+        onPress={() => requireAccount(t('player.signInToListen'), () => playerService.toggle())}
+      />
+      <ProgressBar value={ratio} height={PROGRESS_HEIGHT} accessibilityLabel={t('player.listeningProgress')} style={styles.progress} />
     </Glass>
   );
 };
@@ -86,6 +94,7 @@ export const MiniPlayer = () => {
  * and shows the title and the play button only.
  */
 export const MiniPlayerAccessory = () => {
+  const { t } = useTranslation();
   const router = useRouter();
   const placement = NativeTabs.BottomAccessory.usePlacement();
   const book = usePlayerBook();
@@ -107,8 +116,8 @@ export const MiniPlayerAccessory = () => {
         gap={3}
         onPress={() => router.navigate('/player')}
         onLongPress={() => void playerService.stop()}
-        accessibilityLabel={`Now playing ${book.title}. Open player`}
-        accessibilityHint="Long-press to stop playback">
+        accessibilityLabel={t('player.nowPlaying', { title: book.title })}
+        accessibilityHint={t('player.stopHint')}>
         {!isInline && <Cover uri={coverService.resolveUri(book)} width={ACCESSORY_COVER_SIZE} height={ACCESSORY_COVER_SIZE} radius="sm" />}
         <View style={styles.titles}>
           <Text variant="label" numberOfLines={1}>
@@ -121,7 +130,13 @@ export const MiniPlayerAccessory = () => {
           )}
         </View>
       </Tap>
-      <PlayButton variant="plain" size={ACCESSORY_PLAY_SIZE} isPlaying={isPlaying} isBuffering={isBuffering} onPress={() => requireAccount('Sign in to listen. Your place in each book is saved to your account.', () => playerService.toggle())} />
+      <PlayButton
+        variant="plain"
+        size={ACCESSORY_PLAY_SIZE}
+        isPlaying={isPlaying}
+        isBuffering={isBuffering}
+        onPress={() => requireAccount(t('player.signInToListen'), () => playerService.toggle())}
+      />
     </View>
   );
 };

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { toast } from 'sonner-native';
 
+import { i18n } from '@/i18n/i18n';
 import { restoreSession } from '@/services/appwrite/authService';
 import { uploadPhoneCardsOnce, watchCards } from '@/services/appwrite/flashcardSync';
 import { fetchAllProgress, fetchSettings } from '@/services/appwrite/learningSync';
@@ -35,13 +36,13 @@ export const useAccountSync = (): void => {
       try {
         await uploadPhoneCardsOnce(uid, useFlashcardStore.getState().cards);
       } catch (error) {
-        toast.error('Cards not uploaded yet', { description: error instanceof Error ? error.message : 'They will be tried again next time.' });
+        toast.error(i18n.t('account.cardsNotUploaded'), { description: error instanceof Error ? error.message : i18n.t('account.cardsNotUploadedDetail') });
       }
       if (!isActive) return;
       unsubscribe = watchCards(
         () => useFlashcardStore.getState().cards,
         (cards) => useFlashcardStore.getState().replaceFromRemote(cards),
-        (error) => toast.error('Cards not synced', { description: error.message }),
+        (error) => toast.error(i18n.t('account.cardsNotSynced'), { description: error.message }),
       );
     };
     void start();

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { I18nManager, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
 
 import { Text } from '@/components/ui/Text';
@@ -11,9 +11,12 @@ import { DoodleUnderline } from './Doodles';
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: space[2] },
+  reversed: { flexDirection: 'row-reverse' },
   hidden: { opacity: 0 },
   underline: { position: 'absolute', left: 0, bottom: -2 },
 });
+
+const ARABIC = /[؀-ۿ]/;
 
 /** Time between two words coming in. */
 export const WORD_DELAY_MS = 110;
@@ -58,8 +61,11 @@ const MarkedWord = ({ word }: MarkedWordProps) => {
  */
 export const AnimatedTitle = ({ text, isActive, markedWord, startDelay = 0 }: AnimatedTitleProps) => {
   const words = titleWords(text);
+  // The row of words runs the way the title is written, not the way the layout runs:
+  // an Arabic title before the restart, or Dunkey's Latin name in an Arabic layout.
+  const isRowReversed = ARABIC.test(text) !== I18nManager.isRTL;
   return (
-    <View style={styles.row} accessible accessibilityRole="header" accessibilityLabel={text}>
+    <View style={[styles.row, isRowReversed && styles.reversed]} accessible accessibilityRole="header" accessibilityLabel={text}>
       {words.map((word, index) => (
         <Animated.View
           // A new key each time the page shows replays the entrance.

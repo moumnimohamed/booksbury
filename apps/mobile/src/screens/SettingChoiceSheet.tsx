@@ -1,6 +1,8 @@
+import type { ParseKeys, TFunction } from 'i18next';
 import Check from 'lucide-react-native/icons/check';
 import Search from 'lucide-react-native/icons/search';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet } from 'react-native';
 
 import { Box } from '@/components/ui/Box';
@@ -10,11 +12,13 @@ import { Tap } from '@/components/ui/Tap';
 import { Text } from '@/components/ui/Text';
 import { TextField } from '@/components/ui/TextField';
 import { useAudience } from '@/hooks/useAudience';
+import { switchLanguage } from '@/services/app/languageSwitch';
 import { playerService } from '@/services/audio/playerService';
 import { TRANSLATION_LANGUAGES } from '@/services/translation/translationService';
 import { useSettingsStore, WHISPER_MODELS, type WhisperModelName } from '@/store/settingsStore';
 import { space } from '@/theme/tokens';
 import { PLAYBACK_RATES, SKIP_INTERVALS, type PlaybackRate, type SkipInterval } from '@/types/audiobook';
+import { APP_LANGUAGES, LANGUAGE_MARKS, type AppLanguage } from '@/utils/appLanguage';
 
 const CHECK_SIZE = 20;
 
@@ -29,46 +33,61 @@ const styles = StyleSheet.create({
 type Choice = { value: string; label: string; detail?: string };
 
 type ChoiceConfig = {
-  title: string;
-  choices: Choice[];
+  titleKey: ParseKeys;
+  /** The options, with their labels in the language of `t`: built when the sheet renders, never at import. */
+  choices: (t: TFunction) => Choice[];
   read: () => string;
   write: (value: string) => void;
 };
 
-const WHISPER_LABELS: Record<WhisperModelName, { label: string; detail: string }> = {
-  tiny: { label: 'Fast', detail: '75 MB download' },
-  base: { label: 'Accurate', detail: '142 MB download' },
-};
+const WHISPER_LABELS = {
+  tiny: { labelKey: 'profile.whisperFast', sizeMb: 75 },
+  base: { labelKey: 'profile.whisperAccurate', sizeMb: 142 },
+} as const satisfies Record<WhisperModelName, { labelKey: ParseKeys; sizeMb: number }>;
+
+const skipChoices = (t: TFunction): Choice[] => SKIP_INTERVALS.map((seconds) => ({ value: String(seconds), label: t('profile.seconds', { count: seconds }) }));
 
 /** Every setting that is chosen from a list. The theme is a segmented control in Profile. */
 export const SETTING_CHOICES = {
   speed: {
-    title: 'Speed',
-    choices: PLAYBACK_RATES.map((rate) => ({ value: String(rate), label: `${rate}x` })),
+    titleKey: 'profile.speed',
+    choices: (t) => PLAYBACK_RATES.map((rate) => ({ value: String(rate), label: t('profile.speedValue', { rate }) })),
     read: () => String(useSettingsStore.getState().playbackRate),
     write: (value: string) => playerService.setRate(Number(value) as PlaybackRate),
   },
   'skip-back': {
-    title: 'Skip back',
-    choices: SKIP_INTERVALS.map((seconds) => ({ value: String(seconds), label: `${seconds} seconds` })),
+    titleKey: 'profile.skipBack',
+    choices: skipChoices,
     read: () => String(useSettingsStore.getState().skipBackSec),
     write: (value: string) => useSettingsStore.getState().setSkipBackSec(Number(value) as SkipInterval),
   },
   'skip-forward': {
-    title: 'Skip forward',
-    choices: SKIP_INTERVALS.map((seconds) => ({ value: String(seconds), label: `${seconds} seconds` })),
+    titleKey: 'profile.skipForward',
+    choices: skipChoices,
     read: () => String(useSettingsStore.getState().skipForwardSec),
     write: (value: string) => useSettingsStore.getState().setSkipForwardSec(Number(value) as SkipInterval),
   },
+  language: {
+    titleKey: 'language.setting',
+    // Each language in its own script, whatever the app language is.
+    choices: () => APP_LANGUAGES.map((language) => ({ value: language, label: LANGUAGE_MARKS[language].name })),
+    read: () => useSettingsStore.getState().language,
+    write: (value: string) => void switchLanguage(value as AppLanguage),
+  },
   translate: {
-    title: 'Translate cards to',
-    choices: TRANSLATION_LANGUAGES.map((language) => ({ value: language.code, label: language.name })),
+    titleKey: 'profile.translateTo',
+    choices: () => TRANSLATION_LANGUAGES.map((language) => ({ value: language.code, label: language.name })),
     read: () => useSettingsStore.getState().translateTo,
     write: (value: string) => useSettingsStore.getState().setTranslateTo(value),
   },
   whisper: {
-    title: 'Speech-to-text model',
-    choices: WHISPER_MODELS.map((model) => ({ value: model, ...WHISPER_LABELS[model] })),
+    titleKey: 'profile.whisperModel',
+    choices: (t) =>
+      WHISPER_MODELS.map((model) => ({
+        value: model,
+        label: t(WHISPER_LABELS[model].labelKey),
+        detail: t('profile.downloadSize', { size: WHISPER_LABELS[model].sizeMb }),
+      })),
     read: () => useSettingsStore.getState().whisperModel,
     write: (value: string) => useSettingsStore.getState().setWhisperModel(value as WhisperModelName),
   },
@@ -88,21 +107,31 @@ const FILTER_FROM = 12;
 export const SettingChoiceSheet = ({ choiceKey, onClose }: SettingChoiceSheetProps) => {
   // Subscribing re-renders the sheet when the value changes elsewhere.
   useSettingsStore();
+  const { t } = useTranslation();
   const { touch } = useAudience();
   const config: ChoiceConfig = SETTING_CHOICES[choiceKey];
   const currentValue = config.read();
   const [optionFilter, setOptionFilter] = useState('');
-  const isLongList = config.choices.length > FILTER_FROM;
+  const choices = config.choices(t);
+  const isLongList = choices.length > FILTER_FROM;
   const needle = optionFilter.trim().toLowerCase();
-  const shownChoices = needle ? config.choices.filter((choice) => choice.label.toLowerCase().includes(needle)) : config.choices;
+  const shownChoices = needle ? choices.filter((choice) => choice.label.toLowerCase().includes(needle)) : choices;
 
   return (
     <Box px={4} pt={1} gap={4} style={styles.root}>
       <Text variant="title" accessibilityRole="header">
-        {config.title}
+        {t(config.titleKey)}
       </Text>
       {isLongList && (
-        <TextField pill icon={Search} value={optionFilter} onChangeText={setOptionFilter} placeholder="Find" accessibilityLabel="Find" autoCorrect={false} />
+        <TextField
+          pill
+          icon={Search}
+          value={optionFilter}
+          onChangeText={setOptionFilter}
+          placeholder={t('common.find')}
+          accessibilityLabel={t('common.find')}
+          autoCorrect={false}
+        />
       )}
       <ScrollView style={styles.list} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.listContent}>
         <Box bg="surface100" radius="lg" accessibilityRole="radiogroup" style={styles.group}>

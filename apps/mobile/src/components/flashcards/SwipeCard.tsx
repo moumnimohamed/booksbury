@@ -1,4 +1,5 @@
 import { useImperativeHandle, type Ref } from 'react';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
@@ -53,6 +54,7 @@ type SwipeCardProps = {
  * flies off and `onSwiped` reports the result.
  */
 export const SwipeCard = ({ card, isFlipped, onFlip, onSwiped, ref }: SwipeCardProps) => {
+  const { t } = useTranslation();
   const { width } = useWindowDimensions();
   const translateX = useSharedValue(0);
   const translateY = useSharedValue(0);
@@ -124,14 +126,14 @@ export const SwipeCard = ({ card, isFlipped, onFlip, onSwiped, ref }: SwipeCardP
         <Animated.View pointerEvents="none" style={[styles.stamp, styles.stampRight, rememberStyle]}>
           <Box bg="sun400" radius="sm" px={3} py={1}>
             <Text variant="title" color="onSun">
-              Remember
+              {t('study.remember')}
             </Text>
           </Box>
         </Animated.View>
         <Animated.View pointerEvents="none" style={[styles.stamp, styles.stampLeft, notYetStyle]}>
           <Box bg="ink" radius="sm" px={3} py={1}>
             <Text variant="title" color="onInk">
-              Not yet
+              {t('study.notYet')}
             </Text>
           </Box>
         </Animated.View>

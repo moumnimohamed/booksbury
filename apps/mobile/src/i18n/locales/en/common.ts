@@ -1,0 +1,16 @@
+export const common = {
+  cancel: 'Cancel',
+  continue: 'Continue',
+  save: 'Save',
+  done: 'Done',
+  close: 'Close',
+  back: 'Back',
+  delete: 'Delete',
+  edit: 'Edit',
+  tryAgain: 'Try again',
+  ok: 'OK',
+  find: 'Find',
+  none: 'None',
+  seeAll: 'See all',
+  loading: 'Loading',
+};

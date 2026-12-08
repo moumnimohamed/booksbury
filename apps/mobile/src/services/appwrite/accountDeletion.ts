@@ -1,3 +1,5 @@
+import { i18n } from '@/i18n/i18n';
+
 import { appwriteFunctions, isAppwriteConfigured } from './appwrite';
 import { deleteAllCards } from './flashcardSync';
 
@@ -19,14 +21,15 @@ export class AccountDeletionError extends Error {
  * phone is cleared by the caller afterwards, once this has worked.
  */
 export const deleteAccount = async (): Promise<void> => {
-  if (!isAppwriteConfigured) throw new AccountDeletionError('Accounts are not set up in this build.');
+  if (!isAppwriteConfigured) throw new AccountDeletionError(i18n.t('account.notSetUp'));
   try {
     await deleteAllCards();
   } catch (error) {
-    throw new AccountDeletionError(`Your cards could not be deleted. ${error instanceof Error ? error.message : ''}`.trim());
+    const reason = error instanceof Error ? error.message : '';
+    throw new AccountDeletionError(reason ? i18n.t('account.cardsNotDeletedReason', { reason }) : i18n.t('account.cardsNotDeleted'));
   }
   const execution = await appwriteFunctions.createExecution({ functionId: DELETE_ACCOUNT_FUNCTION_ID, async: false });
   if (execution.status !== 'completed' || execution.responseStatusCode !== 200) {
-    throw new AccountDeletionError('Your account could not be deleted. Check your connection and try again.');
+    throw new AccountDeletionError(i18n.t('account.deleteFailed'));
   }
 };

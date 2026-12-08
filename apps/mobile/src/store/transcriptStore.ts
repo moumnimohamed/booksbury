@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 
+import { i18n } from '@/i18n/i18n';
 import { speechToTextService } from '@/services/transcript/speechToTextService';
 import { transcriptService } from '@/services/transcript/transcriptService';
 import { youtubeService } from '@/services/youtube/youtubeService';
@@ -84,7 +85,7 @@ export const useTranscriptStore = create<TranscriptState & TranscriptActions>()(
       if (useLibraryStore.getState().books[bookId]) transcriptService.save(bookId, transcript);
       set((state) => ({ transcripts: { ...state.transcripts, [bookId]: transcript } }));
     } catch (error) {
-      set((state) => ({ transcriptErrors: { ...state.transcriptErrors, [bookId]: errorMessage(error, 'The text could not be extracted.') } }));
+      set((state) => ({ transcriptErrors: { ...state.transcriptErrors, [bookId]: errorMessage(error, i18n.t('errors.textNotExtracted')) } }));
     } finally {
       set((state) => ({ pendingBooks: without(state.pendingBooks, bookId) }));
     }
@@ -107,7 +108,7 @@ export const useTranscriptStore = create<TranscriptState & TranscriptActions>()(
       } catch (error) {
         set((state) => ({ pendingBooks: without(state.pendingBooks, bookId) }));
         if (!captionsUnavailable(error)) {
-          set((state) => ({ transcriptErrors: { ...state.transcriptErrors, [bookId]: errorMessage(error, 'The text could not be extracted.') } }));
+          set((state) => ({ transcriptErrors: { ...state.transcriptErrors, [bookId]: errorMessage(error, i18n.t('errors.textNotExtracted')) } }));
           return;
         }
       }
@@ -117,8 +118,7 @@ export const useTranscriptStore = create<TranscriptState & TranscriptActions>()(
     const controller = new AbortController();
     jobs.set(bookId, controller);
     const player = usePlayerStore.getState();
-    const fromSec =
-      player.bookId === bookId ? player.positionSec : (useProgressStore.getState().progress[bookId]?.positionSec ?? 0);
+    const fromSec = player.bookId === bookId ? player.positionSec : (useProgressStore.getState().progress[bookId]?.positionSec ?? 0);
 
     set((state) => ({
       pendingBooks: { ...state.pendingBooks, [bookId]: true },
@@ -140,7 +140,7 @@ export const useTranscriptStore = create<TranscriptState & TranscriptActions>()(
       });
     } catch (error) {
       if (!controller.signal.aborted) {
-        set((state) => ({ transcriptErrors: { ...state.transcriptErrors, [bookId]: errorMessage(error, 'The text could not be made.') } }));
+        set((state) => ({ transcriptErrors: { ...state.transcriptErrors, [bookId]: errorMessage(error, i18n.t('errors.textNotMade')) } }));
       }
     } finally {
       jobs.delete(bookId);

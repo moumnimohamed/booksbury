@@ -4,6 +4,7 @@ import Lock from 'lucide-react-native/icons/lock';
 import Mail from 'lucide-react-native/icons/mail';
 import Trash2 from 'lucide-react-native/icons/trash-2';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet } from 'react-native';
 import { toast } from 'sonner-native';
 
@@ -36,6 +37,7 @@ const styles = StyleSheet.create({
  * email typed again as a signature).
  */
 export const AccountSettingsScreen = () => {
+  const { t } = useTranslation();
   const router = useRouter();
   const bottomSpace = useBottomSpace();
   const user = useAuthStore((state) => state.user);
@@ -54,28 +56,28 @@ export const AccountSettingsScreen = () => {
     setIsChangingEmail(true);
     try {
       await changeEmail(newEmail, emailPassword);
-      toast.success('Email changed', { description: `You now log in with ${newEmail.trim()}.` });
+      toast.success(t('account.emailChanged'), { description: t('account.emailChangedDetail', { email: newEmail.trim() }) });
       setNewEmail('');
       setEmailPassword('');
     } catch (error) {
-      toast.error('Email not changed', { description: errorMessage(error, 'Try again.') });
+      toast.error(t('account.emailNotChanged'), { description: errorMessage(error, t('account.tryAgain')) });
     } finally {
       setIsChangingEmail(false);
     }
   };
 
   const handleChangePassword = async (): Promise<void> => {
-    const problem = validatePasswordChange(currentPassword, newPassword);
+    const problem = validatePasswordChange(currentPassword, newPassword, t);
     setPasswordError(problem);
     if (problem) return;
     setIsChangingPassword(true);
     try {
       await changePassword(currentPassword, newPassword);
-      toast.success('Password changed', { description: 'Use the new one next time you log in.' });
+      toast.success(t('account.passwordChanged'), { description: t('account.passwordChangedDetail') });
       setCurrentPassword('');
       setNewPassword('');
     } catch (error) {
-      toast.error('Password not changed', { description: errorMessage(error, 'Try again.') });
+      toast.error(t('account.passwordNotChanged'), { description: errorMessage(error, t('account.tryAgain')) });
     } finally {
       setIsChangingPassword(false);
     }
@@ -84,9 +86,9 @@ export const AccountSettingsScreen = () => {
   const handleDeleteProfile = async (): Promise<void> => {
     haptics.warning();
     const isConfirmed = await confirmDestructive({
-      title: 'Delete your profile?',
-      message: 'Your account, flashcards, progress and everything on this phone will be lost for good. This cannot be undone.',
-      confirmLabel: 'Continue',
+      title: t('account.deleteProfileConfirmTitle'),
+      message: t('account.deleteProfileConfirmMessage'),
+      confirmLabel: t('common.continue'),
     });
     if (isConfirmed) setIsDeleteSheetOpen(true);
   };
@@ -98,10 +100,10 @@ export const AccountSettingsScreen = () => {
 
   if (!user) {
     return (
-      <Screen header={<ScreenHeader leading="back" title="Manage account" />}>
+      <Screen header={<ScreenHeader leading="back" title={t('account.title')} />}>
         <Box flex center px={5}>
           <Text color="inkMuted" align="center">
-            Log in to manage your account.
+            {t('account.logInToManage')}
           </Text>
         </Box>
       </Screen>
@@ -109,7 +111,7 @@ export const AccountSettingsScreen = () => {
   }
 
   return (
-    <Screen header={<ScreenHeader leading="back" title="Manage account" />} safeBottom={false}>
+    <Screen header={<ScreenHeader leading="back" title={t('account.title')} />} safeBottom={false}>
       <ScrollView
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -117,16 +119,16 @@ export const AccountSettingsScreen = () => {
         <Card gap={3}>
           <Box gap={1}>
             <Text variant="headline" accessibilityRole="header">
-              Email
+              {t('account.email')}
             </Text>
-            <Text color="inkMuted">{`You log in with ${user.email ?? 'no email yet'}.`}</Text>
+            <Text color="inkMuted">{user.email ? t('account.youLogInWith', { email: user.email }) : t('account.noEmailYet')}</Text>
           </Box>
           <TextField
-            label="New email"
+            label={t('account.newEmail')}
             icon={Mail}
             value={newEmail}
             onChangeText={setNewEmail}
-            placeholder="name@example.com"
+            placeholder={t('account.emailPlaceholder')}
             keyboardType="email-address"
             autoCapitalize="none"
             autoCorrect={false}
@@ -134,11 +136,11 @@ export const AccountSettingsScreen = () => {
             textContentType="emailAddress"
           />
           <TextField
-            label="Your password"
+            label={t('account.yourPassword')}
             icon={Lock}
             value={emailPassword}
             onChangeText={setEmailPassword}
-            placeholder="To confirm it is you"
+            placeholder={t('account.confirmItIsYou')}
             secureTextEntry
             autoCapitalize="none"
             autoComplete="current-password"
@@ -147,7 +149,7 @@ export const AccountSettingsScreen = () => {
           <Button
             variant="neutral"
             full
-            label="Change email"
+            label={t('account.changeEmail')}
             loading={isChangingEmail}
             disabled={!canChangeEmail || isChangingEmail}
             onPress={() => void handleChangeEmail()}
@@ -156,10 +158,10 @@ export const AccountSettingsScreen = () => {
 
         <Card gap={3}>
           <Text variant="headline" accessibilityRole="header">
-            Password
+            {t('account.password')}
           </Text>
           <TextField
-            label="Current password"
+            label={t('account.currentPassword')}
             icon={Lock}
             value={currentPassword}
             onChangeText={setCurrentPassword}
@@ -169,11 +171,11 @@ export const AccountSettingsScreen = () => {
             textContentType="password"
           />
           <TextField
-            label="New password"
+            label={t('account.newPassword')}
             icon={KeyRound}
             value={newPassword}
             onChangeText={setNewPassword}
-            placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
+            placeholder={t('auth.passwordMin', { count: MIN_PASSWORD_LENGTH })}
             secureTextEntry
             autoCapitalize="none"
             autoComplete="new-password"
@@ -183,7 +185,7 @@ export const AccountSettingsScreen = () => {
           <Button
             variant="neutral"
             full
-            label="Change password"
+            label={t('account.changePassword')}
             loading={isChangingPassword}
             disabled={isChangingPassword || currentPassword.length === 0 || newPassword.length === 0}
             onPress={() => void handleChangePassword()}
@@ -193,11 +195,11 @@ export const AccountSettingsScreen = () => {
         <Card gap={3}>
           <Box gap={1}>
             <Text variant="headline" color="danger" accessibilityRole="header">
-              Delete profile
+              {t('account.deleteProfile')}
             </Text>
-            <Text color="inkMuted">Delete your account and everything in it, for good. You will be asked to confirm.</Text>
+            <Text color="inkMuted">{t('account.deleteProfileDetail')}</Text>
           </Box>
-          <Button variant="ghost" full icon={Trash2} label="Delete profile" onPress={() => void handleDeleteProfile()} />
+          <Button variant="ghost" full icon={Trash2} label={t('account.deleteProfile')} onPress={() => void handleDeleteProfile()} />
         </Card>
       </ScrollView>
 

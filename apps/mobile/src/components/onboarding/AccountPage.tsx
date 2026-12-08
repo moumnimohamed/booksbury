@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 
 import { Dunkey } from '@/components/mascot/Dunkey';
@@ -20,18 +21,20 @@ type AccountPageProps = OnboardingPageProps & {
  * on. After signing in, the pager moves to the genres by itself.
  */
 export const AccountPage = ({ isActive, index, progress, onSignedIn }: AccountPageProps) => {
+  const { t } = useTranslation();
   const user = useAuthStore((state) => state.user);
   const openSignInSheet = useAuthStore((state) => state.openSignInSheet);
+  const accountName = user?.name || user?.email;
 
-  const handleOpenAccount = (): void => openSignInSheet('Create an account or log in to keep your flashcards.', onSignedIn);
+  const handleOpenAccount = (): void => openSignInSheet(t('onboarding.accountSheetReason'), onSignedIn);
 
   return (
     <IntroPageLayout
       isActive={isActive}
       index={index}
       progress={progress}
-      title="Keep your cards safe"
-      subtitle="An account keeps your flashcards on every phone and in Chrome. You need it to listen and to make cards."
+      title={t('onboarding.accountTitle')}
+      subtitle={t('onboarding.accountSubtitle')}
       picture={
         <Animated.View key={isActive ? 'in' : 'out'} entering={isActive ? ZoomIn.springify() : undefined}>
           <Dunkey mood="happy" size={DUNKEY_SIZE} />
@@ -40,14 +43,14 @@ export const AccountPage = ({ isActive, index, progress, onSignedIn }: AccountPa
       <Box flex justify="end" gap={2}>
         {user ? (
           <Text variant="label" color="inkMuted" align="center">
-            {`Signed in as ${user.name ?? user.email ?? 'you'}`}
+            {accountName ? t('onboarding.accountSignedInAs', { name: accountName }) : t('onboarding.accountSignedIn')}
           </Text>
         ) : (
           <>
             {/* Ink, not yellow: the yellow is the arrow that moves on. */}
-            <Button variant="ink" full label="Create an account or log in" onPress={handleOpenAccount} />
+            <Button variant="ink" full label={t('onboarding.accountButton')} onPress={handleOpenAccount} />
             <Text variant="caption" color="inkSubtle" align="center">
-              Or swipe on and do it later.
+              {t('onboarding.accountLater')}
             </Text>
           </>
         )}

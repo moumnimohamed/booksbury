@@ -2,6 +2,7 @@ import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import Square from 'lucide-react-native/icons/square';
 import Volume2 from 'lucide-react-native/icons/volume-2';
 import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
@@ -60,6 +61,7 @@ type ReviewCardProps = {
  * Tapping the source line opens the book at that moment.
  */
 export const ReviewCard = ({ card, isFlipped, onFlip }: ReviewCardProps) => {
+  const { t } = useTranslation();
   const handleFlip = (): void => {
     haptics.tap();
     onFlip();
@@ -120,7 +122,7 @@ export const ReviewCard = ({ card, isFlipped, onFlip }: ReviewCardProps) => {
               hitSlop={Math.max(0, (touch - SOURCE_HEIGHT) / 2)}
               onPress={handleOpenSource}
               accessibilityRole="link"
-              accessibilityLabel={`${card.bookTitle}, at ${formatClock(card.startSec)}. Open the book there`}>
+              accessibilityLabel={t('study.openSource', { title: card.bookTitle, time: formatClock(card.startSec) })}>
               <Text variant="caption" color="sunText" numberOfLines={1} style={styles.sourceText}>
                 {sourceLine}
               </Text>
@@ -141,8 +143,8 @@ export const ReviewCard = ({ card, isFlipped, onFlip }: ReviewCardProps) => {
         p={5}
         pressedBg="surface100"
         onPress={handleFlip}
-        accessibilityLabel={isFlipped ? (translation ?? `Translation to ${languageName(translateTo)}`) : card.text}
-        accessibilityHint={isFlipped ? 'Shows the card text' : 'Shows the translation'}>
+        accessibilityLabel={isFlipped ? (translation ?? t('study.translationTo', { language: languageName(translateTo) })) : card.text}
+        accessibilityHint={isFlipped ? t('study.showsCardText') : t('study.showsTranslation')}>
         {/* A new key per side replays the fade: that is the flip. */}
         <Animated.View key={isFlipped ? 'back' : 'front'} entering={FadeIn.duration(FLIP_MS)} style={styles.face}>
           {isFlipped ? (
@@ -170,7 +172,7 @@ export const ReviewCard = ({ card, isFlipped, onFlip }: ReviewCardProps) => {
                   {/* Photos picked from the phone are saved with seed 0. Generated pictures always have one. */}
                   {card.image.seed > 0 && (
                     <View style={styles.aiTag}>
-                      <Tag label="AI" tone="glass" />
+                      <Tag label={t('flashcards.aiTag')} tone="glass" />
                     </View>
                   )}
                 </View>
@@ -181,7 +183,7 @@ export const ReviewCard = ({ card, isFlipped, onFlip }: ReviewCardProps) => {
                 </Text>
               </Box>
               <Text variant="caption" color="inkSubtle" align="center">
-                Tap to flip
+                {t('study.tapToFlip')}
               </Text>
             </>
           )}
@@ -190,7 +192,7 @@ export const ReviewCard = ({ card, isFlipped, onFlip }: ReviewCardProps) => {
 
       {isFlipped && (
         <Box px={5} pb={5} align="center">
-          <Button size="sm" icon={isSpeaking ? Square : Volume2} label={isSpeaking ? 'Stop' : 'Listen'} onPress={handleListen} />
+          <Button size="sm" icon={isSpeaking ? Square : Volume2} label={isSpeaking ? t('study.stopListening') : t('study.listen')} onPress={handleListen} />
         </Box>
       )}
     </Card>

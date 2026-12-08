@@ -11,6 +11,7 @@ import Trash2 from 'lucide-react-native/icons/trash-2';
 import Volume2 from 'lucide-react-native/icons/volume-2';
 import VolumeX from 'lucide-react-native/icons/volume-x';
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { FlatList, StyleSheet, View } from 'react-native';
 
 import { Cover } from '@/components/audiobook/Cover';
@@ -70,6 +71,7 @@ type FlashcardTileProps = {
  * Photo, edit and delete are in the "⋯" menu.
  */
 const FlashcardTile = ({ card, now }: FlashcardTileProps) => {
+  const { t } = useTranslation();
   const router = useRouter();
   const translateTo = useSettingsStore((state) => state.translateTo);
   const isPainting = useFlashcardStore((state) => !!state.paintingImages[card.id]);
@@ -100,9 +102,9 @@ const FlashcardTile = ({ card, now }: FlashcardTileProps) => {
 
   const handleRemove = async (): Promise<void> => {
     const isConfirmed = await confirmDestructive({
-      title: 'Delete this flashcard?',
-      message: 'The card and its photo are removed from this device.',
-      confirmLabel: 'Delete',
+      title: t('flashcards.deleteConfirmTitle'),
+      message: t('flashcards.deleteConfirmMessage'),
+      confirmLabel: t('common.delete'),
     });
     if (isConfirmed) {
       if (isSpeaking) stopSpeaking();
@@ -117,15 +119,15 @@ const FlashcardTile = ({ card, now }: FlashcardTileProps) => {
   };
 
   const photoLabel = (): string => {
-    if (isPainting) return 'Painting…';
-    return card.image ? 'New photo' : 'Paint a photo';
+    if (isPainting) return t('flashcards.photoPainting');
+    return card.image ? t('flashcards.photoNew') : t('flashcards.photoPaint');
   };
 
   return (
     <Card p={0} flex>
       <View style={styles.clip}>
         {isPainting && (
-          <Box center bg="surface200" style={styles.photo} accessible accessibilityRole="progressbar" accessibilityLabel="Painting a photo">
+          <Box center bg="surface200" style={styles.photo} accessible accessibilityRole="progressbar" accessibilityLabel={t('flashcards.paintingPhoto')}>
             <Spinner />
           </Box>
         )}
@@ -134,7 +136,7 @@ const FlashcardTile = ({ card, now }: FlashcardTileProps) => {
             <Cover uri={coverService.imageUri(card.image)} aspectRatio={1} radius="none" />
             {isGeneratedImage && (
               <View style={styles.badge}>
-                <Tag label="AI" tone="glass" />
+                <Tag label={t('flashcards.aiTag')} tone="glass" />
               </View>
             )}
           </View>
@@ -143,7 +145,7 @@ const FlashcardTile = ({ card, now }: FlashcardTileProps) => {
         <Tap
           onPress={handleToggleTranslation}
           accessibilityLabel={isTranslated && !!translation ? `${card.text}. ${translation}` : card.text}
-          accessibilityHint={isTranslated ? 'Hides the translation' : `Shows the ${languageName(translateTo)} translation`}
+          accessibilityHint={isTranslated ? t('flashcards.hidesTranslation') : t('flashcards.showsTranslationIn', { language: languageName(translateTo) })}
           flex
           gap={2}
           p={3}
@@ -174,7 +176,7 @@ const FlashcardTile = ({ card, now }: FlashcardTileProps) => {
           <Box row gap={1} p={2} bg="surface100" radius="sm" style={styles.notice}>
             <Icon as={Clock} size={14} color="inkMuted" />
             <Text variant="caption" color="inkMuted" flex>
-              {`Next free image in ${waitMinutes} min. We'll add it for you.`}
+              {t('flashcards.nextFreeImage', { count: waitMinutes })}
             </Text>
           </Box>
         )}
@@ -190,7 +192,7 @@ const FlashcardTile = ({ card, now }: FlashcardTileProps) => {
             variant={isSpeaking ? 'ink' : 'neutral'}
             size={ROUND_BUTTON_SIZE}
             onPress={handleListen}
-            accessibilityLabel={isSpeaking ? 'Stop reading' : 'Read aloud'}
+            accessibilityLabel={isSpeaking ? t('flashcards.stopReading') : t('flashcards.readAloud')}
           />
           <IconButton
             icon={Languages}
@@ -198,7 +200,7 @@ const FlashcardTile = ({ card, now }: FlashcardTileProps) => {
             size={ROUND_BUTTON_SIZE}
             selected={isTranslated}
             onPress={handleToggleTranslation}
-            accessibilityLabel={isTranslated ? 'Hide the translation' : `Translate to ${languageName(translateTo)}`}
+            accessibilityLabel={isTranslated ? t('flashcards.hideTranslation') : t('flashcards.translateTo', { language: languageName(translateTo) })}
           />
         </Box>
 
@@ -206,8 +208,8 @@ const FlashcardTile = ({ card, now }: FlashcardTileProps) => {
           <Menu
             items={[
               { key: 'photo', label: photoLabel(), icon: ImagePlus, disabled: isPainting, onPress: () => void generateImage(card.id) },
-              { key: 'edit', label: 'Edit', icon: Pencil, onPress: () => router.navigate({ pathname: '/flashcard', params: { id: card.id } }) },
-              { key: 'delete', label: 'Delete', icon: Trash2, isDanger: true, onPress: () => void handleRemove() },
+              { key: 'edit', label: t('common.edit'), icon: Pencil, onPress: () => router.navigate({ pathname: '/flashcard', params: { id: card.id } }) },
+              { key: 'delete', label: t('common.delete'), icon: Trash2, isDanger: true, onPress: () => void handleRemove() },
             ]}
             trigger={(open) => (
               <IconButton
@@ -216,7 +218,7 @@ const FlashcardTile = ({ card, now }: FlashcardTileProps) => {
                 variant={hasPhotoArea ? 'glass' : 'neutral'}
                 size={ROUND_BUTTON_SIZE}
                 onPress={open}
-                accessibilityLabel="Flashcard options"
+                accessibilityLabel={t('flashcards.options')}
               />
             )}
           />
@@ -228,6 +230,7 @@ const FlashcardTile = ({ card, now }: FlashcardTileProps) => {
 
 /** Flashcards in a two-column grid in the Library tab: how many are left to study, a Study button, then the cards. */
 export const FlashcardList = () => {
+  const { t } = useTranslation();
   const router = useRouter();
   const bottomSpace = useBottomSpace();
   const { touch } = useAudience();
@@ -259,16 +262,21 @@ export const FlashcardList = () => {
           <Box row align="center" justify="between" gap={3}>
             <Box flex row wrap align="center" gap={2}>
               {dueCards > 0 ? (
-                <Tag label={`${dueCards} to study`} tone="sun" />
+                <Tag label={t('flashcards.toStudy', { count: dueCards })} tone="sun" />
               ) : (
                 <Text variant="caption" color="inkSubtle">
-                  Every card known
+                  {t('flashcards.allKnown')}
                 </Text>
               )}
               {/* The AI that paints the next photo: the first one ready in Profile > AI order. */}
               {!!nextPainter && <Tag label={nextPainter.name} icon={Sparkles} />}
             </Box>
-            <Button label="Study" icon={GraduationCap} variant={dueCards > 0 ? 'primary' : 'neutral'} onPress={() => router.navigate('/study')} />
+            <Button
+              label={t('flashcards.study')}
+              icon={GraduationCap}
+              variant={dueCards > 0 ? 'primary' : 'neutral'}
+              onPress={() => router.navigate('/study')}
+            />
           </Box>
         ) : undefined
       }
@@ -276,7 +284,7 @@ export const FlashcardList = () => {
         <Box center gap={3} py={7}>
           <Dunkey mood="chill" />
           <Text color="inkMuted" align="center">
-            No cards yet. Catch a word while you listen, or tap +.
+            {t('flashcards.empty')}
           </Text>
         </Box>
       }

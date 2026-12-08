@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { toast } from 'sonner-native';
 
+import { i18n } from '@/i18n/i18n';
 import { audioSourceService } from '@/services/audio/audioSourceService';
 import { CoverError, coverService, withRetry } from '@/services/cover/coverService';
 import { toastPainted } from '@/services/cover/paintToast';
@@ -89,8 +90,7 @@ export const useLibraryStore = create<LibraryState & LibraryActions>()((set, get
     setAudioSource: async (id, source) => {
       const previous = get().books[id]?.audioSource ?? null;
       await patch(id, { audioSource: source });
-      const replacedFile =
-        previous?.kind === 'file' && !(source?.kind === 'file' && source.fileName === previous.fileName);
+      const replacedFile = previous?.kind === 'file' && !(source?.kind === 'file' && source.fileName === previous.fileName);
       if (replacedFile) audioSourceService.discard(previous);
     },
 
@@ -115,12 +115,12 @@ export const useLibraryStore = create<LibraryState & LibraryActions>()((set, get
           return;
         }
         await get().setCover(id, cover);
-        toastPainted('Cover ready', painted);
+        toastPainted(i18n.t('book.coverReady'), painted);
       } catch (error) {
-        const message = error instanceof Error && error.message ? error.message : 'The cover could not be generated.';
+        const message = error instanceof Error && error.message ? error.message : i18n.t('book.coverFailed');
         // Busy services are a wait, not a failure.
-        if (error instanceof CoverError && error.retryAfterSec !== null) toast.info('Image services are busy', { description: message });
-        else toast.error('No cover this time', { description: message });
+        if (error instanceof CoverError && error.retryAfterSec !== null) toast.info(i18n.t('book.coverServicesBusy'), { description: message });
+        else toast.error(i18n.t('book.coverNone'), { description: message });
       } finally {
         set((state) => {
           const paintingCovers = { ...state.paintingCovers };
@@ -141,5 +141,4 @@ export const useLibraryStore = create<LibraryState & LibraryActions>()((set, get
 });
 
 /** Books in display order. Use with `useShallow` or inside effects. */
-export const selectBooks = (state: LibraryState): Audiobook[] =>
-  state.order.map((id) => state.books[id]).filter((book): book is Audiobook => !!book);
+export const selectBooks = (state: LibraryState): Audiobook[] => state.order.map((id) => state.books[id]).filter((book): book is Audiobook => !!book);

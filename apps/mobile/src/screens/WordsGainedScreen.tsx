@@ -1,4 +1,5 @@
 import RotateCcw from 'lucide-react-native/icons/rotate-ccw';
+import { useTranslation } from 'react-i18next';
 import { FlatList, StyleSheet } from 'react-native';
 import { toast } from 'sonner-native';
 
@@ -26,6 +27,7 @@ const styles = StyleSheet.create({
  * with its count starting over.
  */
 export const WordsGainedScreen = () => {
+  const { t, i18n } = useTranslation();
   const bottomSpace = useBottomSpace();
   const cards = useFlashcardStore((state) => state.cards);
   const progress = useLearningStore((state) => state.progress);
@@ -33,33 +35,29 @@ export const WordsGainedScreen = () => {
   const translateTo = useSettingsStore((state) => state.translateTo);
   const gained = wordsGained(cards, progress);
 
-  /** "12 Dec": the day a word was learned. */
-  const formatDay = (epochMs: number): string => new Date(epochMs).toLocaleDateString('en', { day: 'numeric', month: 'short' });
+  /** "Dec 12": the day a word was learned, written in the app language. */
+  const formatDay = (epochMs: number): string => new Date(epochMs).toLocaleDateString(i18n.language, { day: 'numeric', month: 'short' });
 
   const handleStudyAgain = (cardId: string, text: string): void => {
     sendBack(cardId);
-    toast.success('Back in your deck', { description: `"${text.slice(0, 40)}" comes up in your next session.` });
+    toast.success(t('study.backInDeckTitle'), { description: t('study.backInDeckBody', { text: text.slice(0, 40) }) });
   };
 
   return (
-    <Screen header={<ScreenHeader leading="back" title="Words gained" />} safeBottom={false}>
+    <Screen header={<ScreenHeader leading="back" title={t('study.wordsGainedTitle')} />} safeBottom={false}>
       <FlatList
         data={gained}
         keyExtractor={(card) => card.id}
         contentContainerStyle={[styles.list, { paddingBottom: bottomSpace + space[4] }]}
-        ListHeaderComponent={
-          gained.length > 0 ? (
-            <Text color="inkMuted">{gained.length === 1 ? '1 word is yours.' : `${gained.length} words are yours.`}</Text>
-          ) : undefined
-        }
+        ListHeaderComponent={gained.length > 0 ? <Text color="inkMuted">{t('study.wordsYours', { count: gained.length })}</Text> : undefined}
         ListEmptyComponent={
           <Box center gap={3} py={7} px={4}>
             <Dunkey mood="chill" />
             <Text variant="headline" align="center">
-              No words gained yet
+              {t('study.noWordsGainedTitle')}
             </Text>
             <Text color="inkMuted" align="center">
-              {`Swipe a card right in ${KNOWN_AFTER} sessions in a row and it lands here.`}
+              {t('study.noWordsGainedBody', { count: KNOWN_AFTER })}
             </Text>
           </Box>
         }
@@ -80,9 +78,9 @@ export const WordsGainedScreen = () => {
               </Box>
               <Box row align="center" justify="between" gap={3}>
                 <Text variant="caption" color="inkSubtle" flex numberOfLines={1}>
-                  {knownAt ? `Learned ${formatDay(knownAt)}` : 'Learned'}
+                  {knownAt ? t('study.learnedOn', { date: formatDay(knownAt) }) : t('study.learned')}
                 </Text>
-                <Button variant="neutral" size="sm" icon={RotateCcw} label="Study again" onPress={() => handleStudyAgain(item.id, item.text)} />
+                <Button variant="neutral" size="sm" icon={RotateCcw} label={t('study.studyAgain')} onPress={() => handleStudyAgain(item.id, item.text)} />
               </Box>
             </Card>
           );

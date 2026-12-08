@@ -1,13 +1,17 @@
+import type { ParseKeys } from 'i18next';
+
+import type { AppLanguage } from '@/utils/appLanguage';
+
+import { ARABIC_GENRES } from './genres/arabicGenres.ts';
+import { FRENCH_GENRES } from './genres/frenchGenres.ts';
+
 export type Genre = {
   key: string;
-  /** Chip label. The first six come from the Figma onboarding. */
-  label: string;
-  /** Words searched inside the public-domain channels (src/constants/openChannels.ts). */
-  query: string;
+  /** Words searched inside the public-domain channels (src/constants/openChannels.ts), when no titles are listed. */
+  query?: string;
   /**
-   * For a genre of famous books not in the public domain: each title is
-   * searched on all of YouTube and its first full recording is kept, in this
-   * order. `query` is then unused.
+   * For a genre of famous books: each title is searched on all of YouTube and
+   * its first full recording is kept, in this order. `query` is then unused.
    */
   famousTitles?: readonly string[];
   /**
@@ -18,22 +22,24 @@ export type Genre = {
   openTitles?: readonly string[];
 };
 
-export const GENRES: readonly Genre[] = [
-  { key: 'drama', label: 'Drama', query: 'drama' },
-  { key: 'historical', label: 'Historical', query: 'historical' },
-  { key: 'fantasy', label: 'Fantasy', query: 'fantasy' },
-  { key: 'novel', label: 'Novel', query: 'novel' },
-  { key: 'tragedy', label: 'Tragedy', query: 'tragedy' },
-  { key: 'detective', label: 'Detective', query: 'detective' },
-  { key: 'romance', label: 'Romance', query: 'romance' },
-  { key: 'horror', label: 'Horror', query: 'horror' },
-  { key: 'scifi', label: 'Sci-fi', query: 'science fiction' },
-  { key: 'children', label: 'Children', query: 'children' },
-  { key: 'philosophy', label: 'Philosophy', query: 'philosophy' },
+/**
+ * The English shelves, from the public-domain channels (which only read in
+ * English). The Arabic and French shelves are in genres/.
+ */
+const ENGLISH_GENRES: readonly Genre[] = [
+  { key: 'drama', query: 'drama' },
+  { key: 'historical', query: 'historical' },
+  { key: 'fantasy', query: 'fantasy' },
+  { key: 'novel', query: 'novel' },
+  { key: 'tragedy', query: 'tragedy' },
+  { key: 'detective', query: 'detective' },
+  { key: 'romance', query: 'romance' },
+  { key: 'horror', query: 'horror' },
+  { key: 'scifi', query: 'science fiction' },
+  { key: 'children', query: 'children' },
+  { key: 'philosophy', query: 'philosophy' },
   {
     key: 'autobiography',
-    label: 'Autobiography',
-    query: 'autobiography',
     // Famous life stories in the public domain, from the open channels.
     openTitles: [
       'Autobiography of Benjamin Franklin',
@@ -46,14 +52,9 @@ export const GENRES: readonly Genre[] = [
     ],
   },
   {
+    // Arab authors read in English: the books read in Arabic are the Arabic shelves.
     key: 'arabic',
-    label: 'Arabic',
-    query: 'arabic',
-    // Public-domain books from the open channels, read in Arabic first. LibriVox
-    // has one book read in Arabic (Kalila wa Dimna): English readings of Arab
-    // authors fill the rest of the shelf.
     openTitles: [
-      'كليلة ودمنة Kalila wa dimna',
       'Kahlil Gibran The Prophet',
       'The Travels of Ibn Batuta',
       'Ibn Tufail The Improvement of Human Reason',
@@ -61,28 +62,36 @@ export const GENRES: readonly Genre[] = [
       'Kahlil Gibran The Madman',
     ],
   },
-  {
-    key: 'palestine',
-    label: 'Palestine',
-    query: 'فلسطين',
-    // The best-known Arabic books about Palestine, as audiobooks. They are still
-    // under copyright, so they come from all of YouTube, not from the
-    // public-domain channels. "رواية مسموعة" / "كتاب مسموع" = audio novel / audiobook.
-    famousTitles: [
-      'رجال في الشمس غسان كنفاني رواية مسموعة',
-      'عائد إلى حيفا غسان كنفاني رواية مسموعة',
-      'الطنطورية رضوى عاشور رواية مسموعة',
-      'رأيت رام الله مريد البرغوثي كتاب مسموع',
-      'زمن الخيول البيضاء إبراهيم نصر الله رواية مسموعة',
-      'المتشائل إميل حبيبي رواية مسموعة',
-    ],
-  },
 ];
+
+const GENRES_BY_LANGUAGE: Record<AppLanguage, readonly Genre[]> = { en: ENGLISH_GENRES, fr: FRENCH_GENRES, ar: ARABIC_GENRES };
+
+/** Genres shown on Home when none were picked during onboarding. */
+const DEFAULT_GENRE_KEYS: Record<AppLanguage, readonly string[]> = {
+  en: ['drama', 'detective', 'fantasy'],
+  fr: ['novel', 'detective', 'children'],
+  ar: ['novel', 'palestine', 'heritage'],
+};
 
 /** Books suggested per genre on Home, each with a cover painted in advance. */
 export const SUGGESTIONS_PER_GENRE = 5;
 
-/** Genres shown on Home when none were picked during onboarding. */
-export const DEFAULT_GENRE_KEYS = ['drama', 'detective', 'fantasy'] as const;
+/** The shelves of a language: every book on them is read in that language. */
+export const genresFor = (language: AppLanguage): readonly Genre[] => GENRES_BY_LANGUAGE[language];
 
-export const genreByKey = (key: string): Genre | undefined => GENRES.find((genre) => genre.key === key);
+export const genreByKey = (key: string, language: AppLanguage): Genre | undefined => genresFor(language).find((genre) => genre.key === key);
+
+/** The text key of a genre's name (src/i18n/locales/<language>/genres.ts). tests/categories.test.mjs checks every genre has one. */
+export const genreLabelKey = (key: string): ParseKeys => `genres.${key}` as ParseKeys;
+
+/** The picked genres that exist in a language, in the order of its shelves. A genre picked in another language is dropped. */
+export const genreKeysIn = (keys: readonly string[], language: AppLanguage): string[] =>
+  genresFor(language)
+    .map((genre) => genre.key)
+    .filter((key) => keys.includes(key));
+
+/** The shelves of Home: the favourite genres this language has, or its defaults when none is left. */
+export const shelfGenreKeys = (favorites: readonly string[], language: AppLanguage): string[] => {
+  const kept = genreKeysIn(favorites, language);
+  return kept.length > 0 ? kept : [...DEFAULT_GENRE_KEYS[language]];
+};

@@ -4,6 +4,7 @@ import ImageIcon from 'lucide-react-native/icons/image';
 import Sparkles from 'lucide-react-native/icons/sparkles';
 import X from 'lucide-react-native/icons/x';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Keyboard, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { toast } from 'sonner-native';
 
@@ -58,6 +59,7 @@ const styles = StyleSheet.create({
  * the phone or generated from the text. Opens as a modal from the Library.
  */
 export const FlashcardFormScreen = () => {
+  const { t } = useTranslation();
   const goBack = useGoBack();
   const { colors } = useTheme();
   const { touch } = useAudience();
@@ -114,7 +116,7 @@ export const FlashcardFormScreen = () => {
       const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8 });
       if (!result.canceled && result.assets[0]) replaceImage(coverService.saveImage(result.assets[0].uri, 'card'));
     } catch (caught) {
-      toast.error('Photo not added', { description: errorMessage(caught, 'The photo could not be added.') });
+      toast.error(t('flashcards.photoNotAddedTitle'), { description: errorMessage(caught, t('flashcards.photoNotAddedBody')) });
     } finally {
       setPendingTask(null);
     }
@@ -126,9 +128,9 @@ export const FlashcardFormScreen = () => {
     try {
       const painted = await coverService.illustrate(cardText.trim(), 'card', isKidsMode);
       replaceImage(painted.cover);
-      toastPainted('Picture ready', painted);
+      toastPainted(t('flashcards.pictureReady'), painted);
     } catch (caught) {
-      toast.error('No picture this time', { description: errorMessage(caught, 'The photo could not be generated.') });
+      toast.error(t('flashcards.noPictureTitle'), { description: errorMessage(caught, t('flashcards.photoNotGenerated')) });
     } finally {
       setPendingTask(null);
     }
@@ -140,7 +142,7 @@ export const FlashcardFormScreen = () => {
     try {
       setCardTranslation(await translationService.translate(cardText.trim(), translateTo));
     } catch (caught) {
-      toast.error('Not translated', { description: errorMessage(caught, 'The text could not be translated.') });
+      toast.error(t('flashcards.notTranslatedTitle'), { description: errorMessage(caught, t('flashcards.textNotTranslated')) });
     } finally {
       setPendingTask(null);
     }
@@ -152,7 +154,7 @@ export const FlashcardFormScreen = () => {
       update(existing.id, draft);
     } else {
       create(draft);
-      toast.success('Saved to flashcards', { description: `+${XP.cardCreated} XP` });
+      toast.success(t('flashcards.savedTitle'), { description: t('flashcards.xpEarned', { xp: XP.cardCreated }) });
     }
     isSaved.current = true;
     goBack();
@@ -164,7 +166,7 @@ export const FlashcardFormScreen = () => {
   const isImageGenerated = !!cardImage && cardImage.seed > 0;
 
   return (
-    <Screen header={<ScreenHeader leading="close" title={existing ? 'Edit flashcard' : 'New flashcard'} />}>
+    <Screen header={<ScreenHeader leading="close" title={existing ? t('flashcards.editTitle') : t('flashcards.newTitle')} />}>
       <ScrollView
         ref={scrollRef}
         keyboardShouldPersistTaps="handled"
@@ -176,7 +178,7 @@ export const FlashcardFormScreen = () => {
               <Cover uri={coverService.imageUri(cardImage)} aspectRatio={PHOTO_ASPECT_RATIO} radius="lg" />
               {isImageGenerated && (
                 <View style={styles.aiTag}>
-                  <Tag label="AI" tone="glass" />
+                  <Tag label={t('flashcards.aiTag')} tone="glass" />
                 </View>
               )}
               {isPhotoLoading && (
@@ -191,7 +193,7 @@ export const FlashcardFormScreen = () => {
                 variant="glass"
                 size={REMOVE_BUTTON_SIZE}
                 onPress={() => replaceImage(null)}
-                accessibilityLabel="Remove photo"
+                accessibilityLabel={t('flashcards.removePhoto')}
                 style={styles.removeButton}
               />
             </View>
@@ -204,7 +206,7 @@ export const FlashcardFormScreen = () => {
                 <>
                   <Icon as={ImageIcon} color="inkMuted" />
                   <Text variant="label" color="inkMuted">
-                    No picture yet
+                    {t('flashcards.noPictureYet')}
                   </Text>
                 </>
               )}
@@ -213,7 +215,14 @@ export const FlashcardFormScreen = () => {
           <Box row gap={2}>
             <Box flex>
               {/* No icon: two buttons share the width, and the label must fit on a narrow phone. */}
-              <Button variant="ghost" full label="Choose photo" disabled={pendingTask !== null} onPress={() => void handlePickPhoto()} />
+              <Button
+                variant="ghost"
+                full
+                label={t('flashcards.choosePhoto')}
+                accessibilityLabel={t('flashcards.choosePhotoLabel')}
+                disabled={pendingTask !== null}
+                onPress={() => void handlePickPhoto()}
+              />
             </Box>
             <Box flex>
               {/* Neutral: the one yellow button of this form is Save. */}
@@ -221,8 +230,8 @@ export const FlashcardFormScreen = () => {
                 variant="neutral"
                 full
                 icon={Sparkles}
-                label="Generate"
-                accessibilityLabel="Generate image"
+                label={t('flashcards.generate')}
+                accessibilityLabel={t('flashcards.generateImage')}
                 loading={pendingTask === 'generate'}
                 disabled={!hasText || (pendingTask !== null && pendingTask !== 'generate')}
                 onPress={() => void handleGeneratePhoto()}
@@ -232,10 +241,10 @@ export const FlashcardFormScreen = () => {
         </Box>
 
         <TextField
-          label="Word or sentence"
+          label={t('flashcards.textLabel')}
           value={cardText}
           onChangeText={setCardText}
-          placeholder="Call me Ishmael."
+          placeholder={t('flashcards.textPlaceholder')}
           autoFocus={!existing}
           multiline
           minHeight={112}
@@ -244,7 +253,7 @@ export const FlashcardFormScreen = () => {
         <Box gap={1}>
           <Box row align="center" justify="between" gap={3}>
             <Text variant="label" color="inkMuted" flex numberOfLines={1}>
-              Translation ({languageName(translateTo)})
+              {t('flashcards.translationLabel', { language: languageName(translateTo) })}
             </Text>
             <Tap
               row
@@ -253,19 +262,19 @@ export const FlashcardFormScreen = () => {
               disabled={!hasText || pendingTask !== null}
               hitSlop={Math.max(0, (touch - typography.label.lineHeight) / 2)}
               onPress={() => void handleAutoTranslate()}
-              accessibilityLabel={`Translate to ${languageName(translateTo)}`}
+              accessibilityLabel={t('flashcards.translateTo', { language: languageName(translateTo) })}
               accessibilityState={{ disabled: !hasText || pendingTask !== null, busy: pendingTask === 'translate' }}>
               {pendingTask === 'translate' && <Spinner />}
               <Text variant="label" color="accentText" style={styles.link}>
-                Auto
+                {t('flashcards.autoTranslate')}
               </Text>
             </Tap>
           </Box>
           <TextField
             value={cardTranslation}
             onChangeText={setCardTranslation}
-            placeholder="Optional"
-            accessibilityLabel="Translation"
+            placeholder={t('flashcards.translationPlaceholder')}
+            accessibilityLabel={t('flashcards.translation')}
             multiline
             minHeight={80}
             // Brings the field above the keyboard once it has opened.
@@ -276,7 +285,7 @@ export const FlashcardFormScreen = () => {
         <Button
           variant="primary"
           full
-          label={existing ? 'Save' : `Save card · +${XP.cardCreated} XP`}
+          label={existing ? t('common.save') : t('flashcards.saveCardXp', { xp: XP.cardCreated })}
           disabled={!hasText || pendingTask !== null}
           onPress={handleSave}
         />

@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import Check from 'lucide-react-native/icons/check';
 import X from 'lucide-react-native/icons/x';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 
 import { NextCard, SwipeCard } from '@/components/flashcards/SwipeCard';
@@ -24,7 +25,6 @@ import { newSessionId, useLearningStore } from '@/store/learningStore';
 import { useSpeechStore } from '@/store/speechStore';
 import type { Flashcard } from '@/types/flashcard';
 import { buildDeck, KNOWN_AFTER, type DeckMode, type SwipeResult } from '@/utils/learning';
-import { cheer } from '@/utils/learnerName';
 import { XP } from '@/utils/rewards';
 
 import { ReminderSheet } from './ReminderSheet';
@@ -61,6 +61,7 @@ const StatBox = ({ value, label, isReward = false }: StatBoxProps) => (
  * reminder's link). Opens as a full-screen page that slides up.
  */
 export const StudyScreen = () => {
+  const { t } = useTranslation();
   const router = useRouter();
   const goBack = useGoBack();
   const { isKids } = useAudience();
@@ -119,7 +120,7 @@ export const StudyScreen = () => {
 
   const headerTitle = (): string => {
     if (current) return `${sessionIndex + 1} / ${deck.length}`;
-    return deckMode === 'weekly' ? 'Weekly review' : 'Study';
+    return deckMode === 'weekly' ? t('study.weeklyTitle') : t('study.title');
   };
   const header = <ScreenHeader leading="collapse" title={headerTitle()} />;
 
@@ -129,16 +130,12 @@ export const StudyScreen = () => {
         <Box flex center gap={3} px={5}>
           <Dunkey mood="chill" />
           <Text variant="headline" align="center">
-            Log in to study
+            {t('study.loginTitle')}
           </Text>
           <Text color="inkMuted" align="center">
-            What you remember is saved to your account, so you never start again.
+            {t('study.loginBody')}
           </Text>
-          <Button
-            variant="primary"
-            label="Log in"
-            onPress={() => requireAccount('Log in to study. Your progress is saved to your account.', () => undefined)}
-          />
+          <Button variant="primary" label={t('study.loginButton')} onPress={() => requireAccount(t('study.loginReason'), () => undefined)} />
         </Box>
       </Screen>
     );
@@ -150,10 +147,10 @@ export const StudyScreen = () => {
         <Box flex center gap={3} px={5}>
           <Dunkey mood="chill" />
           <Text variant="headline" align="center">
-            No flashcards yet
+            {t('study.noCardsTitle')}
           </Text>
           <Text color="inkMuted" align="center">
-            While you listen, select a word and tap Add to flashcards.
+            {t('study.noCardsBody')}
           </Text>
         </Box>
       </Screen>
@@ -162,22 +159,21 @@ export const StudyScreen = () => {
 
   if (deck.length === 0) {
     const isWeekly = deckMode === 'weekly';
+    const nothingWeeklyBody = learnerName ? t('study.nothingWeeklyBodyNamed', { name: learnerName }) : t('study.nothingWeeklyBody');
     return (
       <Screen header={header}>
         <Box flex center gap={3} px={5}>
           <Dunkey mood="cheer" />
           <Text variant="headline" align="center">
-            {isWeekly ? 'Nothing to review this week' : 'You know every card'}
+            {isWeekly ? t('study.nothingWeeklyTitle') : t('study.allKnownTitle')}
           </Text>
           <Text color="inkMuted" align="center">
-            {isWeekly
-              ? `Every word you missed is back on track. ${cheer('Mzyan', learnerName)}`
-              : 'Catch new words while you listen, or look at the ones you gained.'}
+            {isWeekly ? nothingWeeklyBody : t('study.allKnownBody')}
           </Text>
           {isWeekly ? (
-            <Button variant="neutral" label="Study all cards" onPress={handleStudyAll} />
+            <Button variant="neutral" label={t('study.studyAllCards')} onPress={handleStudyAll} />
           ) : (
-            <Button variant="neutral" label="Words gained" onPress={() => router.replace('/words-gained')} />
+            <Button variant="neutral" label={t('study.wordsGainedTitle')} onPress={() => router.replace('/words-gained')} />
           )}
         </Box>
       </Screen>
@@ -192,17 +188,17 @@ export const StudyScreen = () => {
         <Box flex center gap={5} px={5}>
           <Dunkey mood="cheer" />
           <Text variant="display" align="center">
-            {cheer('Mzyan', learnerName)}
+            {learnerName ? t('study.cheerNamed', { name: learnerName }) : t('study.cheer')}
           </Text>
           <Box row gap={3} style={styles.stats}>
-            <StatBox value={String(sessionResults.remembered)} label="remembered" />
-            <StatBox value={String(sessionResults.notYet)} label="not yet" />
-            <StatBox value={`+${swiped * XP.review}`} label="XP earned" isReward />
+            <StatBox value={String(sessionResults.remembered)} label={t('study.statRemembered', { count: sessionResults.remembered })} />
+            <StatBox value={String(sessionResults.notYet)} label={t('study.statNotYet')} />
+            <StatBox value={`+${swiped * XP.review}`} label={t('study.statXpEarned')} isReward />
           </Box>
           {gained.length > 0 && (
             <Box gap={1} align="center">
               <Text variant="label" color="inkMuted">
-                {gained.length === 1 ? 'Word gained' : `${gained.length} words gained`}
+                {t('study.wordsGainedCount', { count: gained.length })}
               </Text>
               <Text variant="headline" align="center" numberOfLines={3}>
                 {gained.join(' · ')}
@@ -210,8 +206,8 @@ export const StudyScreen = () => {
             </Box>
           )}
           <Box gap={2} style={styles.stats}>
-            <Button variant="primary" full label="Done" onPress={goBack} />
-            <Button variant="ghost" full label="See my progress" onPress={() => router.replace('/stats')} />
+            <Button variant="primary" full label={t('common.done')} onPress={goBack} />
+            <Button variant="ghost" full label={t('study.seeProgress')} onPress={() => router.replace('/stats')} />
           </Box>
         </Box>
         <ReminderSheet isOpen={isReminderSheetOpen} onClose={handleCloseReminderSheet} isFirstTime />
@@ -222,7 +218,7 @@ export const StudyScreen = () => {
   return (
     <Screen header={header}>
       <Box flex gap={4} px={4} pb={4}>
-        <ProgressBar value={sessionIndex / deck.length} accessibilityLabel={`Card ${sessionIndex + 1} of ${deck.length}`} />
+        <ProgressBar value={sessionIndex / deck.length} accessibilityLabel={t('study.cardPosition', { current: sessionIndex + 1, total: deck.length })} />
         <View style={styles.deck}>
           {!!next && <NextCard key={next.id} card={next} />}
           <SwipeCard
@@ -238,25 +234,25 @@ export const StudyScreen = () => {
         {isKids && (
           <Box row align="center" gap={2}>
             <Dunkey mood="happy" size={COACH_SIZE} />
-            <SpeechBubble text={`Swipe right if you remember it. ${cheer('Yalla', learnerName)}`} />
+            <SpeechBubble text={learnerName ? t('study.kidsHintNamed', { name: learnerName }) : t('study.kidsHint')} />
           </Box>
         )}
         <Box row align="center" justify="center" gap={6}>
           <Box align="center" gap={1}>
-            <IconButton icon={X} variant="neutral" size={BUTTON_SIZE} onPress={() => handleButton('left')} accessibilityLabel="Not yet" />
+            <IconButton icon={X} variant="neutral" size={BUTTON_SIZE} onPress={() => handleButton('left')} accessibilityLabel={t('study.notYet')} />
             <Text variant="caption" color="inkMuted">
-              Not yet
+              {t('study.notYet')}
             </Text>
           </Box>
           <Box align="center" gap={1}>
-            <IconButton icon={Check} variant="ink" size={BUTTON_SIZE} onPress={() => handleButton('right')} accessibilityLabel="I remember" />
+            <IconButton icon={Check} variant="ink" size={BUTTON_SIZE} onPress={() => handleButton('right')} accessibilityLabel={t('study.iRemember')} />
             <Text variant="caption" color="inkMuted">
-              Remember
+              {t('study.remember')}
             </Text>
           </Box>
         </Box>
         <Text variant="caption" color="inkSubtle" align="center">
-          {`Remember a word in ${KNOWN_AFTER} sessions in a row and it is yours.`}
+          {t('study.knownRule', { count: KNOWN_AFTER })}
         </Text>
       </Box>
     </Screen>

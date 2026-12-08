@@ -1,8 +1,10 @@
+import type { ParseKeys } from 'i18next';
 import Check from 'lucide-react-native/icons/check';
 import Ellipsis from 'lucide-react-native/icons/ellipsis';
 import List from 'lucide-react-native/icons/list';
 import Search from 'lucide-react-native/icons/search';
 import type { ReactNode } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text as PageText, View } from 'react-native';
 
 import { OptionRows } from '@/components/audiobook/OptionRows';
@@ -20,30 +22,43 @@ import type { Audiobook } from '@/types/audiobook';
 
 import type { BookSheetKind } from './useBookSheets';
 
-const FONTS: { key: ReaderPrefs['font']; label: string; family: string }[] = [
-  { key: 'sans', label: 'Sans', family: fonts.medium },
-  { key: 'serif', label: 'Serif', family: fonts.readingSerif },
-  { key: 'legible', label: 'Legible', family: fonts.readingLegible },
-];
+const FONTS = [
+  { key: 'sans', label: 'book.fontSans', family: fonts.medium },
+  { key: 'serif', label: 'book.fontSerif', family: fonts.readingSerif },
+  { key: 'legible', label: 'book.fontLegible', family: fonts.readingLegible },
+] as const satisfies readonly { key: ReaderPrefs['font']; label: ParseKeys; family: string }[];
 
 const SPACINGS = [
-  { key: 'compact', label: 'Compact' },
-  { key: 'normal', label: 'Normal' },
-  { key: 'relaxed', label: 'Relaxed' },
+  { key: 'compact', label: 'book.spacingCompact' },
+  { key: 'normal', label: 'book.spacingNormal' },
+  { key: 'relaxed', label: 'book.spacingRelaxed' },
 ] as const;
 
 const MARGINS = [
-  { key: 'narrow', label: 'Narrow' },
-  { key: 'normal', label: 'Normal' },
-  { key: 'wide', label: 'Wide' },
+  { key: 'narrow', label: 'book.marginNarrow' },
+  { key: 'normal', label: 'book.marginNormal' },
+  { key: 'wide', label: 'book.marginWide' },
 ] as const;
 
 const ALIGNS = [
-  { key: 'left', label: 'Left' },
-  { key: 'justify', label: 'Justify' },
+  { key: 'left', label: 'book.alignLeft' },
+  { key: 'justify', label: 'book.alignJustify' },
 ] as const;
 
-const PAGE_LABELS: Record<ReaderPrefs['page'], string> = { auto: 'Auto', white: 'White', beige: 'Beige', dark: 'Dark' };
+const PAGE_LABELS = {
+  auto: 'book.pageAuto',
+  white: 'book.pageWhite',
+  beige: 'book.pageBeige',
+  dark: 'book.pageDark',
+} as const satisfies Record<ReaderPrefs['page'], ParseKeys>;
+
+/** What screen readers say for a page colour: "White page". */
+const PAGE_SPOKEN_LABELS = {
+  auto: 'book.pageAutoLabel',
+  white: 'book.pageWhiteLabel',
+  beige: 'book.pageBeigeLabel',
+  dark: 'book.pageDarkLabel',
+} as const satisfies Record<ReaderPrefs['page'], ParseKeys>;
 
 const SWATCH_SIZE = 48;
 const SWATCH_CHECK = 20;
@@ -81,6 +96,7 @@ type ReaderMenuSheetProps = {
  * changes apply live to the page behind the sheet.
  */
 export const ReaderMenuSheet = ({ book, onOpen }: ReaderMenuSheetProps) => {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const { touch } = useAudience();
   const prefs = useSettingsStore((state) => state.reader);
@@ -106,20 +122,20 @@ export const ReaderMenuSheet = ({ book, onOpen }: ReaderMenuSheetProps) => {
     <ScrollView style={styles.list} contentContainerStyle={styles.content}>
       <OptionRows
         items={[
-          { icon: Search, title: 'Search in text', hasChevron: true, onPress: () => onOpen('search') },
-          { icon: List, title: 'Chapters', value: String(book.chapters.length), hasChevron: true, onPress: () => onOpen('chapters') },
+          { icon: Search, title: t('book.searchInText'), hasChevron: true, onPress: () => onOpen('search') },
+          { icon: List, title: t('book.chaptersTitle'), value: String(book.chapters.length), hasChevron: true, onPress: () => onOpen('chapters') },
         ]}
       />
 
       <Box gap={4}>
         <Box row align="center" justify="between">
           <Text variant="title" accessibilityRole="header">
-            Text
+            {t('book.textTitle')}
           </Text>
-          <Button variant="ghost" size="sm" label="Reset" accessibilityLabel="Reset the text settings" onPress={resetReader} />
+          <Button variant="ghost" size="sm" label={t('book.reset')} accessibilityLabel={t('book.resetTextSettings')} onPress={resetReader} />
         </Box>
 
-        <Section title="Typeface">
+        <Section title={t('book.typeface')}>
           <Box row gap={2}>
             {FONTS.map((font) => {
               const isChosen = prefs.font === font.key;
@@ -129,7 +145,7 @@ export const ReaderMenuSheet = ({ book, onOpen }: ReaderMenuSheetProps) => {
                   onPress={() => setReader({ font: font.key })}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: isChosen }}
-                  accessibilityLabel={font.label}
+                  accessibilityLabel={t(font.label)}
                   bg={isChosen ? 'surface0' : 'surface100'}
                   radius="md"
                   style={[styles.typeface, { borderColor: isChosen ? colors.ink : colors.transparent }]}>
@@ -137,7 +153,7 @@ export const ReaderMenuSheet = ({ book, onOpen }: ReaderMenuSheetProps) => {
                     Aa
                   </Text>
                   <Text variant="caption" color={isChosen ? 'ink' : 'inkMuted'}>
-                    {font.label}
+                    {t(font.label)}
                   </Text>
                 </Tap>
               );
@@ -145,7 +161,7 @@ export const ReaderMenuSheet = ({ book, onOpen }: ReaderMenuSheetProps) => {
           </Box>
         </Section>
 
-        <Section title={`Size · ${prefs.fontSize}`}>
+        <Section title={t('book.sizeLabel', { size: prefs.fontSize })}>
           <Box row gap={2}>
             <Tap
               flex
@@ -155,7 +171,7 @@ export const ReaderMenuSheet = ({ book, onOpen }: ReaderMenuSheetProps) => {
               radius="md"
               disabled={sizeIndex <= 0}
               onPress={() => handleFontSizeStep(-1)}
-              accessibilityLabel="Smaller text"
+              accessibilityLabel={t('book.smallerText')}
               style={{ height: touch }}>
               <Text variant="label" style={{ fontFamily: family }}>
                 A
@@ -169,7 +185,7 @@ export const ReaderMenuSheet = ({ book, onOpen }: ReaderMenuSheetProps) => {
               radius="md"
               disabled={sizeIndex >= READER_FONT_SIZES.length - 1}
               onPress={() => handleFontSizeStep(1)}
-              accessibilityLabel="Larger text"
+              accessibilityLabel={t('book.largerText')}
               style={{ height: touch }}>
               <Text variant="title" style={{ fontFamily: family }}>
                 A
@@ -178,17 +194,29 @@ export const ReaderMenuSheet = ({ book, onOpen }: ReaderMenuSheetProps) => {
           </Box>
         </Section>
 
-        <Section title="Line spacing">
-          <SegmentedControl options={SPACINGS} value={prefs.spacing} onChange={(spacing) => setReader({ spacing })} />
+        <Section title={t('book.lineSpacing')}>
+          <SegmentedControl
+            options={SPACINGS.map((option) => ({ key: option.key, label: t(option.label) }))}
+            value={prefs.spacing}
+            onChange={(spacing) => setReader({ spacing })}
+          />
         </Section>
-        <Section title="Margins">
-          <SegmentedControl options={MARGINS} value={prefs.margins} onChange={(margins) => setReader({ margins })} />
+        <Section title={t('book.margins')}>
+          <SegmentedControl
+            options={MARGINS.map((option) => ({ key: option.key, label: t(option.label) }))}
+            value={prefs.margins}
+            onChange={(margins) => setReader({ margins })}
+          />
         </Section>
-        <Section title="Alignment">
-          <SegmentedControl options={ALIGNS} value={prefs.align} onChange={(align) => setReader({ align })} />
+        <Section title={t('book.alignment')}>
+          <SegmentedControl
+            options={ALIGNS.map((option) => ({ key: option.key, label: t(option.label) }))}
+            value={prefs.align}
+            onChange={(align) => setReader({ align })}
+          />
         </Section>
 
-        <Section title="Page">
+        <Section title={t('book.page')}>
           <Box row gap={4}>
             {READER_PAGES.map((key) => {
               const isChosen = prefs.page === key;
@@ -198,7 +226,7 @@ export const ReaderMenuSheet = ({ book, onOpen }: ReaderMenuSheetProps) => {
                   onPress={() => setReader({ page: key })}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: isChosen }}
-                  accessibilityLabel={`${PAGE_LABELS[key]} page`}
+                  accessibilityLabel={t(PAGE_SPOKEN_LABELS[key])}
                   style={styles.swatchOption}>
                   <View
                     style={[
@@ -208,7 +236,7 @@ export const ReaderMenuSheet = ({ book, onOpen }: ReaderMenuSheetProps) => {
                     {isChosen && <Check size={SWATCH_CHECK} color={swatches[key].text} strokeWidth={sizes.iconStroke} />}
                   </View>
                   <Text variant="caption" color={isChosen ? 'ink' : 'inkMuted'}>
-                    {PAGE_LABELS[key]}
+                    {t(PAGE_LABELS[key])}
                   </Text>
                 </Tap>
               );
@@ -219,13 +247,13 @@ export const ReaderMenuSheet = ({ book, onOpen }: ReaderMenuSheetProps) => {
         {/* A sample line shows the result without closing the sheet. */}
         <View style={[styles.sample, { backgroundColor: page.background, borderColor: colors.line }]}>
           <PageText style={text}>
-            Call me Ishmael. <PageText style={{ color: page.text }}>Some years ago, never mind how long precisely,</PageText> I thought I would sail about
-            a little.
+            {/* `t` is passed so the sample follows a language change: Trans does not listen for it itself. */}
+            <Trans t={t} i18nKey="book.readerSample" components={{ spoken: <PageText style={{ color: page.text }} /> }} />
           </PageText>
         </View>
       </Box>
 
-      <OptionRows items={[{ icon: Ellipsis, title: 'Book options', hasChevron: true, onPress: () => onOpen('options') }]} />
+      <OptionRows items={[{ icon: Ellipsis, title: t('book.bookOptions'), hasChevron: true, onPress: () => onOpen('options') }]} />
     </ScrollView>
   );
 };

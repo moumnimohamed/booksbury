@@ -1,0 +1,17 @@
+export const library = {
+  title: 'Library',
+  sectionBooks: 'Books',
+  sectionFlashcards: 'Flashcards',
+  filterAll: 'All',
+  filterSaved: 'Saved',
+  filterInProgress: 'In progress',
+  filterFinished: 'Finished',
+  emptyTitle: 'No books yet',
+  emptyBody: 'Books you add from Home or Search appear here.',
+  emptyFilter: 'Nothing in "{{filter}}"',
+  studyFlashcards: 'Study flashcards',
+  addFlashcard: 'Add a flashcard',
+  addBook: 'Add a book',
+  addMenuLabel: 'Add or study',
+  signInToAddFlashcards: 'Sign in to add flashcards. They are saved to your account.',
+};

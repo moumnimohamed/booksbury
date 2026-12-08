@@ -5,6 +5,7 @@ import GraduationCap from 'lucide-react-native/icons/graduation-cap';
 import Plus from 'lucide-react-native/icons/plus';
 import Type from 'lucide-react-native/icons/type';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
 
 import { BookListItem } from '@/components/audiobook/BookListItem';
@@ -44,32 +45,40 @@ const styles = StyleSheet.create({
 });
 
 const SECTIONS = [
-  { key: 'books', label: 'Books' },
-  { key: 'flashcards', label: 'Flashcards' },
+  { key: 'books', label: 'library.sectionBooks' },
+  { key: 'flashcards', label: 'library.sectionFlashcards' },
 ] as const;
 type Section = (typeof SECTIONS)[number]['key'];
 
-const FILTERS = ['All', 'Saved', 'In progress', 'Finished'] as const;
+const FILTERS = ['all', 'saved', 'inProgress', 'finished'] as const;
 type Filter = (typeof FILTERS)[number];
 
+const FILTER_LABELS = {
+  all: 'library.filterAll',
+  saved: 'library.filterSaved',
+  inProgress: 'library.filterInProgress',
+  finished: 'library.filterFinished',
+} as const;
+
 const BookList = () => {
+  const { t } = useTranslation();
   const router = useRouter();
   const bottomSpace = useBottomSpace();
   const { touch } = useAudience();
   const books = useBooks();
   const progress = useProgressStore((state) => state.progress);
-  const [bookFilter, setBookFilter] = useState<Filter>('All');
+  const [bookFilter, setBookFilter] = useState<Filter>('all');
   const deleteBook = useDeleteBook();
   const generateCover = useGenerateCover();
   const paintingCovers = useLibraryStore((state) => state.paintingCovers);
 
   const matchesFilter = (book: Audiobook, bookProgress?: PlaybackProgress): boolean => {
     switch (bookFilter) {
-      case 'Saved':
+      case 'saved':
         return book.saved;
-      case 'In progress':
+      case 'inProgress':
         return !!bookProgress && !bookProgress.finished && bookProgress.positionSec > 0;
-      case 'Finished':
+      case 'finished':
         return !!bookProgress?.finished;
       default:
         return true;
@@ -77,14 +86,14 @@ const BookList = () => {
   };
 
   const lengthLabel = (book: Audiobook): string => {
-    if (book.durationSec > 0) return `${chapterCountLabel(book)} · ${formatDuration(book.durationSec)}`;
-    return chapterCountLabel(book);
+    if (book.durationSec > 0) return `${chapterCountLabel(book, t)} · ${formatDuration(book.durationSec)}`;
+    return chapterCountLabel(book, t);
   };
 
   /** A state the progress bar cannot show. Listening progress is drawn as a bar instead. */
   const statusLabel = (book: Audiobook, bookProgress?: PlaybackProgress): string | undefined => {
-    if (bookProgress?.finished) return 'Finished';
-    if (!book.audioSource) return 'No audio yet';
+    if (bookProgress?.finished) return t('book.finished');
+    if (!book.audioSource) return t('book.noAudioYet');
     return undefined;
   };
 
@@ -101,7 +110,7 @@ const BookList = () => {
         books.length > 0 ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll} contentContainerStyle={styles.filters}>
             {FILTERS.map((value) => (
-              <Chip key={value} label={value} active={value === bookFilter} onPress={() => setBookFilter(value)} />
+              <Chip key={value} label={t(FILTER_LABELS[value])} active={value === bookFilter} onPress={() => setBookFilter(value)} />
             ))}
           </ScrollView>
         ) : undefined
@@ -112,11 +121,11 @@ const BookList = () => {
             <Icon as={Bookmark} size={28} />
           </Box>
           <Text variant="headline" align="center">
-            {books.length === 0 ? 'No books yet' : `Nothing in "${bookFilter}"`}
+            {books.length === 0 ? t('library.emptyTitle') : t('library.emptyFilter', { filter: t(FILTER_LABELS[bookFilter]) })}
           </Text>
           {books.length === 0 && (
             <Text color="inkMuted" align="center">
-              Books you add from Home or Search appear here.
+              {t('library.emptyBody')}
             </Text>
           )}
         </Box>
@@ -144,6 +153,7 @@ const BookList = () => {
 
 /** Library: your books and your flashcards. Add and study from the floating "+". */
 export const LibraryScreen = () => {
+  const { t } = useTranslation();
   const router = useRouter();
   const floatingBottom = useFloatingBottom();
   const params = useLocalSearchParams<{ section?: string }>();
@@ -161,9 +171,13 @@ export const LibraryScreen = () => {
     <Screen safeBottom={false}>
       <Box gap={4} px={4} pt={2} pb={4}>
         <Text variant="title" accessibilityRole="header">
-          Library
+          {t('library.title')}
         </Text>
-        <SegmentedControl options={SECTIONS} value={librarySection} onChange={setLibrarySection} />
+        <SegmentedControl
+          options={SECTIONS.map((section) => ({ key: section.key, label: t(section.label) }))}
+          value={librarySection}
+          onChange={setLibrarySection}
+        />
       </Box>
       {librarySection === 'books' ? <BookList /> : <FlashcardList />}
 
@@ -171,11 +185,16 @@ export const LibraryScreen = () => {
         <Menu
           placement="above"
           items={[
-            { key: 'study', label: 'Study flashcards', icon: GraduationCap, disabled: cardCount === 0, onPress: () => router.navigate('/study') },
-            { key: 'card', label: 'Add a flashcard', icon: Type, onPress: () => requireAccount('Sign in to add flashcards. They are saved to your account.', () => router.navigate('/flashcard')) },
-            { key: 'book', label: 'Add a book', icon: Book, onPress: () => router.navigate('/import') },
+            { key: 'study', label: t('library.studyFlashcards'), icon: GraduationCap, disabled: cardCount === 0, onPress: () => router.navigate('/study') },
+            {
+              key: 'card',
+              label: t('library.addFlashcard'),
+              icon: Type,
+              onPress: () => requireAccount(t('library.signInToAddFlashcards'), () => router.navigate('/flashcard')),
+            },
+            { key: 'book', label: t('library.addBook'), icon: Book, onPress: () => router.navigate('/import') },
           ]}
-          trigger={(open) => <IconButton icon={Plus} variant="primary" onPress={open} accessibilityLabel="Add or study" />}
+          trigger={(open) => <IconButton icon={Plus} variant="primary" onPress={open} accessibilityLabel={t('library.addMenuLabel')} />}
         />
       </View>
     </Screen>

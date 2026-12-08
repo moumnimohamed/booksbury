@@ -1,7 +1,7 @@
 import { Text as NativeText, type TextProps as NativeTextProps, type TextStyle } from 'react-native';
 
 import { useTheme } from '@/hooks/useTheme';
-import { fontFor, typography, type ColorName, type TextVariant } from '@/theme/tokens';
+import { fontFor, lineHeightFor, typography, type ColorName, type TextVariant } from '@/theme/tokens';
 
 const ARABIC = /[\u0600-\u06FF]/;
 
@@ -21,13 +21,13 @@ export type TextProps = NativeTextProps & {
  */
 export const Text = ({ variant = 'body', color = 'ink', align, flex, style, children, ...rest }: TextProps) => {
   const { colors } = useTheme();
-  const { fontSize, lineHeight, weight } = typography[variant];
+  const { fontSize, weight } = typography[variant];
   const isArabic = typeof children === 'string' && ARABIC.test(children);
 
   const textStyle: TextStyle = {
     fontFamily: fontFor(weight, isArabic),
     fontSize,
-    lineHeight,
+    lineHeight: lineHeightFor(variant, isArabic),
     color: colors[color],
     ...(isArabic && { writingDirection: 'rtl', textAlign: 'right' }),
     ...(align && { textAlign: align }),

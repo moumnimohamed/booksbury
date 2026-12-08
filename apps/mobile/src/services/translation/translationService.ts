@@ -1,5 +1,7 @@
 import translate, { languages } from 'google-translate-api-x';
 
+import { i18n } from '@/i18n/i18n';
+
 /**
  * Free translation of flashcards with `google-translate-api-x`, which calls
  * the endpoint of the Google Translate web page. No account or key is needed.
@@ -42,7 +44,7 @@ export const translationService = {
       const result = await translate(text, { from: 'auto', to });
       return result.text;
     } catch {
-      throw new Error('The translation service did not answer. Check your connection and try again.');
+      throw new Error(i18n.t('errors.translationNoAnswer'));
     }
   },
 };

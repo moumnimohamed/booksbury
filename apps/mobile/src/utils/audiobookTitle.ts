@@ -17,12 +17,7 @@ const UPLOAD_VERSION = /\bV\d{1,2}\b/g;
 const READ_BY = /\s*\bread by\b.*$/i;
 
 /** "(1 of 2)", "P1of2", "Part 1/3", "PART 1", "P1". The first that matches gives the part. */
-const PART_PATTERNS = [
-  /\((\d+)\s+of\s+(\d+)\)/gi,
-  /\bP(\d+)\s*of\s*(\d+)\b/gi,
-  /\bpart\s*(\d+)(?:\s*(?:\/|of)\s*(\d+))?/gi,
-  /\bP(\d+)\b/g,
-];
+const PART_PATTERNS = [/\((\d+)\s+of\s+(\d+)\)/gi, /\bP(\d+)\s*of\s*(\d+)\b/gi, /\bpart\s*(\d+)(?:\s*(?:\/|of)\s*(\d+))?/gi, /\bP(\d+)\b/g];
 
 /** Longest phrases first, so "Full Audio Book" goes before "Audio Book" leaves "Full" behind. */
 const NOISE_PHRASES = [
@@ -166,24 +161,14 @@ const fixNameCase = (name: string): string =>
 /** After "by": a few words, no digits, no genre words. */
 const looksLikeAuthor = (text: string): boolean => {
   const words = text.split(' ');
-  return (
-    words.length <= 6 &&
-    !/\d/.test(text) &&
-    /^[^\p{Ll}]/u.test(text) &&
-    !words.some((word) => NOT_NAME_WORDS.has(bareWord(word)))
-  );
+  return words.length <= 6 && !/\d/.test(text) && /^[^\p{Ll}]/u.test(text) && !words.some((word) => NOT_NAME_WORDS.has(bareWord(word)));
 };
 
 /** Without "by": two to five capitalised words or initials, like "Sir Arthur Conan Doyle" or "H.G. Wells". */
 const looksLikeName = (text: string): boolean => {
   const words = text.split(' ');
   if (words.length < 2 || words.length > 5 || /\d/.test(text)) return false;
-  return words.every(
-    (word) =>
-      INITIALS.test(word) ||
-      NAME_PARTICLES.has(word) ||
-      (/^\p{Lu}[\p{L}'’.-]*$/u.test(word) && !NOT_NAME_WORDS.has(bareWord(word))),
-  );
+  return words.every((word) => INITIALS.test(word) || NAME_PARTICLES.has(word) || (/^\p{Lu}[\p{L}'’.-]*$/u.test(word) && !NOT_NAME_WORDS.has(bareWord(word))));
 };
 
 const splitByAuthor = (text: string): BookTitle | null => {
@@ -255,7 +240,8 @@ export const cleanAudiobookTitle = (rawTitle: string, channelName?: string): Boo
 };
 
 /** Words of a video about a book rather than the book itself: a summary, an analysis, a review. */
-const NOT_THE_BOOK = /تلخيص|ملخص|تحليل|مراجعة|قراءة في|\bsummary\b|\banalysis\b|\breview\b/i;
+const NOT_THE_BOOK =
+  /تلخيص|ملخص|تحليل|مراجعة|قراءة في|\bsummary\b|\banalysis\b|\breview\b|résumé|\banalyse\b|\bcritique\b|\bextrait\b|fiche de lecture|bande[- ]annonce/i;
 
 /** `false` for a summary, an analysis or a review of a book, which a famous-books shelf skips. */
 export const isFullRecording = (rawTitle: string): boolean => !NOT_THE_BOOK.test(rawTitle);

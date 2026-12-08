@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -28,6 +29,7 @@ type SheetProps = {
  * outside or the system back gesture closes it. It rises above the keyboard.
  */
 export const Sheet = ({ isOpen, onClose, children, isDimmed = true }: SheetProps) => {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
 
@@ -53,7 +55,7 @@ export const Sheet = ({ isOpen, onClose, children, isDimmed = true }: SheetProps
         <Pressable
           onPress={onClose}
           accessibilityRole="button"
-          accessibilityLabel="Close"
+          accessibilityLabel={t('common.close')}
           style={[StyleSheet.absoluteFill, { backgroundColor: isDimmed ? colors.scrim : colors.transparent }]}
         />
         <View style={[styles.sheet, { backgroundColor: colors.surface0, borderColor: colors.line, paddingBottom: bottomPadding }]}>

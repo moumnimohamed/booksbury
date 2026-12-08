@@ -4,6 +4,7 @@ import Lock from 'lucide-react-native/icons/lock';
 import Mail from 'lucide-react-native/icons/mail';
 import UserRound from 'lucide-react-native/icons/user-round';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet } from 'react-native';
 import { toast } from 'sonner-native';
 
@@ -29,10 +30,8 @@ const styles = StyleSheet.create({
 
 const DUNKEY_SIZE = 72;
 
-const MODES: readonly { key: AccountMode; label: string }[] = [
-  { key: 'sign-up', label: 'Create account' },
-  { key: 'log-in', label: 'Log in' },
-];
+const MODE_KEYS = ['sign-up', 'log-in'] as const satisfies readonly AccountMode[];
+const MODE_LABELS = { 'sign-up': 'auth.createAccount', 'log-in': 'auth.logIn' } as const;
 
 /**
  * The sign-in sheet, opened by `requireAccount` when an action needs an
@@ -42,6 +41,7 @@ const MODES: readonly { key: AccountMode; label: string }[] = [
  * learner started goes on by itself. Mounted once, at the root.
  */
 export const SignInSheet = () => {
+  const { t } = useTranslation();
   const isOpen = useAuthStore((state) => state.isSignInSheetOpen);
   const reason = useAuthStore((state) => state.signInReason);
   const closeSignInSheet = useAuthStore((state) => state.closeSignInSheet);
@@ -55,6 +55,7 @@ export const SignInSheet = () => {
   const [isGoogleSigningIn, setIsGoogleSigningIn] = useState(false);
   const isSignUp = accountMode === 'sign-up';
   const isBusy = isSubmitting || isGoogleSigningIn;
+  const modeOptions = MODE_KEYS.map((mode) => ({ key: mode, label: t(MODE_LABELS[mode]) }));
 
   const handleClose = (): void => {
     setPassword('');
@@ -67,7 +68,7 @@ export const SignInSheet = () => {
     const { pendingAction } = useAuthStore.getState();
     handleClose();
     const name = currentLearnerName();
-    toast.success(name ? `Salam ${name}!` : 'Signed in', { description: 'Your cards are saved to your account.' });
+    toast.success(name ? t('auth.welcomeNamed', { name }) : t('auth.signedIn'), { description: t('auth.cardsSaved') });
     pendingAction?.();
   };
 
@@ -77,7 +78,7 @@ export const SignInSheet = () => {
   };
 
   const handleSubmit = async (): Promise<void> => {
-    const problem = validateAccountForm({ mode: accountMode, name: learnerName, email, password });
+    const problem = validateAccountForm({ mode: accountMode, name: learnerName, email, password }, t);
     setFormError(problem);
     if (problem) return;
     setIsSubmitting(true);
@@ -86,7 +87,7 @@ export const SignInSheet = () => {
       else await logInWithEmail(email, password);
       finishSignIn();
     } catch (error) {
-      toast.error(isSignUp ? 'Account not created' : 'Not logged in', { description: errorMessage(error, 'Try again.') });
+      toast.error(t(isSignUp ? 'auth.accountNotCreated' : 'auth.notLoggedIn'), { description: errorMessage(error, t('account.tryAgain')) });
     } finally {
       setIsSubmitting(false);
     }
@@ -97,7 +98,7 @@ export const SignInSheet = () => {
     try {
       if (await signInWithGoogle()) finishSignIn();
     } catch (error) {
-      toast.error('Not signed in', { description: errorMessage(error, 'Try again.') });
+      toast.error(t('auth.notSignedIn'), { description: errorMessage(error, t('account.tryAgain')) });
     } finally {
       setIsGoogleSigningIn(false);
     }
@@ -113,22 +114,22 @@ export const SignInSheet = () => {
             <Dunkey mood="happy" size={DUNKEY_SIZE} />
             <Box flex gap={1}>
               <Text variant="title" accessibilityRole="header">
-                {isSignUp ? 'Make your account' : 'Welcome back'}
+                {t(isSignUp ? 'auth.makeYourAccount' : 'auth.welcomeBack')}
               </Text>
-              <Text color="inkMuted">{reason ?? 'Your flashcards live in your account, on every phone and in Chrome.'}</Text>
+              <Text color="inkMuted">{reason ?? t('auth.defaultReason')}</Text>
             </Box>
           </Box>
 
-          <SegmentedControl options={MODES} value={accountMode} onChange={handleChangeMode} />
+          <SegmentedControl options={modeOptions} value={accountMode} onChange={handleChangeMode} />
 
           <Box gap={3}>
             {isSignUp && (
               <TextField
-                label="Name (optional)"
+                label={t('auth.nameOptional')}
                 icon={UserRound}
                 value={learnerName}
                 onChangeText={setLearnerName}
-                placeholder="First name"
+                placeholder={t('auth.firstName')}
                 autoCapitalize="words"
                 autoComplete="name"
                 textContentType="givenName"
@@ -138,11 +139,11 @@ export const SignInSheet = () => {
               />
             )}
             <TextField
-              label="Email"
+              label={t('auth.email')}
               icon={Mail}
               value={email}
               onChangeText={setEmail}
-              placeholder="name@example.com"
+              placeholder={t('auth.emailPlaceholder')}
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
@@ -152,11 +153,11 @@ export const SignInSheet = () => {
               errorText={fieldError('email')}
             />
             <TextField
-              label="Password"
+              label={t('auth.password')}
               icon={Lock}
               value={password}
               onChangeText={setPassword}
-              placeholder={isSignUp ? `At least ${MIN_PASSWORD_LENGTH} characters` : 'Your password'}
+              placeholder={isSignUp ? t('auth.passwordMin', { count: MIN_PASSWORD_LENGTH }) : t('auth.yourPassword')}
               secureTextEntry={!isPasswordVisible}
               autoCapitalize="none"
               autoCorrect={false}
@@ -171,7 +172,7 @@ export const SignInSheet = () => {
                   variant="plain"
                   size={36}
                   iconSize={20}
-                  accessibilityLabel={isPasswordVisible ? 'Hide password' : 'Show password'}
+                  accessibilityLabel={t(isPasswordVisible ? 'auth.hidePassword' : 'auth.showPassword')}
                   onPress={() => setIsPasswordVisible((current) => !current)}
                 />
               }
@@ -182,19 +183,26 @@ export const SignInSheet = () => {
             <Button
               variant="primary"
               full
-              label={isSignUp ? 'Create account' : 'Log in'}
+              label={t(isSignUp ? 'auth.createAccount' : 'auth.logIn')}
               loading={isSubmitting}
               disabled={isBusy}
               onPress={() => void handleSubmit()}
             />
             {isGoogleSignInAvailable && (
-              <Button variant="neutral" full label="Continue with Google" loading={isGoogleSigningIn} disabled={isBusy} onPress={() => void handleGoogle()} />
+              <Button
+                variant="neutral"
+                full
+                label={t('auth.continueWithGoogle')}
+                loading={isGoogleSigningIn}
+                disabled={isBusy}
+                onPress={() => void handleGoogle()}
+              />
             )}
-            <Button variant="ghost" full label="Not now" onPress={handleClose} />
+            <Button variant="ghost" full label={t('auth.notNow')} onPress={handleClose} />
           </Box>
 
           <Text variant="caption" color="inkSubtle" align="center">
-            Dunkey keeps your name, email and flashcards in its Appwrite database, only for your account.
+            {t('auth.privacyNote')}
           </Text>
         </Box>
       </ScrollView>

@@ -1,5 +1,6 @@
 import ArrowRight from 'lucide-react-native/icons/arrow-right';
 import { useRef, useState, type ReactElement } from 'react';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { Extrapolation, interpolate, useAnimatedReaction, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { Carousel, type CarouselRef } from 'react-native-reanimated-carousel';
@@ -57,6 +58,10 @@ const PageDot = ({ index, progress }: DotProps) => {
 
 type OnboardingPagerProps = {
   pages: readonly PagerPage[];
+  /** The page to open on: the onboarding resumes there after a restart. */
+  initialIndex?: number;
+  /** A page starts to show (from the middle of the swipe). */
+  onPageChange?: (index: number) => void;
   /** The last page's "Get started". */
   onFinish: () => void;
 };
@@ -68,11 +73,12 @@ type OnboardingPagerProps = {
  * on the last page. Built on react-native-reanimated-carousel, after the
  * look of github.com/areasflavio/react-native-onboarding-screens.
  */
-export const OnboardingPager = ({ pages, onFinish }: OnboardingPagerProps) => {
+export const OnboardingPager = ({ pages, initialIndex = 0, onPageChange, onFinish }: OnboardingPagerProps) => {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const pagerRef = useRef<CarouselRef>(null);
-  const progress = useSharedValue(0);
-  const [pageIndex, setPageIndex] = useState(0);
+  const progress = useSharedValue(initialIndex);
+  const [pageIndex, setPageIndex] = useState(initialIndex);
   const [pagerSize, setPagerSize] = useState<{ width: number; height: number } | null>(null);
   const lastPage = pages.length - 1;
   const isLastPage = pageIndex === lastPage;
@@ -93,6 +99,7 @@ export const OnboardingPager = ({ pages, onFinish }: OnboardingPagerProps) => {
   const handlePageChange = (index: number): void => {
     setPageIndex(index);
     haptics.selection();
+    onPageChange?.(index);
   };
 
   // A page counts as shown from the middle of the swipe, not when the swipe settles:
@@ -120,6 +127,7 @@ export const OnboardingPager = ({ pages, onFinish }: OnboardingPagerProps) => {
             itemSize={pagerSize.width}
             style={{ width: pagerSize.width, height: pagerSize.height }}
             loop={false}
+            defaultIndex={initialIndex}
             progress={progress}
             onConfigurePanGesture={(gesture) => {
               gesture.activeOffsetX([-SWIPE_OFFSET, SWIPE_OFFSET]).failOffsetY([-SWIPE_OFFSET, SWIPE_OFFSET]);
@@ -134,7 +142,7 @@ export const OnboardingPager = ({ pages, onFinish }: OnboardingPagerProps) => {
         )}
       </View>
       <View style={styles.footer}>
-        <View style={styles.dots} accessible accessibilityLabel={`Page ${pageIndex + 1} of ${pages.length}`}>
+        <View style={styles.dots} accessible accessibilityLabel={t('onboarding.pageOf', { page: pageIndex + 1, count: pages.length })}>
           {pages.map((page, index) => (
             <PageDot key={page.key} index={index} progress={progress} />
           ))}
@@ -144,14 +152,14 @@ export const OnboardingPager = ({ pages, onFinish }: OnboardingPagerProps) => {
             onPress={handleNext}
             style={[styles.next, { backgroundColor: colors.sun400 }]}
             accessibilityRole="button"
-            accessibilityLabel={isLastPage ? 'Get started' : 'Next page'}>
+            accessibilityLabel={isLastPage ? t('onboarding.getStarted') : t('onboarding.nextPage')}>
             <Animated.View style={[styles.nextFace, arrowStyle]}>
               <Icon as={ArrowRight} color="onSun" />
             </Animated.View>
             <Animated.View style={[styles.nextFace, labelStyle]}>
               <Box row align="center" gap={2}>
                 <Text variant="label" color="onSun">
-                  Get started
+                  {t('onboarding.getStarted')}
                 </Text>
                 <Icon as={ArrowRight} size={18} color="onSun" />
               </Box>

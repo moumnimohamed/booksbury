@@ -2,9 +2,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import { systemLanguage } from '@/services/app/systemLanguage';
 import { storageKey } from '@/services/storage/keyValueStore';
 import { deviceLanguage } from '@/services/translation/translationService';
 import type { PlaybackRate, SkipInterval } from '@/types/audiobook';
+import { isAppLanguage, type AppLanguage } from '@/utils/appLanguage';
 import { withFirst } from '@/utils/imageProviderChain';
 
 /** Whisper models offered for on-device speech-to-text. */
@@ -53,6 +55,12 @@ type SettingsState = {
   whisperModel: WhisperModelName;
   reader: ReaderPrefs;
   appTheme: AppThemeName;
+  /** The language to learn: the app's texts and the suggested books are in it. Arabic also mirrors the layout. */
+  language: AppLanguage;
+  /** `false` until the learner picks a language: the app then follows the phone's language at each start. */
+  hasChosenLanguage: boolean;
+  /** The onboarding page to reopen on after the restart that a change of reading direction needs. */
+  onboardingResumeIndex: number | null;
   /** Language flashcards are translated to when tapped. */
   translateTo: string;
   /** The mascot dial of DESIGN.md: bigger targets, more Dunkey, safe images, pause while selecting. */
@@ -76,6 +84,11 @@ type SettingsActions = {
   setReader: (changes: Partial<ReaderPrefs>) => void;
   resetReader: () => void;
   setAppTheme: (theme: AppThemeName) => void;
+  /** The learner picks a language: the app keeps it, whatever the phone's language becomes. */
+  setLanguage: (language: AppLanguage) => void;
+  /** At each start: takes the phone's language, unless the learner picked one. */
+  followSystemLanguage: () => void;
+  setOnboardingResumeIndex: (index: number | null) => void;
   setTranslateTo: (code: string) => void;
   setKidsMode: (isKidsMode: boolean) => void;
   setLearnerName: (name: string) => void;
@@ -94,6 +107,10 @@ const defaults = {
   whisperModel: 'base',
   reader: DEFAULT_READER_PREFS,
   appTheme: 'light',
+  // The app starts in the phone's language when it has it.
+  language: systemLanguage(),
+  hasChosenLanguage: false,
+  onboardingResumeIndex: null,
   translateTo: deviceLanguage(),
   kidsMode: false,
   learnerName: '',
@@ -118,6 +135,13 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()(
       setReader: (changes) => set((state) => ({ reader: { ...state.reader, ...changes } })),
       resetReader: () => set({ reader: DEFAULT_READER_PREFS }),
       setAppTheme: (appTheme) => set({ appTheme }),
+      setLanguage: (language) => set({ language, hasChosenLanguage: true }),
+      followSystemLanguage: () =>
+        set((state) => {
+          const language = systemLanguage();
+          return state.hasChosenLanguage || state.language === language ? state : { language };
+        }),
+      setOnboardingResumeIndex: (onboardingResumeIndex) => set({ onboardingResumeIndex }),
       setTranslateTo: (translateTo) => set({ translateTo }),
       setKidsMode: (kidsMode) => set({ kidsMode }),
       setLearnerName: (learnerName) => set({ learnerName: learnerName.trim() }),
@@ -128,8 +152,16 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()(
           // An AI the learner just connected (and pays for) paints first. It can still be moved in AI order.
           ...(isConnected && { imageProviderOrder: withFirst(state.imageProviderOrder, [id]) }),
         })),
-      // Keeps the onboarding answer, the theme and Kids mode: deleting data should not change how the app looks.
-      reset: () => set((state) => ({ ...defaults, onboarded: state.onboarded, appTheme: state.appTheme, kidsMode: state.kidsMode })),
+      // Keeps the onboarding answer, the language, the theme and Kids mode: deleting data should not change how the app looks.
+      reset: () =>
+        set((state) => ({
+          ...defaults,
+          onboarded: state.onboarded,
+          language: state.language,
+          hasChosenLanguage: state.hasChosenLanguage,
+          appTheme: state.appTheme,
+          kidsMode: state.kidsMode,
+        })),
     }),
     {
       name: storageKey('settings'),
@@ -142,7 +174,10 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()(
       // Version 8 replaced the ChatGPT switch with a list of connected AIs.
       // Version 9 moved the connected AIs to the top of the AI order: they were
       // tried after the free ones, so a paid AI only painted when all of those failed.
-      version: 9,
+      // Version 10 added the language. Version 11 makes the app follow the phone's
+      // language until the learner picks one: a language saved by version 10 that is
+      // not the phone's was picked, so it is kept.
+      version: 11,
       migrate: (persisted, version) => {
         const { youtubeApiKey: _key, paintedCovers: _covers, isChatGptConnected, ...rest } = (persisted ?? {}) as Record<string, unknown>;
         if (version < 8) rest.connectedAiIds = isChatGptConnected === true ? ['chatgpt'] : [];
@@ -151,6 +186,7 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()(
           const order = Array.isArray(rest.imageProviderOrder) ? (rest.imageProviderOrder as string[]) : [];
           rest.imageProviderOrder = withFirst(order, connected);
         }
+        if (version < 11) rest.hasChosenLanguage = version === 10 && isAppLanguage(rest.language) && rest.language !== systemLanguage();
         const reader = rest.reader as Partial<ReaderPrefs> | undefined;
         const savedPage = reader?.page as string | undefined;
         if (version < 5 && savedPage === 'cream') rest.reader = { ...reader, page: 'auto' };
@@ -174,6 +210,9 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()(
         whisperModel,
         reader,
         appTheme,
+        language,
+        hasChosenLanguage,
+        onboardingResumeIndex,
         translateTo,
         kidsMode,
         learnerName,
@@ -188,6 +227,9 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()(
         whisperModel,
         reader,
         appTheme,
+        language,
+        hasChosenLanguage,
+        onboardingResumeIndex,
         translateTo,
         kidsMode,
         learnerName,

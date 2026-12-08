@@ -1,6 +1,7 @@
 import DateTimePicker, { DateTimePickerAndroid, type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import Clock from 'lucide-react-native/icons/clock';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Platform } from 'react-native';
 import { toast } from 'sonner-native';
 
@@ -13,7 +14,7 @@ import { Switch } from '@/components/ui/Switch';
 import { Text } from '@/components/ui/Text';
 import { requestReminderPermission } from '@/services/reminder/reminderService';
 import { useLearningStore } from '@/store/learningStore';
-import { formatTime, parseTime, WEEKDAYS } from '@/utils/reminder';
+import { formatTime, parseTime, weekdayOptions } from '@/utils/reminder';
 
 const DUNKEY_SIZE = 64;
 
@@ -37,6 +38,8 @@ const dateAt = (time: string): Date => {
  * and scheduled on the phone (useReminderSync).
  */
 export const ReminderSheet = ({ isOpen, onClose, isFirstTime = false }: ReminderSheetProps) => {
+  const { t, i18n } = useTranslation();
+  const weekdays = weekdayOptions(i18n.language);
   const reminder = useLearningStore((state) => state.reminder);
   const setReminder = useLearningStore((state) => state.setReminder);
   const [reminderWeekday, setReminderWeekday] = useState(reminder.weekday);
@@ -58,14 +61,14 @@ export const ReminderSheet = ({ isOpen, onClose, isFirstTime = false }: Reminder
       const isAllowed = await requestReminderPermission();
       setIsSaving(false);
       if (!isAllowed) {
-        toast.error('Notifications are off', { description: 'Allow Dunkey to send notifications in the phone settings, then try again.' });
+        toast.error(t('reminder.notificationsOffTitle'), { description: t('reminder.notificationsOffBody') });
         return;
       }
     }
     setReminder({ isEnabled: isReminderOn, weekday: reminderWeekday, time: reminderTime, isPromptShown: true });
     if (isReminderOn) {
-      const day = WEEKDAYS.find((item) => item.weekday === reminderWeekday)?.long ?? '';
-      toast.success('Reminder set', { description: `Every ${day} at ${reminderTime}, when words wait for you.` });
+      const day = weekdays.find((item) => item.weekday === reminderWeekday)?.long ?? '';
+      toast.success(t('reminder.setTitle'), { description: t('reminder.setBody', { day, time: reminderTime }) });
     }
     onClose();
   };
@@ -77,16 +80,16 @@ export const ReminderSheet = ({ isOpen, onClose, isFirstTime = false }: Reminder
           <Dunkey mood="happy" size={DUNKEY_SIZE} />
           <Box flex gap={1}>
             <Text variant="title" accessibilityRole="header">
-              {isFirstTime ? 'A weekly nudge?' : 'Weekly reminder'}
+              {isFirstTime ? t('reminder.firstTimeTitle') : t('reminder.title')}
             </Text>
-            <Text color="inkMuted">Once a week, Dunkey tells you how many words wait for a review. Nothing to review, no message.</Text>
+            <Text color="inkMuted">{t('reminder.body')}</Text>
           </Box>
         </Box>
 
         {!isFirstTime && (
           <Box row align="center" gap={3}>
-            <Text flex>Remind me</Text>
-            <Switch value={isReminderOn} onValueChange={setIsReminderOn} accessibilityLabel="Weekly reminder" />
+            <Text flex>{t('reminder.remindMe')}</Text>
+            <Switch value={isReminderOn} onValueChange={setIsReminderOn} accessibilityLabel={t('reminder.title')} />
           </Box>
         )}
 
@@ -94,32 +97,56 @@ export const ReminderSheet = ({ isOpen, onClose, isFirstTime = false }: Reminder
           <>
             <Box gap={2}>
               <Text variant="label" color="inkMuted">
-                Day
+                {t('reminder.day')}
               </Text>
               <Box row wrap gap={2}>
-                {WEEKDAYS.map((day) => (
-                  <Chip key={day.weekday} label={day.short} accessibilityLabel={day.long} active={day.weekday === reminderWeekday} onPress={() => setReminderWeekday(day.weekday)} />
+                {weekdays.map((day) => (
+                  <Chip
+                    key={day.weekday}
+                    label={day.short}
+                    accessibilityLabel={day.long}
+                    active={day.weekday === reminderWeekday}
+                    onPress={() => setReminderWeekday(day.weekday)}
+                  />
                 ))}
               </Box>
             </Box>
             <Box gap={2}>
               <Text variant="label" color="inkMuted">
-                Time
+                {t('reminder.time')}
               </Text>
               {Platform.OS === 'ios' ? (
                 <Box align="center">
-                  <DateTimePicker value={dateAt(reminderTime)} mode="time" display="spinner" onChange={handleTimeChange} accessibilityLabel="Reminder time" />
+                  <DateTimePicker
+                    value={dateAt(reminderTime)}
+                    mode="time"
+                    display="spinner"
+                    onChange={handleTimeChange}
+                    accessibilityLabel={t('reminder.timeLabel')}
+                  />
                 </Box>
               ) : (
-                <Button variant="neutral" icon={Clock} label={reminderTime} onPress={handleOpenAndroidPicker} accessibilityLabel={`Reminder time, ${reminderTime}. Change`} />
+                <Button
+                  variant="neutral"
+                  icon={Clock}
+                  label={reminderTime}
+                  onPress={handleOpenAndroidPicker}
+                  accessibilityLabel={t('reminder.timeChange', { time: reminderTime })}
+                />
               )}
             </Box>
           </>
         )}
 
         <Box gap={2}>
-          <Button variant="primary" full label={isReminderOn ? 'Remind me' : 'Save'} loading={isSaving} onPress={() => void handleSave()} />
-          {isFirstTime && <Button variant="ghost" full label="Not now" onPress={onClose} />}
+          <Button
+            variant="primary"
+            full
+            label={isReminderOn ? t('reminder.remindMe') : t('common.save')}
+            loading={isSaving}
+            onPress={() => void handleSave()}
+          />
+          {isFirstTime && <Button variant="ghost" full label={t('reminder.notNow')} onPress={onClose} />}
         </Box>
       </Box>
     </Sheet>

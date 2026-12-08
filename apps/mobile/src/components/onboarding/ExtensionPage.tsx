@@ -1,5 +1,6 @@
 import Plus from 'lucide-react-native/icons/plus';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Image, ScrollView, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle } from 'react-native-reanimated';
 
@@ -39,7 +40,8 @@ const SCENE_MS = 3800;
 
 /** A painted card picture for the caught sentence (scripts/paint-onboarding-demo.mjs). */
 const CAT_PICTURE = require('../../../assets/onboarding/cat.webp');
-const SENTENCE = 'The cat sleeps in the sun.';
+/** The extension's name for the browser, the title word that gets the doodle underline in every language. */
+const MARKED_WORD = 'Chrome';
 
 type LayoutBox = { y: number; height: number };
 
@@ -50,7 +52,10 @@ type LayoutBox = { y: number; height: number };
  * picture.
  */
 export const ExtensionPage = ({ isActive, index, progress }: OnboardingPageProps) => {
+  const { t } = useTranslation();
   const { colors } = useTheme();
+  // A sentence in the language being learned, like one caught on a real page.
+  const sentence = t('onboarding.chromeSampleSentence');
   const { width } = useWindowDimensions();
   const scene = useSceneProgress(isActive, SCENE_MS);
   const [sentenceWidth, setSentenceWidth] = useState(0);
@@ -85,14 +90,11 @@ export const ExtensionPage = ({ isActive, index, progress }: OnboardingPageProps
       isActive={isActive}
       index={index}
       progress={progress}
-      title="How it works in Chrome"
-      markedWord="Chrome"
-      subtitle="Learn from anything you read on the web."
+      title={t('onboarding.chromeTitle')}
+      markedWord={MARKED_WORD}
+      subtitle={t('extension.tagline')}
       picture={
-        <View
-          style={styles.scene}
-          accessible
-          accessibilityLabel={`In Chrome, the sentence "${SENTENCE}" is caught and goes into your phone as a flashcard with a picture`}>
+        <View style={styles.scene} accessible accessibilityLabel={t('onboarding.chromeSceneLabel', { sentence })}>
           <ChromeLogo size={BADGE_ICON} />
           <View onLayout={handleBrowserLayout} style={[styles.browser, { width: browserWidth, borderColor: colors.line, backgroundColor: colors.surface0 }]}>
             <View style={[styles.bar, { backgroundColor: colors.surface100 }]}>
@@ -100,7 +102,7 @@ export const ExtensionPage = ({ isActive, index, progress }: OnboardingPageProps
               <View style={[styles.address, { backgroundColor: colors.surface200 }]} />
             </View>
             <View style={styles.sentence} onLayout={handleSentenceLayout}>
-              <Text variant="headline">{SENTENCE}</Text>
+              <Text variant="headline">{sentence}</Text>
               {sentenceWidth > 0 && (
                 <Animated.View style={[styles.underline, underlineStyle]}>
                   <DoodleUnderline width={sentenceWidth} color={colors.sun400} />
@@ -113,7 +115,7 @@ export const ExtensionPage = ({ isActive, index, progress }: OnboardingPageProps
           </View>
           <View onLayout={handlePhoneLayout} style={[styles.phone, { borderColor: colors.ink }]}>
             <Text variant="caption" color="inkMuted">
-              Your cards
+              {t('onboarding.chromeYourCards')}
             </Text>
           </View>
           {/* Outside the browser, so nothing clips it on its way down. */}
@@ -121,7 +123,7 @@ export const ExtensionPage = ({ isActive, index, progress }: OnboardingPageProps
             <Animated.View style={[styles.card, { top: startTop, backgroundColor: colors.surface0, borderColor: colors.line }, cardStyle]}>
               <Image source={CAT_PICTURE} style={styles.cardPhoto} resizeMode="cover" accessibilityIgnoresInvertColors />
               <Text variant="caption" numberOfLines={2} style={styles.cardText}>
-                {SENTENCE}
+                {sentence}
               </Text>
             </Animated.View>
           )}

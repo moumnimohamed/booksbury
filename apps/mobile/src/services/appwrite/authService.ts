@@ -1,5 +1,6 @@
 import { AppwriteException, ID, IdTokenProvider, type Models } from 'react-native-appwrite';
 
+import { i18n } from '@/i18n/i18n';
 import { readJson, removeKeys, storageKey, writeJson } from '@/services/storage/keyValueStore';
 import { useAuthStore, type SignedInUser } from '@/store/authStore';
 import { accountErrorMessage } from '@/utils/accountForm';
@@ -83,14 +84,12 @@ export const restoreSession = async (): Promise<void> => {
 };
 
 const assertConfigured = (): void => {
-  if (!isAppwriteConfigured) {
-    throw new SignInError('Accounts are not set up in this build yet (EXPO_PUBLIC_APPWRITE_ENDPOINT and EXPO_PUBLIC_APPWRITE_PROJECT_ID are missing).');
-  }
+  if (!isAppwriteConfigured) throw new SignInError(i18n.t('auth.notSetUp'));
 };
 
 const toSignInError = (error: unknown, fallback: string): SignInError => {
   if (error instanceof SignInError) return error;
-  if (error instanceof AppwriteException) return new SignInError(accountErrorMessage(error.type, error.code, error.message || fallback));
+  if (error instanceof AppwriteException) return new SignInError(accountErrorMessage(error.type, error.code, error.message || fallback, i18n.t));
   return new SignInError(error instanceof Error && error.message ? error.message : fallback);
 };
 
@@ -105,7 +104,7 @@ export const logInWithEmail = async (email: string, password: string): Promise<v
     await appwriteAccount.createEmailPasswordSession({ email: email.trim(), password });
     setUser(toSignedInUser(await appwriteAccount.get()));
   } catch (error) {
-    throw toSignInError(error, 'Log-in did not work. Try again.');
+    throw toSignInError(error, i18n.t('auth.logInFailed'));
   }
 };
 
@@ -118,9 +117,9 @@ export const changeEmail = async (newEmail: string, password: string): Promise<v
   try {
     setUser(toSignedInUser(await appwriteAccount.updateEmail({ email: newEmail.trim(), password })));
   } catch (error) {
-    if (error instanceof AppwriteException && error.code === 401) throw new SignInError('Your password is wrong.');
-    if (error instanceof AppwriteException && error.code === 409) throw new SignInError('Another account already uses this email.');
-    throw toSignInError(error, 'The email was not changed. Try again.');
+    if (error instanceof AppwriteException && error.code === 401) throw new SignInError(i18n.t('account.wrongPassword'));
+    if (error instanceof AppwriteException && error.code === 409) throw new SignInError(i18n.t('account.emailTaken'));
+    throw toSignInError(error, i18n.t('account.emailChangeFailed'));
   }
 };
 
@@ -130,8 +129,8 @@ export const changePassword = async (currentPassword: string, newPassword: strin
   try {
     await appwriteAccount.updatePassword({ password: newPassword, oldPassword: currentPassword });
   } catch (error) {
-    if (error instanceof AppwriteException && error.code === 401) throw new SignInError('Your current password is wrong.');
-    throw toSignInError(error, 'The password was not changed. Try again.');
+    if (error instanceof AppwriteException && error.code === 401) throw new SignInError(i18n.t('account.wrongCurrentPassword'));
+    throw toSignInError(error, i18n.t('account.passwordChangeFailed'));
   }
 };
 
@@ -143,7 +142,7 @@ export const signUpWithEmail = async (name: string, email: string, password: str
   try {
     await appwriteAccount.create({ userId: ID.unique(), email: email.trim(), password, ...(name.trim() !== '' && { name: name.trim() }) });
   } catch (error) {
-    throw toSignInError(error, 'The account was not created. Try again.');
+    throw toSignInError(error, i18n.t('auth.signUpFailed'));
   }
   await logInWithEmail(email, password);
 };
@@ -155,25 +154,23 @@ export const signUpWithEmail = async (name: string, email: string, password: str
  */
 export const signInWithGoogle = async (): Promise<boolean> => {
   assertConfigured();
-  if (!isGoogleSignInAvailable) {
-    throw new SignInError('Google sign-in is not set up in this build yet (EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID is missing).');
-  }
+  if (!isGoogleSignInAvailable) throw new SignInError(i18n.t('auth.googleNotSetUp'));
   const { GoogleSignin, isCancelledResponse, isErrorWithCode, statusCodes } = await loadGoogle();
   let idToken: string;
   try {
     await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
     const response = await GoogleSignin.signIn();
     if (isCancelledResponse(response)) return false;
-    if (!response.data.idToken) throw new SignInError('Google did not return an identity token. Check the web client id.');
+    if (!response.data.idToken) throw new SignInError(i18n.t('auth.googleNoToken'));
     idToken = response.data.idToken;
   } catch (error) {
     if (error instanceof SignInError) throw error;
     if (isErrorWithCode(error)) {
       if (error.code === statusCodes.SIGN_IN_CANCELLED) return false;
-      if (error.code === statusCodes.IN_PROGRESS) throw new SignInError('Sign-in is already open.');
-      if (error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) throw new SignInError('Google Play services are missing or out of date.');
+      if (error.code === statusCodes.IN_PROGRESS) throw new SignInError(i18n.t('auth.signInAlreadyOpen'));
+      if (error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) throw new SignInError(i18n.t('auth.playServicesMissing'));
     }
-    throw new SignInError(error instanceof Error && error.message ? error.message : 'Sign-in did not work. Try again.');
+    throw new SignInError(error instanceof Error && error.message ? error.message : i18n.t('auth.signInFailed'));
   }
   try {
     await appwriteAccount.createIdTokenSession({ provider: IdTokenProvider.Google, idToken });
@@ -182,7 +179,7 @@ export const signInWithGoogle = async (): Promise<boolean> => {
   } catch (error) {
     // Google signed in but Appwrite refused: the next try should show the account picker again.
     await GoogleSignin.signOut().catch(() => null);
-    throw toSignInError(error, 'Your account did not open. Try again.');
+    throw toSignInError(error, i18n.t('auth.accountDidNotOpen'));
   }
 };
 

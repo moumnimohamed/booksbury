@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { toast } from 'sonner-native';
 
+import { i18n } from '@/i18n/i18n';
 import { deleteCard, deleteRemoteImage, saveCard } from '@/services/appwrite/flashcardSync';
 import { CoverError, coverService, withRetry, type PaintResult } from '@/services/cover/coverService';
 import { toastPainted } from '@/services/cover/paintToast';
@@ -88,7 +89,9 @@ const pushCard = (card: Flashcard): void => {
         cards: state.cards.map((candidate) => (candidate.id === saved.id ? { ...candidate, image: saved.image } : candidate)),
       }));
     })
-    .catch((error: unknown) => toast.error('Not saved to your account', { description: error instanceof Error ? error.message : 'Try again later.' }));
+    .catch((error: unknown) =>
+      toast.error(i18n.t('flashcards.notSavedTitle'), { description: error instanceof Error ? error.message : i18n.t('flashcards.tryLater') }),
+    );
 };
 
 /** The card with this id, once the store has changed (for the push after `set`). */
@@ -154,9 +157,7 @@ export const useFlashcardStore = create<FlashcardState & FlashcardActions>()(
         if (translation) kept[draft.translateTo] = translation;
         else delete kept[draft.translateTo];
         set((state) => ({
-          cards: state.cards.map((candidate) =>
-            candidate.id === id ? { ...candidate, text, image: draft.image, translations: kept } : candidate,
-          ),
+          cards: state.cards.map((candidate) => (candidate.id === id ? { ...candidate, text, image: draft.image, translations: kept } : candidate)),
         }));
         const updated = cardById(id);
         if (updated) pushCard(updated);
@@ -166,7 +167,7 @@ export const useFlashcardStore = create<FlashcardState & FlashcardActions>()(
         const card = get().cards.find((candidate) => candidate.id === id);
         coverService.discard(card?.image);
         if (useAuthStore.getState().user && card) {
-          void deleteCard(card).catch(() => toast.error('Not deleted from your account', { description: 'Try again later.' }));
+          void deleteCard(card).catch(() => toast.error(i18n.t('flashcards.notDeletedTitle'), { description: i18n.t('flashcards.tryLater') }));
         }
         set((state) => ({
           cards: state.cards.filter((candidate) => candidate.id !== id),
@@ -199,7 +200,7 @@ export const useFlashcardStore = create<FlashcardState & FlashcardActions>()(
           }));
           const withImage = cardById(id);
           if (withImage) pushCard(withImage);
-          toastPainted('Picture ready', painted);
+          toastPainted(i18n.t('flashcards.pictureReady'), painted);
         } catch (error) {
           // The free services are busy: wait for them and try again, instead of showing an error.
           if (error instanceof CoverError && error.retryAfterSec !== null) {
@@ -207,8 +208,8 @@ export const useFlashcardStore = create<FlashcardState & FlashcardActions>()(
             set((state) => ({ imageWaits: { ...state.imageWaits, [id]: Date.now() + waitMs } }));
             // Say why each AI was skipped: a paid AI that failed (no credit, refused key) needs the learner, not a wait.
             const reasons = skippedSummary(error.failures);
-            toast.info('Image services are busy', {
-              description: reasons ? `${reasons}. We'll try again in a moment.` : "We'll add the picture for you in a moment.",
+            toast.info(i18n.t('flashcards.servicesBusyTitle'), {
+              description: reasons ? i18n.t('flashcards.servicesBusyReasons', { reasons }) : i18n.t('flashcards.servicesBusyBody'),
               duration: ERROR_TOAST_MS,
             });
             setTimeout(() => {
@@ -217,8 +218,8 @@ export const useFlashcardStore = create<FlashcardState & FlashcardActions>()(
             return;
           }
           const reasons = error instanceof CoverError ? skippedSummary(error.failures) : '';
-          toast.error('No picture this time', {
-            description: reasons || (error instanceof Error ? error.message : 'The image could not be generated.'),
+          toast.error(i18n.t('flashcards.noPictureTitle'), {
+            description: reasons || (error instanceof Error ? error.message : i18n.t('flashcards.imageNotGenerated')),
             duration: ERROR_TOAST_MS,
           });
         } finally {
@@ -241,7 +242,7 @@ export const useFlashcardStore = create<FlashcardState & FlashcardActions>()(
           const translated = cardById(id);
           if (translated) pushCard(translated);
         } catch (error) {
-          const message = error instanceof Error ? error.message : 'The card could not be translated.';
+          const message = error instanceof Error ? error.message : i18n.t('flashcards.cardNotTranslated');
           set((state) => ({ translateErrors: { ...state.translateErrors, [id]: message } }));
         } finally {
           set((state) => ({ translatingCards: without(state.translatingCards, id) }));

@@ -1,3 +1,5 @@
+import type { ParseKeys, TFunction } from 'i18next';
+
 import type { Flashcard } from '../types/flashcard';
 
 /**
@@ -8,7 +10,13 @@ import type { Flashcard } from '../types/flashcard';
 export const RATINGS = ['again', 'hard', 'good', 'easy'] as const;
 export type Rating = (typeof RATINGS)[number];
 
-export const RATING_LABELS: Record<Rating, string> = { again: 'Again', hard: 'Hard', good: 'Good', easy: 'Easy' };
+/** The key of each rating's label, read with `t` where the button is drawn. */
+export const RATING_LABEL_KEYS = {
+  again: 'study.ratingAgain',
+  hard: 'study.ratingHard',
+  good: 'study.ratingGood',
+  easy: 'study.ratingEasy',
+} as const satisfies Record<Rating, ParseKeys>;
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 86_400_000;
@@ -69,11 +77,11 @@ export const dueCount = (cards: Pick<Flashcard, 'dueAt'>[], now: number): number
 export const reviewMinutes = (count: number): number => Math.max(1, Math.round((count * SECONDS_PER_CARD) / 60));
 
 /** "10 min", "3 d", "2 wk", "4 mo" or "1 yr": when the card returns, shown on each rating button. */
-export const intervalLabel = (currentDays: number, rating: Rating): string => {
+export const intervalLabel = (t: TFunction, currentDays: number, rating: Rating): string => {
   const days = nextIntervalDays(currentDays, rating);
-  if (days === 0) return `${AGAIN_DELAY_MIN} min`;
-  if (days < 14) return `${days} d`;
-  if (days < 60) return `${Math.round(days / 7)} wk`;
-  if (days < 365) return `${Math.round(days / 30)} mo`;
-  return `${Math.round(days / 365)} yr`;
+  if (days === 0) return t('study.intervalMinutes', { count: AGAIN_DELAY_MIN });
+  if (days < 14) return t('study.intervalDays', { count: days });
+  if (days < 60) return t('study.intervalWeeks', { count: Math.round(days / 7) });
+  if (days < 365) return t('study.intervalMonths', { count: Math.round(days / 30) });
+  return t('study.intervalYears', { count: Math.round(days / 365) });
 };

@@ -20,6 +20,7 @@ import { SignInSheet } from '@/components/auth/SignInSheet';
 import { ToastHost } from '@/components/ui/ToastHost';
 import { useAccountSync } from '@/hooks/useAccountSync';
 import { useAppBootstrap } from '@/hooks/useAppBootstrap';
+import { useLanguageSync } from '@/hooks/useLanguageSync';
 import { useNotificationObserver, useReminderSync } from '@/hooks/useReminderSync';
 import { useTheme } from '@/hooks/useTheme';
 import { bookIdParam } from '@/utils/routeParams';
@@ -38,6 +39,7 @@ const MODAL = { presentation: 'modal', animation: 'slide_from_bottom' } as const
 
 const RootNavigator = () => {
   const { colors, isDark } = useTheme();
+  useLanguageSync();
   // Reads the account session and keeps the flashcards in step with Appwrite.
   useAccountSync();
   // The weekly review reminder, and the screen a tapped notification opens.

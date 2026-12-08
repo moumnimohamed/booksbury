@@ -1,5 +1,6 @@
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import CircleCheck from 'lucide-react-native/icons/circle-check';
+import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet } from 'react-native';
 
 import { Box } from '@/components/ui/Box';
@@ -35,6 +36,7 @@ type ConnectAiListProps = {
  * or of a section: it scrolls inside a sheet.
  */
 export const ConnectAiList = ({ onSelect, title }: ConnectAiListProps) => {
+  const { t } = useTranslation();
   const connectedAiIds = useSettingsStore((state) => state.connectedAiIds);
   const { touch } = useAudience();
   const rowStyle = { minHeight: touch + space[2] };
@@ -46,19 +48,23 @@ export const ConnectAiList = ({ onSelect, title }: ConnectAiListProps) => {
           <Text variant="title" accessibilityRole="header">
             {title}
           </Text>
-          <Text color="inkMuted">Use your own key with one of these companies. Each one bills the pictures to your account with it.</Text>
+          <Text color="inkMuted">{t('ai.listIntro')}</Text>
         </Box>
       )}
       <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
-        {CONNECTED_AI_GROUPS.map(({ group, title: groupTitle, ais }) => (
+        {CONNECTED_AI_GROUPS.map(({ group, titleKey, ais }) => (
           <Box key={group} gap={2}>
             <Text variant="label" color="inkMuted" accessibilityRole="header" style={styles.groupTitle}>
-              {groupTitle}
+              {t(titleKey)}
             </Text>
             <Box bg="surface100" radius="lg" style={styles.group}>
               {ais.map((ai, index) => {
                 const isConnected = connectedAiIds.includes(ai.id);
-                const accessibilityLabel = [ai.name, ai.company, ai.note, ai.freeCredits, isConnected ? 'Connected' : 'Not connected'].filter(Boolean).join('. ');
+                const note = t(ai.noteKey);
+                const freeCredits = ai.freeCreditCount ? t('ai.freeCredits', { count: ai.freeCreditCount }) : null;
+                const accessibilityLabel = [ai.name, ai.company, note, freeCredits, t(isConnected ? 'ai.connected' : 'ai.notConnected')]
+                  .filter(Boolean)
+                  .join('. ');
                 return (
                   <Box key={ai.id}>
                     {index > 0 && <Divider inset={space[4]} />}
@@ -72,19 +78,19 @@ export const ConnectAiList = ({ onSelect, title }: ConnectAiListProps) => {
                       style={rowStyle}
                       onPress={() => onSelect(ai.id)}
                       accessibilityLabel={accessibilityLabel}
-                      accessibilityHint={isConnected ? 'Opens its key, to disconnect it' : 'Opens a field for your key'}>
+                      accessibilityHint={t(isConnected ? 'ai.hintConnected' : 'ai.hintNotConnected')}>
                       <Box flex gap={1}>
                         <Text>{ai.name}</Text>
                         <Text variant="caption" color="inkMuted">
-                          {ai.company} · {ai.note}
+                          {ai.company} · {note}
                         </Text>
-                        {!!ai.freeCredits && <Tag label={ai.freeCredits} />}
+                        {!!freeCredits && <Tag label={freeCredits} />}
                       </Box>
                       {isConnected ? (
                         <Box row align="center" gap={1}>
                           <Icon as={CircleCheck} size={STATUS_ICON_SIZE} color="success" />
                           <Text variant="label" color="success">
-                            Connected
+                            {t('ai.connected')}
                           </Text>
                         </Box>
                       ) : (
@@ -100,16 +106,16 @@ export const ConnectAiList = ({ onSelect, title }: ConnectAiListProps) => {
 
         <Box gap={2}>
           <Text variant="label" color="inkMuted" accessibilityRole="header" style={styles.groupTitle}>
-            Not possible
+            {t('ai.notPossible')}
           </Text>
           <Box bg="surface100" radius="lg" style={styles.group}>
             {NOT_CONNECTABLE.map((app, index) => (
               <Box key={app.name}>
                 {index > 0 && <Divider inset={space[4]} />}
-                <Box px={4} py={3} gap={1} accessible accessibilityLabel={`${app.name}. ${app.reason}`}>
+                <Box px={4} py={3} gap={1} accessible accessibilityLabel={`${app.name}. ${t(app.reasonKey)}`}>
                   <Text color="inkMuted">{app.name}</Text>
                   <Text variant="caption" color="inkSubtle">
-                    {app.reason}
+                    {t(app.reasonKey)}
                   </Text>
                 </Box>
               </Box>

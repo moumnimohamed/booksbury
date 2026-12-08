@@ -1,0 +1,85 @@
+import type { profile as source } from '../en/profile';
+import type { LocaleOf } from '../shape';
+
+export const profile: LocaleOf<typeof source> = {
+  title: 'الملف الشخصي',
+
+  dunkeySleepy: 'اشتقت إليك أمس.',
+  dunkeyHappy: 'مزيان! أحسنت اليوم.',
+  dunkeyHappyNamed: 'مزيان يا {{name}}! أحسنت اليوم.',
+  dunkeyChill: 'استرخ. استمع فقط.',
+
+  yourName: 'اسمك',
+  yourNameIs: 'اسمك، {{name}}',
+  addYourName: 'أضف اسمك',
+  nameHint: 'يفتح حقلًا لتغييره',
+  firstName: 'الاسم الأول',
+  levelLine: 'المستوى {{level}} · {{title}}',
+
+  groupAccount: 'الحساب',
+  yourAccount: 'حسابك',
+  signOut: 'تسجيل الخروج',
+  signOutConfirmTitle: 'تسجيل الخروج؟',
+  signOutConfirmMessage: 'تبقى بطاقاتك التعليمية في حسابك وتعود عند تسجيل الدخول. ستحذف من هذا الهاتف.',
+  signOutFailed: 'لم يتم تسجيل الخروج',
+  logInOrCreate: 'سجل الدخول أو أنشئ حسابًا',
+  savesYourCards: 'يحفظ بطاقاتك',
+
+  groupAppearance: 'المظهر',
+  theme: 'السمة',
+  themeLight: 'فاتح',
+  themeDark: 'داكن',
+  themeAuto: 'تلقائي',
+  kidsMode: 'وضع الأطفال',
+  kidsModeDetail: 'أزرار أكبر، دنكي أكثر، صور آمنة',
+
+  groupListening: 'الاستماع',
+  speed: 'السرعة',
+  speedValue: '{{rate}}x',
+  skipBack: 'الرجوع إلى الخلف',
+  skipForward: 'التقديم إلى الأمام',
+  secondsShort: '{{seconds}} ث',
+  seconds_zero: '{{count}} ثانية',
+  seconds_one: 'ثانية واحدة',
+  seconds_two: 'ثانيتان',
+  seconds_few: '{{count}} ثوان',
+  seconds_many: '{{count}} ثانية',
+  seconds_other: '{{count}} ثانية',
+
+  groupBooks: 'الكتب والبطاقات',
+  favouriteGenres: 'الأنواع المفضلة',
+  translateTo: 'ترجمة البطاقات إلى',
+  whisperModel: 'نموذج تحويل الكلام إلى نص',
+  whisperFast: 'سريع',
+  whisperAccurate: 'دقيق',
+  downloadSize: 'تنزيل {{size}} ميغابايت',
+
+  groupLearning: 'التعلم',
+  progress: 'التقدم',
+  wordsGained: 'الكلمات المكتسبة',
+  weeklyReminder: 'التذكير الأسبوعي',
+  reminderOff: 'متوقف',
+
+  groupPictures: 'الصور',
+  aiOrder: 'ترتيب أدوات الذكاء الاصطناعي',
+  aiFirst: '{{name}} أولًا',
+  connectAi: 'ربط أداة ذكاء اصطناعي',
+  aiConnected_zero: 'لا أداة متصلة',
+  aiConnected_one: 'أداة واحدة متصلة',
+  aiConnected_two: 'أداتان متصلتان',
+  aiConnected_few: '{{count}} أدوات متصلة',
+  aiConnected_many: '{{count}} أداة متصلة',
+  aiConnected_other: '{{count}} أداة متصلة',
+  noAi: 'لا يوجد',
+  allAis: 'كل الأدوات',
+
+  groupDevice: 'هذا الجهاز',
+  books: 'الكتب',
+
+  groupManage: 'إدارة الحساب',
+  manageAccount: 'البريد الإلكتروني وكلمة المرور والملف الشخصي',
+  deleteLocalData: 'حذف البيانات من هذا الهاتف',
+  deleteLocalConfirmTitle: 'حذف البيانات من هذا الهاتف؟',
+  deleteLocalConfirmMessage:
+    'ستحذف من هذا الهاتف الكتب والملفات الصوتية والنصوص والبطاقات التعليمية والأغلفة والتقدم ونقاط XP وسلسلة أيامك والإعدادات ومفاتيح أدوات الذكاء الاصطناعي المتصلة.',
+};

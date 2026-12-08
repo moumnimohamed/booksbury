@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
+import type { ParseKeys } from 'i18next';
 import type { LucideIcon } from 'lucide-react-native';
 import AlignLeft from 'lucide-react-native/icons/align-left';
 import Award from 'lucide-react-native/icons/award';
@@ -10,6 +11,7 @@ import ChevronLeft from 'lucide-react-native/icons/chevron-left';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import Gauge from 'lucide-react-native/icons/gauge';
 import Globe from 'lucide-react-native/icons/globe';
+import Languages from 'lucide-react-native/icons/languages';
 import LayoutGrid from 'lucide-react-native/icons/layout-grid';
 import ListOrdered from 'lucide-react-native/icons/list-ordered';
 import LogIn from 'lucide-react-native/icons/log-in';
@@ -24,6 +26,7 @@ import Trash2 from 'lucide-react-native/icons/trash-2';
 import UserCog from 'lucide-react-native/icons/user-cog';
 import UserRound from 'lucide-react-native/icons/user-round';
 import { useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet } from 'react-native';
 import { toast } from 'sonner-native';
 
@@ -43,6 +46,7 @@ import { Switch } from '@/components/ui/Switch';
 import { Tap } from '@/components/ui/Tap';
 import { Text } from '@/components/ui/Text';
 import { TextField } from '@/components/ui/TextField';
+import { genreKeysIn } from '@/constants/categories';
 import { useAudience } from '@/hooks/useAudience';
 import { useBottomSpace } from '@/hooks/useBottomSpace';
 import { useLearnerName } from '@/hooks/useLearnerName';
@@ -57,10 +61,10 @@ import { useLearningStore } from '@/store/learningStore';
 import { useLibraryStore } from '@/store/libraryStore';
 import { APP_THEMES, useSettingsStore, type AppThemeName } from '@/store/settingsStore';
 import { sizes, space } from '@/theme/tokens';
+import { LANGUAGE_MARKS } from '@/utils/appLanguage';
 import { confirmDestructive } from '@/utils/confirm';
 import { errorMessage } from '@/utils/errors';
 import { orderByIds } from '@/utils/imageProviderChain';
-import { cheer } from '@/utils/learnerName';
 import { reminderLabel } from '@/utils/reminder';
 
 import { ConnectAiForm } from './ConnectAiForm';
@@ -81,17 +85,16 @@ const styles = StyleSheet.create({
 const ROW_TEXT_INSET = space[4] + sizes.icon + space[3];
 const NAME_MAX_LENGTH = 30;
 
-const THEME_LABELS: Record<AppThemeName, string> = { light: 'Light', dark: 'Dark', system: 'Auto' };
-const THEME_OPTIONS = APP_THEMES.map((theme) => ({ key: theme, label: THEME_LABELS[theme] }));
+const THEME_LABELS = { light: 'profile.themeLight', dark: 'profile.themeDark', system: 'profile.themeAuto' } as const satisfies Record<AppThemeName, ParseKeys>;
 
 type ProfileMood = Exclude<DunkeyMood, 'cheer'>;
 
-/** What Dunkey says in Kids mode. He never blames a missed day. */
-const DUNKEY_LINES: Record<ProfileMood, string> = {
-  sleepy: 'I missed you yesterday.',
-  happy: 'Nice one today.',
-  chill: 'Relax. Just listen.',
-};
+/** What Dunkey says in Kids mode. He never blames a missed day. The happy line also exists with the learner's name. */
+const DUNKEY_LINES = {
+  sleepy: 'profile.dunkeySleepy',
+  happy: 'profile.dunkeyHappy',
+  chill: 'profile.dunkeyChill',
+} as const satisfies Record<ProfileMood, ParseKeys>;
 
 type SettingsGroupProps = { title: string; children: ReactNode };
 
@@ -156,11 +159,14 @@ const SettingsRow = ({ icon, title, value, onPress, isDanger = false }: Settings
 
 /** Profile: Dunkey with the learner's level, then appearance, listening, books, pictures and local data. */
 export const ProfileScreen = () => {
+  const { t } = useTranslation();
   const router = useRouter();
   const bottomSpace = useBottomSpace();
   const { isKids } = useAudience();
   const { level, streak } = useRewards();
   const settings = useSettingsStore();
+  // Only the favourite genres that exist in the app language have a shelf.
+  const favoriteGenreCount = genreKeysIn(settings.favoriteGenres, settings.language).length;
   const bookCount = useLibraryStore((state) => state.order.length);
   const user = useAuthStore((state) => state.user);
   const learnerName = useLearnerName();
@@ -181,6 +187,9 @@ export const ProfileScreen = () => {
     return 'chill';
   };
   const mood = dunkeyMood();
+  const dunkeyLine = mood === 'happy' && learnerName ? t('profile.dunkeyHappyNamed', { name: learnerName }) : t(DUNKEY_LINES[mood]);
+  const themeOptions = APP_THEMES.map((theme) => ({ key: theme, label: t(THEME_LABELS[theme]) }));
+  const kidsModeDetail = t('profile.kidsModeDetail');
 
   const handleOpenNameSheet = (): void => {
     setLearnerNameDraft(settings.learnerName || (learnerName ?? ''));
@@ -203,9 +212,9 @@ export const ProfileScreen = () => {
 
   const handleConfirmSignOut = async (): Promise<void> => {
     const isConfirmed = await confirmDestructive({
-      title: 'Sign out?',
-      message: 'Your flashcards stay in your account and come back when you sign in. They are removed from this phone.',
-      confirmLabel: 'Sign out',
+      title: t('profile.signOutConfirmTitle'),
+      message: t('profile.signOutConfirmMessage'),
+      confirmLabel: t('profile.signOut'),
     });
     if (!isConfirmed) return;
     try {
@@ -216,15 +225,15 @@ export const ProfileScreen = () => {
       useFlashcardStore.getState().clear();
       useLearningStore.getState().clear();
     } catch (error) {
-      toast.error('Not signed out', { description: errorMessage(error, 'Try again.') });
+      toast.error(t('profile.signOutFailed'), { description: errorMessage(error, t('account.tryAgain')) });
     }
   };
 
   const handleConfirmClear = async (): Promise<void> => {
     const isConfirmed = await confirmDestructive({
-      title: 'Delete the data on this phone?',
-      message: 'Books, audio files, text, flashcards, covers, progress, XP, your streak, settings and the keys of your connected AIs are removed from this phone.',
-      confirmLabel: 'Delete',
+      title: t('profile.deleteLocalConfirmTitle'),
+      message: t('profile.deleteLocalConfirmMessage'),
+      confirmLabel: t('common.delete'),
     });
     if (isConfirmed) await clearLocalData();
   };
@@ -234,7 +243,7 @@ export const ProfileScreen = () => {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingBottom: bottomSpace }]}>
         <Box row align="center" justify="between">
           <Text variant="title" accessibilityRole="header">
-            Profile
+            {t('profile.title')}
           </Text>
           <StreakChip />
         </Box>
@@ -243,130 +252,152 @@ export const ProfileScreen = () => {
           <Box row align="center" gap={4}>
             <Dunkey mood={mood} />
             <Box flex gap={2}>
-              {isKids && <SpeechBubble text={mood === 'happy' ? `${cheer('Mzyan', learnerName)} ${DUNKEY_LINES.happy}` : DUNKEY_LINES[mood]} />}
+              {isKids && <SpeechBubble text={dunkeyLine} />}
               <Tap
                 row
                 align="center"
                 gap={2}
                 hitSlop={space[3]}
                 onPress={handleOpenNameSheet}
-                accessibilityLabel={learnerName ? `Your name, ${learnerName}` : 'Add your name'}
-                accessibilityHint="Opens a field to change it">
+                accessibilityLabel={learnerName ? t('profile.yourNameIs', { name: learnerName }) : t('profile.addYourName')}
+                accessibilityHint={t('profile.nameHint')}>
                 <Text variant="headline" color={learnerName ? 'ink' : 'inkMuted'} numberOfLines={1} style={styles.learnerName}>
-                  {learnerName ?? 'Your name'}
+                  {learnerName ?? t('profile.yourName')}
                 </Text>
                 <Icon as={Pencil} size={16} color="inkSubtle" />
               </Tap>
               <Text variant="label" color="inkMuted">
-                Level {level.level} · {level.title}
+                {t('profile.levelLine', { level: level.level, title: t(level.titleKey) })}
               </Text>
             </Box>
           </Box>
           <XpBar />
         </Card>
 
-        <SettingsGroup title="Account">
+        <SettingsGroup title={t('profile.groupAccount')}>
           {user ? (
             <>
-              <SettingsRow icon={UserRound} title={user.name ?? 'Your account'} value={user.email ?? undefined} />
+              <SettingsRow icon={UserRound} title={user.name ?? t('profile.yourAccount')} value={user.email ?? undefined} />
               <Divider inset={ROW_TEXT_INSET} />
-              <SettingsRow icon={LogOut} title="Sign out" onPress={() => void handleConfirmSignOut()} />
+              <SettingsRow icon={LogOut} title={t('profile.signOut')} onPress={() => void handleConfirmSignOut()} />
             </>
           ) : (
             <SettingsRow
               icon={LogIn}
-              title="Log in or create an account"
-              value="Saves your cards"
-              onPress={() => openSignInSheet('Your flashcards are saved to your account, on every phone and in Chrome.')}
+              title={t('profile.logInOrCreate')}
+              value={t('profile.savesYourCards')}
+              onPress={() => openSignInSheet(t('auth.reasonSaveCards'))}
             />
           )}
         </SettingsGroup>
 
-        <SettingsGroup title="Appearance">
+        <SettingsGroup title={t('profile.groupAppearance')}>
           <Box p={4} gap={3}>
             <Box row align="center" gap={3}>
               <Icon as={Palette} />
-              <Text flex>Theme</Text>
+              <Text flex>{t('profile.theme')}</Text>
             </Box>
-            <SegmentedControl options={THEME_OPTIONS} value={settings.appTheme} onChange={settings.setAppTheme} onNeutral />
+            <SegmentedControl options={themeOptions} value={settings.appTheme} onChange={settings.setAppTheme} onNeutral />
           </Box>
           <Divider inset={ROW_TEXT_INSET} />
           <Box row align="center" gap={3} px={4} py={3}>
             <Icon as={Smile} />
             <Box flex>
-              <Text>Kids mode</Text>
+              <Text>{t('profile.kidsMode')}</Text>
               <Text variant="caption" color="inkMuted">
-                Bigger buttons, more Dunkey, safe pictures
+                {kidsModeDetail}
               </Text>
             </Box>
-            <Switch value={settings.kidsMode} onValueChange={settings.setKidsMode} accessibilityLabel="Kids mode. Bigger buttons, more Dunkey, safe pictures" />
+            <Switch value={settings.kidsMode} onValueChange={settings.setKidsMode} accessibilityLabel={`${t('profile.kidsMode')}. ${kidsModeDetail}`} />
           </Box>
         </SettingsGroup>
 
-        <SettingsGroup title="Listening">
-          <SettingsRow icon={Gauge} title="Speed" value={`${settings.playbackRate}x`} onPress={() => setOpenChoice('speed')} />
+        <SettingsGroup title={t('profile.groupListening')}>
+          <SettingsRow
+            icon={Gauge}
+            title={t('profile.speed')}
+            value={t('profile.speedValue', { rate: settings.playbackRate })}
+            onPress={() => setOpenChoice('speed')}
+          />
           <Divider inset={ROW_TEXT_INSET} />
-          <SettingsRow icon={RotateCcw} title="Skip back" value={`${settings.skipBackSec}s`} onPress={() => setOpenChoice('skip-back')} />
+          <SettingsRow
+            icon={RotateCcw}
+            title={t('profile.skipBack')}
+            value={t('profile.secondsShort', { seconds: settings.skipBackSec })}
+            onPress={() => setOpenChoice('skip-back')}
+          />
           <Divider inset={ROW_TEXT_INSET} />
-          <SettingsRow icon={RotateCw} title="Skip forward" value={`${settings.skipForwardSec}s`} onPress={() => setOpenChoice('skip-forward')} />
+          <SettingsRow
+            icon={RotateCw}
+            title={t('profile.skipForward')}
+            value={t('profile.secondsShort', { seconds: settings.skipForwardSec })}
+            onPress={() => setOpenChoice('skip-forward')}
+          />
         </SettingsGroup>
 
-        <SettingsGroup title="Books & cards">
+        <SettingsGroup title={t('profile.groupBooks')}>
           <SettingsRow
             icon={LayoutGrid}
-            title="Favourite genres"
-            value={settings.favoriteGenres.length > 0 ? String(settings.favoriteGenres.length) : 'None'}
+            title={t('profile.favouriteGenres')}
+            value={favoriteGenreCount > 0 ? String(favoriteGenreCount) : t('common.none')}
             onPress={() => router.push({ pathname: '/onboarding', params: { edit: '1' } })}
           />
           <Divider inset={ROW_TEXT_INSET} />
-          <SettingsRow icon={Globe} title="Translate cards to" value={languageName(settings.translateTo)} onPress={() => setOpenChoice('translate')} />
+          <SettingsRow
+            icon={Languages}
+            title={t('language.setting')}
+            value={LANGUAGE_MARKS[settings.language].name}
+            onPress={() => setOpenChoice('language')}
+          />
+          <Divider inset={ROW_TEXT_INSET} />
+          <SettingsRow icon={Globe} title={t('profile.translateTo')} value={languageName(settings.translateTo)} onPress={() => setOpenChoice('translate')} />
           <Divider inset={ROW_TEXT_INSET} />
           <SettingsRow
             icon={AlignLeft}
-            title="Speech-to-text model"
-            value={settings.whisperModel === 'tiny' ? 'Fast' : 'Accurate'}
+            title={t('profile.whisperModel')}
+            value={t(settings.whisperModel === 'tiny' ? 'profile.whisperFast' : 'profile.whisperAccurate')}
             onPress={() => setOpenChoice('whisper')}
           />
         </SettingsGroup>
 
-        <SettingsGroup title="Learning">
-          <SettingsRow icon={ChartColumn} title="Progress" onPress={() => router.push('/stats')} />
+        <SettingsGroup title={t('profile.groupLearning')}>
+          <SettingsRow icon={ChartColumn} title={t('profile.progress')} onPress={() => router.push('/stats')} />
           <Divider inset={ROW_TEXT_INSET} />
-          <SettingsRow icon={Award} title="Words gained" onPress={() => router.push('/words-gained')} />
+          <SettingsRow icon={Award} title={t('profile.wordsGained')} onPress={() => router.push('/words-gained')} />
           <Divider inset={ROW_TEXT_INSET} />
           <SettingsRow
             icon={Bell}
-            title="Weekly reminder"
-            value={reminder.isEnabled ? reminderLabel(reminder.weekday, reminder.time) : 'Off'}
+            title={t('profile.weeklyReminder')}
+            value={reminder.isEnabled ? reminderLabel(reminder.weekday, reminder.time, settings.language) : t('profile.reminderOff')}
             onPress={() => setIsReminderSheetOpen(true)}
           />
         </SettingsGroup>
 
-        <SettingsGroup title="Pictures">
+        <SettingsGroup title={t('profile.groupPictures')}>
           <SettingsRow
             icon={ListOrdered}
-            title="AI order"
-            value={firstImageProvider ? `${firstImageProvider.name} first` : undefined}
+            title={t('profile.aiOrder')}
+            value={firstImageProvider ? t('profile.aiFirst', { name: firstImageProvider.name }) : undefined}
             onPress={() => setIsOrderSheetOpen(true)}
           />
           <Divider inset={ROW_TEXT_INSET} />
           <SettingsRow
             icon={Plug}
-            title="Connect an AI"
-            value={settings.connectedAiIds.length > 0 ? `${settings.connectedAiIds.length} connected` : 'None'}
+            title={t('profile.connectAi')}
+            value={settings.connectedAiIds.length > 0 ? t('profile.aiConnected', { count: settings.connectedAiIds.length }) : t('profile.noAi')}
             onPress={handleOpenConnectSheet}
           />
         </SettingsGroup>
 
-        <SettingsGroup title="This device">
-          <SettingsRow icon={Bookmark} title="Books" value={String(bookCount)} />
+        <SettingsGroup title={t('profile.groupDevice')}>
+          <SettingsRow icon={Bookmark} title={t('profile.books')} value={String(bookCount)} />
         </SettingsGroup>
 
-        <SettingsGroup title="Manage account">
+        <SettingsGroup title={t('profile.groupManage')}>
           {user ? (
-            <SettingsRow icon={UserCog} title="Email, password and profile" onPress={() => router.push('/account')} />
+            <SettingsRow icon={UserCog} title={t('profile.manageAccount')} onPress={() => router.push('/account')} />
           ) : (
-            <SettingsRow icon={Trash2} title="Delete data on this phone" isDanger onPress={() => void handleConfirmClear()} />
+            <SettingsRow icon={Trash2} title={t('profile.deleteLocalData')} isDanger onPress={() => void handleConfirmClear()} />
           )}
         </SettingsGroup>
 
@@ -378,13 +409,13 @@ export const ProfileScreen = () => {
       <Sheet isOpen={isNameSheetOpen} onClose={handleCloseNameSheet}>
         <Box px={4} pt={1} pb={4} gap={4}>
           <Text variant="title" accessibilityRole="header">
-            Your name
+            {t('profile.yourName')}
           </Text>
           <TextField
             value={learnerNameDraft}
             onChangeText={setLearnerNameDraft}
-            placeholder="First name"
-            accessibilityLabel="Your name"
+            placeholder={t('profile.firstName')}
+            accessibilityLabel={t('profile.yourName')}
             autoFocus
             autoCapitalize="words"
             autoCorrect={false}
@@ -392,7 +423,7 @@ export const ProfileScreen = () => {
             returnKeyType="done"
             onSubmitEditing={handleSaveName}
           />
-          <Button variant="primary" full label="Save" onPress={handleSaveName} />
+          <Button variant="primary" full label={t('common.save')} onPress={handleSaveName} />
         </Box>
       </Sheet>
 
@@ -407,12 +438,12 @@ export const ProfileScreen = () => {
         {connectingAiId ? (
           <Box style={styles.sheetContent}>
             <Box row px={4} pb={2}>
-              <Button variant="ghost" size="sm" icon={ChevronLeft} label="All AIs" onPress={handleBackToAiList} />
+              <Button variant="ghost" size="sm" icon={ChevronLeft} label={t('profile.allAis')} onPress={handleBackToAiList} />
             </Box>
             <ConnectAiForm key={connectingAiId} aiId={connectingAiId} onDone={handleBackToAiList} />
           </Box>
         ) : (
-          <ConnectAiList title="Connect an AI" onSelect={setConnectingAiId} />
+          <ConnectAiList title={t('profile.connectAi')} onSelect={setConnectingAiId} />
         )}
       </Sheet>
 

@@ -1,5 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
+import type { ParseKeys } from 'i18next';
 
+import { i18n } from '@/i18n/i18n';
 import { useSettingsStore } from '@/store/settingsStore';
 import { byShape, findImageBlock, hasCode, imageExtensionOf, isHttpsOn, isKeyRefusal, isQuotaExhausted, messageOf } from '@/utils/connectedAiAnswer';
 
@@ -39,13 +41,16 @@ export type ConnectedAi = {
   group: 'popular' | 'china' | 'others';
   /** Where the learner creates a key. */
   keysPage: string;
-  keyPlaceholder: string;
-  /** Price and conditions in a few words: "About $0.04 per image". */
-  note: string;
-  /** Free credits for new accounts, when the company gives some. */
-  freeCredits?: string;
-  /** Anything to do in the company's console before the key works. */
-  setupHint?: string;
+  /** A sample of the key's shape ("sk-..."), shown in the empty field. Without one the field says "API key". */
+  keySample?: string;
+  /** `true` when the company calls its key a token: the empty field then says "API token". */
+  isToken?: boolean;
+  /** Price and conditions in a few words, as a translation key: "About $0.04 per image". */
+  noteKey: ParseKeys;
+  /** How many free credits a new account gets, when the company gives some. */
+  freeCreditCount?: number;
+  /** Anything to do in the company's console before the key works, as a translation key. */
+  setupHintKey?: ParseKeys;
   /** `true` when the company documents moderation of the pictures. Kids mode only uses those. */
   hasSafeFilter: boolean;
   /** Checks a key without painting (and so without paying for) an image. */
@@ -99,15 +104,15 @@ export const failFromResponse = (response: Response, message: string | undefined
   // The AI's own words go with our explanation, so the learner can read what it actually said.
   const aiAnswer = message ? `${response.status} ${message}` : `${response.status}`;
   if (response.status === 401 || isKeyRefusal(message)) {
-    return new ProviderError('Your key was refused. Check it in Profile > Connect an AI.', { aiAnswer });
+    return new ProviderError(i18n.t('ai.errors.keyRefused'), { aiAnswer });
   }
   if (response.status === 402 || isBilling || isQuotaExhausted(message)) {
-    return new ProviderError('Your account cannot pay for images yet: add credit or turn on billing for this key.', { aiAnswer });
+    return new ProviderError(i18n.t('ai.errors.cannotPay'), { aiAnswer });
   }
   if (response.status === 429) {
-    return new ProviderError('It is busy right now.', { retryAfterSec: retryAfterOf(response, BUSY_RETRY_SEC), aiAnswer });
+    return new ProviderError(i18n.t('ai.errors.busy'), { retryAfterSec: retryAfterOf(response, BUSY_RETRY_SEC), aiAnswer });
   }
-  return new ProviderError(`It refused (${response.status}).`, { aiAnswer });
+  return new ProviderError(i18n.t('ai.errors.refused', { status: response.status }), { aiAnswer });
 };
 
 /** `failFromResponse` with the message and billing codes read from the JSON answer. */
@@ -120,7 +125,10 @@ export const aspectOf = (size: ImageRequest['size']): '1:1' | '2:3' => byShape(s
 /** For AIs without a negative prompt: what to avoid, said in words. */
 export const withAvoid = ({ prompt, negativePrompt }: Pick<ImageRequest, 'prompt' | 'negativePrompt'>): string => `${prompt}. Avoid: ${negativePrompt}.`;
 
-const CONTENT_FILTERED = 'Its content filter blocked this image.';
+/** Built when thrown: the language is only known then. */
+const contentFiltered = (): ProviderError => new ProviderError(i18n.t('ai.errors.contentFiltered'));
+const noImage = (): ProviderError => new ProviderError(i18n.t('ai.errors.noImage'));
+const couldNotPaint = (): ProviderError => new ProviderError(i18n.t('ai.errors.couldNotPaint'));
 
 /** A JSON POST that waits for the picture (or for a job id). */
 const postJson = async <T>(url: string, headers: Record<string, string>, body: unknown): Promise<{ response: Response; answer: T }> => {
@@ -186,8 +194,8 @@ const chatGpt: ConnectedAi = {
   company: 'OpenAI',
   group: 'popular',
   keysPage: 'https://platform.openai.com/api-keys',
-  keyPlaceholder: 'sk-...',
-  note: 'Paid per image on your OpenAI account. ChatGPT Plus does not include it.',
+  keySample: 'sk-...',
+  noteKey: 'ai.notes.chatgpt',
   hasSafeFilter: true,
   verifyKey: (key) => verifyWithGet(`${OPENAI_API}/models`, { Authorization: `Bearer ${key}` }),
   generate: async (request, key) => {
@@ -195,7 +203,7 @@ const chatGpt: ConnectedAi = {
       `${OPENAI_API}/images/generations`,
       {
         method: 'POST',
-        headers: { 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json' },
+        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           model: OPENAI_MODEL,
           prompt: withAvoid(request),
@@ -232,9 +240,9 @@ const gemini: ConnectedAi = {
   company: 'Google',
   group: 'popular',
   keysPage: 'https://aistudio.google.com/apikey',
-  keyPlaceholder: 'AIza...',
-  note: 'About $0.03 per image on your Google Cloud billing. The free tier does not include images.',
-  setupHint: 'Turn on billing for the project of this key in Google AI Studio: images are not in the free tier.',
+  keySample: 'AIza...',
+  noteKey: 'ai.notes.gemini',
+  setupHintKey: 'ai.setupHints.gemini',
   hasSafeFilter: true,
   verifyKey: (key) => verifyWithGet(`${GEMINI_API}/models`, { 'x-goog-api-key': key }),
   generate: async (request, key) => {
@@ -251,7 +259,7 @@ const gemini: ConnectedAi = {
     // Inferred from the docs: the image block is in `steps[].content[]`, so the whole answer is searched for it.
     const block = response.ok ? findImageBlock(answer) : undefined;
     if (block) return { bytes: fromBase64(block.data), extension: extensionOf(block.mimeType ?? 'image/jpeg'), url };
-    if (response.ok) throw new ProviderError('It returned no image.');
+    if (response.ok) throw noImage();
     // FAILED_PRECONDITION is Google's answer when billing is off for the project.
     throw failFromAnswer(response, answer, ['payment_required', 'failed_precondition']);
   },
@@ -270,9 +278,9 @@ const stability: ConnectedAi = {
   company: 'Stability AI',
   group: 'popular',
   keysPage: 'https://platform.stability.ai/account/keys',
-  keyPlaceholder: 'sk-...',
-  note: 'Paid per image on your Stability account: 3 credits ($0.03) per image.',
-  freeCredits: '25 free credits',
+  keySample: 'sk-...',
+  noteKey: 'ai.notes.stability',
+  freeCreditCount: 25,
   hasSafeFilter: true,
   verifyKey: (key) => verifyWithGet(`${STABILITY_API}/v1/user/balance`, { Authorization: `Bearer ${key}` }),
   generate: async (request, key) => {
@@ -289,7 +297,7 @@ const stability: ConnectedAi = {
       },
     );
     const answer = await readJson<StabilityAnswer>(response);
-    if (response.ok && answer.finish_reason === 'CONTENT_FILTERED') throw new ProviderError(CONTENT_FILTERED);
+    if (response.ok && answer.finish_reason === 'CONTENT_FILTERED') throw contentFiltered();
     if (response.ok && answer.image) return { bytes: fromBase64(answer.image), extension: 'jpg', url };
     throw failFromAnswer(response, answer);
   },
@@ -313,8 +321,7 @@ const fluxPro: ConnectedAi = {
   company: 'Black Forest Labs',
   group: 'popular',
   keysPage: 'https://dashboard.bfl.ai',
-  keyPlaceholder: 'API key',
-  note: 'About $0.03 to $0.04 per image, from credits bought on your Black Forest Labs account.',
+  noteKey: 'ai.notes.fluxPro',
   hasSafeFilter: true,
   verifyKey: (key) => verifyWithGet(`${BFL_API}/credits`, { 'x-key': key }),
   generate: async (request, key) => {
@@ -334,9 +341,9 @@ const fluxPro: ConnectedAi = {
     if (!response.ok) throw failFromAnswer(response, answer);
     const pollingUrl = answer.polling_url;
     // The key is sent to the polling link, so it must stay on bfl.ai.
-    if (!pollingUrl || !isHttpsOn(pollingUrl, 'bfl.ai')) throw new ProviderError('It did not accept the image.');
+    if (!pollingUrl || !isHttpsOn(pollingUrl, 'bfl.ai')) throw new ProviderError(i18n.t('ai.errors.notAccepted'));
     return pollForImage<BflResult>(pollingUrl, { 'x-key': key }, ({ status, result }) => {
-      if (status && BFL_FAILED.includes(status)) throw new ProviderError(status.includes('Moderated') ? CONTENT_FILTERED : 'It could not paint this image.');
+      if (status && BFL_FAILED.includes(status)) throw status.includes('Moderated') ? contentFiltered() : couldNotPaint();
       return status === 'Ready' ? result?.sample : undefined;
     });
   },
@@ -355,9 +362,8 @@ const ideogram: ConnectedAi = {
   company: 'Ideogram',
   group: 'popular',
   keysPage: 'https://ideogram.ai/manage-api',
-  keyPlaceholder: 'API key',
-  note: 'About $0.03 per image at low quality, paid on your Ideogram API account.',
-  setupHint: 'If the link does not open the keys, go to Settings > API on ideogram.ai.',
+  noteKey: 'ai.notes.ideogram',
+  setupHintKey: 'ai.setupHints.ideogram',
   hasSafeFilter: true,
   // `dry_run` checks and prices the request without painting or billing it.
   verifyKey: (key) =>
@@ -374,8 +380,8 @@ const ideogram: ConnectedAi = {
     );
     if (!response.ok) throw failFromAnswer(response, answer);
     const image = answer.data?.[0];
-    if (image?.is_image_safe === false) throw new ProviderError(CONTENT_FILTERED);
-    if (!image?.url) throw new ProviderError('It returned no image.');
+    if (image?.is_image_safe === false) throw contentFiltered();
+    if (!image?.url) throw noImage();
     return download(image.url, GENERATE_TIMEOUT_MS);
   },
 };
@@ -394,8 +400,7 @@ const leonardo: ConnectedAi = {
   company: 'Leonardo.Ai (Canva)',
   group: 'popular',
   keysPage: 'https://app.leonardo.ai/api-access',
-  keyPlaceholder: 'API key',
-  note: 'Paid per image from the API credits of your Leonardo account.',
+  noteKey: 'ai.notes.leonardo',
   hasSafeFilter: true,
   verifyKey: (key) => verifyWithGet(`${LEONARDO_API}/v1/me`, { Authorization: `Bearer ${key}` }),
   generate: async (request, key) => {
@@ -408,11 +413,11 @@ const leonardo: ConnectedAi = {
     const generationId = answer.generationId ?? answer.sdGenerationJob?.generationId;
     if (!response.ok || !generationId) throw failFromAnswer(response, answer);
     return pollForImage<LeonardoResult>(`${LEONARDO_API}/v1/generations/${generationId}`, headers, ({ generations_by_pk: generation }) => {
-      if (generation?.status === 'FAILED') throw new ProviderError('It could not paint this image.');
+      if (generation?.status === 'FAILED') throw couldNotPaint();
       if (generation?.status !== 'COMPLETE') return undefined;
       const images = generation.generated_images ?? [];
       const image = images.find((candidate) => !!candidate.url && !(request.isSafe && candidate.nsfw));
-      if (!image?.url) throw new ProviderError(images.length > 0 ? CONTENT_FILTERED : 'It returned no image.');
+      if (!image?.url) throw images.length > 0 ? contentFiltered() : noImage();
       return image.url;
     });
   },
@@ -429,8 +434,7 @@ const recraft: ConnectedAi = {
   company: 'Recraft',
   group: 'popular',
   keysPage: 'https://www.recraft.ai/app/api/api-keys',
-  keyPlaceholder: 'API key',
-  note: 'About $0.035 per image, from API units bought on your Recraft account.',
+  noteKey: 'ai.notes.recraft',
   hasSafeFilter: false,
   verifyKey: (key) => verifyWithGet('https://external.api.recraft.ai/v1/users/me', { Authorization: `Bearer ${key}` }),
   generate: async (request, key) => {
@@ -469,9 +473,9 @@ const qwen: ConnectedAi = {
   company: 'Alibaba Cloud',
   group: 'china',
   keysPage: 'https://modelstudio.console.alibabacloud.com/ap-southeast-1/settings/api-key',
-  keyPlaceholder: 'sk-...',
-  note: 'Paid per image on your Alibaba Cloud Model Studio account.',
-  setupHint: 'Create the key in the Singapore region of the Model Studio console: keys of other regions are refused.',
+  keySample: 'sk-...',
+  noteKey: 'ai.notes.qwen',
+  setupHintKey: 'ai.setupHints.qwen',
   hasSafeFilter: false,
   verifyKey: (key) => verifyWithGet(`${DASHSCOPE_API}/models?page_no=1&page_size=1`, { Authorization: `Bearer ${key}` }),
   generate: async (request, key) => {
@@ -492,7 +496,7 @@ const qwen: ConnectedAi = {
     );
     const imageUrl = answer.output?.choices?.[0]?.message?.content?.find((part) => !!part.image)?.image;
     if (response.ok && imageUrl) return download(imageUrl, GENERATE_TIMEOUT_MS);
-    if (response.ok) throw new ProviderError('It returned no image.');
+    if (response.ok) throw noImage();
     throw failFromAnswer(response, answer, ['Arrearage']);
   },
 };
@@ -510,9 +514,8 @@ const seedream: ConnectedAi = {
   company: 'ByteDance (BytePlus)',
   group: 'china',
   keysPage: 'https://ai.byteplus.com/ark/region:ap-southeast-1/apiKey',
-  keyPlaceholder: 'API key',
-  note: 'Paid per image on your BytePlus ModelArk account.',
-  setupHint: 'Activate the Seedream model in the ModelArk console before connecting.',
+  noteKey: 'ai.notes.seedream',
+  setupHintKey: 'ai.setupHints.seedream',
   hasSafeFilter: false,
   // ModelArk has no key-check endpoint: an empty request passes the key check, then is refused for its content.
   verifyKey: (key) => verifyWithEmptyPost(ARK_URL, { Authorization: `Bearer ${key}` }),
@@ -532,7 +535,7 @@ const seedream: ConnectedAi = {
     const image = answer.data?.[0];
     if (response.ok && image?.b64_json) return fromBase64Image(image.b64_json, ARK_URL);
     if (response.ok && image?.url) return download(image.url, GENERATE_TIMEOUT_MS);
-    if (hasCode(answer, ['ModelNotOpen'])) throw new ProviderError('Seedream is not activated. Activate it in the BytePlus ModelArk console.');
+    if (hasCode(answer, ['ModelNotOpen'])) throw new ProviderError(i18n.t('ai.errors.seedreamNotActivated'));
     throw failFromAnswer(response, answer, ['AccountOverdueError']);
   },
 };
@@ -550,16 +553,19 @@ const zhipu: ConnectedAi = {
   company: 'Z.ai (Zhipu AI)',
   group: 'china',
   keysPage: 'https://z.ai/manage-apikey/apikey-list',
-  keyPlaceholder: 'API key',
-  note: 'Paid per image from the balance of your Z.ai account.',
+  noteKey: 'ai.notes.zhipu',
   hasSafeFilter: false,
   // Z.ai has no key-check endpoint: an empty request passes the key check, then is refused for its content.
   verifyKey: (key) => verifyWithEmptyPost(ZHIPU_URL, { Authorization: `Bearer ${key}` }),
   generate: async (request, key) => {
-    const { response, answer } = await postJson<ZhipuAnswer>(ZHIPU_URL, { Authorization: `Bearer ${key}` }, { model: 'glm-image', prompt: withAvoid(request), size: '1280x1280' });
+    const { response, answer } = await postJson<ZhipuAnswer>(
+      ZHIPU_URL,
+      { Authorization: `Bearer ${key}` },
+      { model: 'glm-image', prompt: withAvoid(request), size: '1280x1280' },
+    );
     const imageUrl = answer.data?.[0]?.url;
     if (response.ok && imageUrl) return download(imageUrl, GENERATE_TIMEOUT_MS);
-    if (response.ok) throw new ProviderError('It returned no image.');
+    if (response.ok) throw noImage();
     throw failFromAnswer(response, answer);
   },
 };
@@ -575,8 +581,8 @@ const grok: ConnectedAi = {
   company: 'xAI',
   group: 'others',
   keysPage: 'https://console.x.ai',
-  keyPlaceholder: 'xai-...',
-  note: 'About $0.04 per image, from credits on your xAI account.',
+  keySample: 'xai-...',
+  noteKey: 'ai.notes.grok',
   hasSafeFilter: false,
   verifyKey: (key) => verifyWithGet('https://api.x.ai/v1/api-key', { Authorization: `Bearer ${key}` }),
   generate: async (request, key) => {
@@ -584,7 +590,14 @@ const grok: ConnectedAi = {
     const { response, answer } = await postJson<GrokAnswer>(
       url,
       { Authorization: `Bearer ${key}` },
-      { model: 'grok-imagine-image-2.0', prompt: withAvoid(request), n: 1, aspect_ratio: aspectOf(request.size), resolution: '1k', response_format: 'b64_json' },
+      {
+        model: 'grok-imagine-image-2.0',
+        prompt: withAvoid(request),
+        n: 1,
+        aspect_ratio: aspectOf(request.size),
+        resolution: '1k',
+        response_format: 'b64_json',
+      },
     );
     const image = answer.data?.[0]?.b64_json;
     if (response.ok && image) return fromBase64Image(image, url);
@@ -607,13 +620,17 @@ const krea: ConnectedAi = {
   company: 'Krea',
   group: 'others',
   keysPage: 'https://www.krea.ai/app/api/tokens',
-  keyPlaceholder: 'API token',
-  note: 'About $0.03 per image, from compute units on your Krea account.',
-  setupHint: 'API access must be turned on for your Krea workspace.',
+  isToken: true,
+  noteKey: 'ai.notes.krea',
+  setupHintKey: 'ai.setupHints.krea',
   hasSafeFilter: false,
   // Krea has no key-check endpoint: a made-up job id passes the key check, then is not found.
   verifyKey: (key) =>
-    verifyWithProbe(`${KREA_API}/jobs/00000000-0000-0000-0000-000000000000`, { headers: { Authorization: `Bearer ${key}`, Accept: 'application/json' } }, [400, 404]),
+    verifyWithProbe(
+      `${KREA_API}/jobs/00000000-0000-0000-0000-000000000000`,
+      { headers: { Authorization: `Bearer ${key}`, Accept: 'application/json' } },
+      [400, 404],
+    ),
   generate: async (request, key) => {
     const headers = { Authorization: `Bearer ${key}`, Accept: 'application/json' };
     const { response, answer } = await postJson<KreaSubmit>(`${KREA_API}/generate/image/krea/krea-2/medium`, headers, {
@@ -623,7 +640,7 @@ const krea: ConnectedAi = {
     });
     if (!response.ok || !answer.job_id) throw failFromAnswer(response, answer);
     return pollForImage<KreaJob>(`${KREA_API}/jobs/${answer.job_id}`, headers, ({ status, result }) => {
-      if (status && KREA_FAILED.includes(status)) throw new ProviderError('It could not paint this image.');
+      if (status && KREA_FAILED.includes(status)) throw couldNotPaint();
       return status === 'completed' ? result?.urls?.[0] : undefined;
     });
   },
@@ -643,8 +660,7 @@ const picsart: ConnectedAi = {
   company: 'Picsart',
   group: 'others',
   keysPage: 'https://picsart.com/api-platform/dashboard/api-keys',
-  keyPlaceholder: 'API key',
-  note: 'Paid per image from the credits of your Picsart API plan.',
+  noteKey: 'ai.notes.picsart',
   hasSafeFilter: false,
   // Picsart has no key-check endpoint: an empty request passes the key check, then is refused for its content.
   verifyKey: (key) => verifyWithEmptyPost(PICSART_URL, { Authorization: `Bearer ${key}` }),
@@ -658,7 +674,7 @@ const picsart: ConnectedAi = {
     const result = answer.result ?? answer.response?.result;
     const imageUrl = result?.url ?? result?.items?.[0]?.url;
     if (response.ok && imageUrl) return download(imageUrl, GENERATE_TIMEOUT_MS);
-    if (response.ok) throw new ProviderError('It returned no image.');
+    if (response.ok) throw noImage();
     throw failFromAnswer(response, answer);
   },
 };
@@ -674,9 +690,8 @@ const photoroom: ConnectedAi = {
   company: 'Photoroom',
   group: 'others',
   keysPage: 'https://app.photoroom.com/api-dashboard',
-  keyPlaceholder: 'API key',
-  note: '$0.10 per image on the Photoroom API Plus plan.',
-  setupHint: 'Pictures from text need the Plus API plan ($0.10 per image).',
+  noteKey: 'ai.notes.photoroom',
+  setupHintKey: 'ai.setupHints.photoroom',
   hasSafeFilter: false,
   verifyKey: (key) => verifyWithGet(`${PHOTOROOM_API}/account`, { 'x-api-key': key }),
   generate: async (request, key) => {
@@ -686,7 +701,7 @@ const photoroom: ConnectedAi = {
       { 'x-api-key': key },
       {
         'imageFromPrompt.prompt': withAvoid(request),
-        'removeBackground': 'false',
+        removeBackground: 'false',
         'imageFromPrompt.size': byShape(request.size, 'SQUARE_HD', 'PORTRAIT_4_3'),
         'imageFromPrompt.seed': String(request.seed),
       },
@@ -711,9 +726,8 @@ const freepik: ConnectedAi = {
   company: 'Magnific (formerly Freepik API)',
   group: 'others',
   keysPage: 'https://www.magnific.com/user/organization/api-keys',
-  keyPlaceholder: 'API key',
-  note: 'Paid per image from the credits of a paid Magnific plan.',
-  setupHint: 'The API needs a paid Magnific plan.',
+  noteKey: 'ai.notes.freepik',
+  setupHintKey: 'ai.setupHints.freepik',
   hasSafeFilter: false,
   // Magnific has no key-check endpoint: a made-up task id passes the key check, then is not found.
   verifyKey: (key) => verifyWithProbe(`${MYSTIC_API}/00000000-0000-0000-0000-000000000000`, { headers: { 'x-magnific-api-key': key } }, [400, 404]),
@@ -727,7 +741,7 @@ const freepik: ConnectedAi = {
     const taskId = answer.data?.task_id;
     if (!response.ok || !taskId) throw failFromAnswer(response, answer);
     return pollForImage<MysticTask>(`${MYSTIC_API}/${taskId}`, headers, ({ data }) => {
-      if (data?.status === 'FAILED') throw new ProviderError('It could not paint this image.');
+      if (data?.status === 'FAILED') throw couldNotPaint();
       return data?.status === 'COMPLETED' ? data.generated?.[0] : undefined;
     });
   },
@@ -751,12 +765,12 @@ const runway: ConnectedAi = {
   company: 'Runway',
   group: 'others',
   keysPage: 'https://dev.runwayml.com',
-  keyPlaceholder: 'key_...',
-  note: 'About $0.05 per image, from credits on your Runway developer account.',
+  keySample: 'key_...',
+  noteKey: 'ai.notes.runway',
   hasSafeFilter: true,
-  verifyKey: (key) => verifyWithGet(`${RUNWAY_API}/organization`, { 'Authorization': `Bearer ${key}`, 'X-Runway-Version': RUNWAY_VERSION }),
+  verifyKey: (key) => verifyWithGet(`${RUNWAY_API}/organization`, { Authorization: `Bearer ${key}`, 'X-Runway-Version': RUNWAY_VERSION }),
   generate: async (request, key) => {
-    const headers = { 'Authorization': `Bearer ${key}`, 'X-Runway-Version': RUNWAY_VERSION };
+    const headers = { Authorization: `Bearer ${key}`, 'X-Runway-Version': RUNWAY_VERSION };
     const { response, answer } = await postJson<RunwaySubmit>(`${RUNWAY_API}/text_to_image`, headers, {
       model: 'gen4_image',
       promptText: withAvoid(request).slice(0, RUNWAY_PROMPT_MAX),
@@ -765,7 +779,7 @@ const runway: ConnectedAi = {
     });
     if (!response.ok || !answer.id) throw failFromAnswer(response, answer);
     return pollForImage<RunwayTask>(`${RUNWAY_API}/tasks/${answer.id}`, headers, ({ status, output, failure }) => {
-      if (status && RUNWAY_FAILED.includes(status)) throw new ProviderError(failure ?? 'It could not paint this image.');
+      if (status && RUNWAY_FAILED.includes(status)) throw failure ? new ProviderError(failure) : couldNotPaint();
       return status === 'SUCCEEDED' ? output?.[0] : undefined;
     });
   },
@@ -794,21 +808,21 @@ export const CONNECTED_AIS: readonly ConnectedAi[] = [
 ];
 
 /** The connected AIs of each group, in the order of the connect list. */
-export const CONNECTED_AI_GROUPS: readonly { group: ConnectedAi['group']; title: string; ais: readonly ConnectedAi[] }[] = [
-  { group: 'popular', title: 'Popular', ais: CONNECTED_AIS.filter((ai) => ai.group === 'popular') },
-  { group: 'china', title: 'China', ais: CONNECTED_AIS.filter((ai) => ai.group === 'china') },
-  { group: 'others', title: 'Others', ais: CONNECTED_AIS.filter((ai) => ai.group === 'others') },
+export const CONNECTED_AI_GROUPS: readonly { group: ConnectedAi['group']; titleKey: ParseKeys; ais: readonly ConnectedAi[] }[] = [
+  { group: 'popular', titleKey: 'ai.groups.popular', ais: CONNECTED_AIS.filter((ai) => ai.group === 'popular') },
+  { group: 'china', titleKey: 'ai.groups.china', ais: CONNECTED_AIS.filter((ai) => ai.group === 'china') },
+  { group: 'others', titleKey: 'ai.groups.others', ais: CONNECTED_AIS.filter((ai) => ai.group === 'others') },
 ];
 
 /** Famous image apps that cannot be connected with a personal key, and why. Shown so the learner knows. */
-export const NOT_CONNECTABLE: readonly { name: string; reason: string }[] = [
-  { name: 'Midjourney', reason: 'No API. Its terms forbid apps that use it.' },
-  { name: 'Adobe Firefly', reason: 'Its API is for companies with an Adobe contract.' },
-  { name: 'Canva', reason: 'Its image API is a preview that needs a company server.' },
-  { name: 'DALL·E', reason: 'Retired by OpenAI in May 2026. ChatGPT replaces it.' },
-  { name: 'Remini', reason: 'Its API was discontinued.' },
-  { name: 'Lensa', reason: 'No public API.' },
-  { name: 'Pixlr', reason: 'No API to create pictures.' },
+export const NOT_CONNECTABLE: readonly { name: string; reasonKey: ParseKeys }[] = [
+  { name: 'Midjourney', reasonKey: 'ai.notConnectable.midjourney' },
+  { name: 'Adobe Firefly', reasonKey: 'ai.notConnectable.firefly' },
+  { name: 'Canva', reasonKey: 'ai.notConnectable.canva' },
+  { name: 'DALL·E', reasonKey: 'ai.notConnectable.dalle' },
+  { name: 'Remini', reasonKey: 'ai.notConnectable.remini' },
+  { name: 'Lensa', reasonKey: 'ai.notConnectable.lensa' },
+  { name: 'Pixlr', reasonKey: 'ai.notConnectable.pixlr' },
 ];
 
 export const connectedAiById = (id: string): ConnectedAi | undefined => CONNECTED_AIS.find((ai) => ai.id === id);
@@ -843,12 +857,12 @@ export const migrateLegacyAiKeys = async (): Promise<void> => {
 export const CONNECTED_AI_PROVIDERS: readonly ImageProvider[] = CONNECTED_AIS.map((ai) => ({
   id: ai.id,
   name: ai.name,
-  note: ai.note,
+  noteKey: ai.noteKey,
   hasSafeFilter: ai.hasSafeFilter,
   isAvailable: () => useSettingsStore.getState().connectedAiIds.includes(ai.id),
   generate: async (request) => {
     const key = await getAiKey(ai.id);
-    if (!key) throw new ProviderError('It is not connected. Add your key in Profile > Connect an AI.');
+    if (!key) throw new ProviderError(i18n.t('ai.errors.notConnected'));
     return ai.generate(request, key);
   },
 }));

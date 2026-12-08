@@ -68,5 +68,5 @@ Build screens from the base components in `src/components/ui/`, which take token
 
 - `useTheme()` returns the theme chosen in Profile (Light, Dark or Auto). Branch on its
   `isDark` only when a token cannot express the difference.
-- Fixed colours that must not follow the theme are also in `tokens.ts`: `mascotColors`
-  (Dunkey's artwork) and `readerPages` (the reader's page colours).
+- Fixed colours that must not follow the theme are also in `tokens.ts`: `readerPages`
+  (the reader's page colours). Dunkey is a picture (`assets/mascot/dunkey.png`), not token colours.

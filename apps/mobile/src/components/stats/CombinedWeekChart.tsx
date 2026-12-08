@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { BarChart } from 'react-native-gifted-charts';
 
@@ -40,6 +41,7 @@ type CombinedWeekChartProps = {
  * sample data.
  */
 export const CombinedWeekChart = ({ bars, trend, width, height = DEFAULT_HEIGHT }: CombinedWeekChartProps) => {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const chartWidth = Math.max(0, width - AXIS_WIDTH * 2);
   const slot = chartWidth / Math.max(1, bars.length);
@@ -95,13 +97,13 @@ export const CombinedWeekChart = ({ bars, trend, width, height = DEFAULT_HEIGHT 
         <Box row align="center" gap={2}>
           <View style={[styles.barKey, { backgroundColor: colors.sun400 }]} />
           <Text variant="caption" color="inkMuted">
-            {`New words known (${knownTotal})`}
+            {t('stats.newWordsKnownTotal', { total: knownTotal })}
           </Text>
         </Box>
         <Box row align="center" gap={2}>
           <View style={[styles.lineKey, { backgroundColor: colors.ink }]} />
           <Text variant="caption" color="inkMuted">
-            {`Still to remember (${toRememberNow})`}
+            {t('stats.stillToRememberTotal', { total: toRememberNow })}
           </Text>
         </Box>
       </Box>

@@ -4,6 +4,7 @@ import Download from 'lucide-react-native/icons/download';
 import List from 'lucide-react-native/icons/list';
 import RotateCcw from 'lucide-react-native/icons/rotate-ccw';
 import RotateCw from 'lucide-react-native/icons/rotate-cw';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
@@ -73,6 +74,7 @@ const SkipButton = ({ icon, seconds, label, onPress }: SkipButtonProps) => {
 
 /** Shown instead of the controls while a book has no audio. */
 const MissingAudio = ({ book }: { book: Audiobook }) => {
+  const { t } = useTranslation();
   const router = useRouter();
   const download = useAudioDownloadStore((state) => state.activeDownloads[book.id]);
   const downloadError = useAudioDownloadStore((state) => state.downloadErrors[book.id]);
@@ -82,11 +84,11 @@ const MissingAudio = ({ book }: { book: Audiobook }) => {
     const ratio = download.totalBytes > 0 ? download.receivedBytes / download.totalBytes : 0;
     return (
       <View style={styles.missing}>
-        <ProgressBar value={ratio} accessibilityLabel="Audio download" />
+        <ProgressBar value={ratio} accessibilityLabel={t('player.audioDownload')} />
         <Text variant="label" color="inkMuted" align="center">
           {download.totalBytes > 0
-            ? `Downloading audio, ${formatMegabytes(download.receivedBytes)} of ${formatMegabytes(download.totalBytes)}`
-            : 'Finding the audio'}
+            ? t('player.downloadingAudio', { received: formatMegabytes(download.receivedBytes), total: formatMegabytes(download.totalBytes) })
+            : t('player.findingAudio')}
         </Text>
       </View>
     );
@@ -96,7 +98,7 @@ const MissingAudio = ({ book }: { book: Audiobook }) => {
   return (
     <View style={styles.missing}>
       <Text variant="label" color="inkMuted" align="center">
-        No audio yet
+        {t('player.noAudioYet')}
       </Text>
       {!!downloadError && (
         <Text variant="caption" color="danger" align="center">
@@ -104,12 +106,18 @@ const MissingAudio = ({ book }: { book: Audiobook }) => {
         </Text>
       )}
       {canDownload && (
-        <Button variant="ink" icon={Download} label={downloadError ? 'Try again' : 'Download audio'} full onPress={() => void startDownload(book.id)} />
+        <Button
+          variant="ink"
+          icon={Download}
+          label={downloadError ? t('common.tryAgain') : t('player.downloadAudio')}
+          full
+          onPress={() => void startDownload(book.id)}
+        />
       )}
       <Button
         variant="ghost"
         size="sm"
-        label="Other audio options"
+        label={t('player.otherAudioOptions')}
         full
         onPress={() => router.push({ pathname: '/book/[id]/audio', params: { id: book.id } })}
       />
@@ -133,6 +141,7 @@ type AudioPlayerProps = {
  * Play is the one yellow of the screen.
  */
 export const AudioPlayer = ({ book, scope = 'book', onChapters, strong = false }: AudioPlayerProps) => {
+  const { t } = useTranslation();
   const router = useRouter();
   const player = useBookPlayer(book);
   const cardCount = useFlashcardStore((state) => state.cards.filter((card) => card.bookId === book.id).length);
@@ -142,7 +151,6 @@ export const AudioPlayer = ({ book, scope = 'book', onChapters, strong = false }
   const bounds = isByChapter ? chapterBounds(book.chapters, player.chapterIndex, player.durationSec) : { startSec: 0, endSec: player.durationSec };
   const spanStart = bounds.startSec;
   const spanLength = Math.max(0, bounds.endSec - bounds.startSec);
-  const cardsLabel = cardCount === 1 ? '1 card' : `${cardCount} cards`;
 
   const handleOpenCards = (): void => {
     router.navigate({ pathname: '/library', params: { section: 'flashcards' } });
@@ -161,7 +169,7 @@ export const AudioPlayer = ({ book, scope = 'book', onChapters, strong = false }
             positionSec={Math.min(Math.max(player.positionSec - spanStart, 0), spanLength)}
             durationSec={spanLength}
             onSeek={(value) => void player.seekTo(spanStart + value)}>
-            {!!onChapters && <IconButton icon={List} variant="plain" size={CHAPTERS_SIZE} accessibilityLabel="Chapters" onPress={onChapters} />}
+            {!!onChapters && <IconButton icon={List} variant="plain" size={CHAPTERS_SIZE} accessibilityLabel={t('player.chapters')} onPress={onChapters} />}
           </Scrubber>
           <View style={styles.controls}>
             <Tap
@@ -173,18 +181,23 @@ export const AudioPlayer = ({ book, scope = 'book', onChapters, strong = false }
               pressedBg="surface100"
               hitSlop={6}
               onPress={player.cycleRate}
-              accessibilityLabel={`Speed ${player.rate}x. Change speed`}
+              accessibilityLabel={t('player.speedLabel', { rate: player.rate })}
               style={[styles.pill, styles.speedPill]}>
               <Text variant="label" numberOfLines={1}>
-                {player.rate}x
+                {t('player.speedValue', { rate: player.rate })}
               </Text>
             </Tap>
-            <SkipButton icon={RotateCcw} seconds={player.skipBackSec} label={`Back ${player.skipBackSec} seconds`} onPress={() => void player.skipBack()} />
+            <SkipButton
+              icon={RotateCcw}
+              seconds={player.skipBackSec}
+              label={t('player.skipBack', { count: player.skipBackSec })}
+              onPress={() => void player.skipBack()}
+            />
             <PlayButton variant="primary" size={sizes.playSize} isPlaying={player.isPlaying} isBuffering={player.isBuffering} onPress={player.toggle} />
             <SkipButton
               icon={RotateCw}
               seconds={player.skipForwardSec}
-              label={`Forward ${player.skipForwardSec} seconds`}
+              label={t('player.skipForward', { count: player.skipForwardSec })}
               onPress={() => void player.skipForward()}
             />
             <Tap
@@ -196,10 +209,10 @@ export const AudioPlayer = ({ book, scope = 'book', onChapters, strong = false }
               pressedBg="surface100"
               hitSlop={6}
               onPress={handleOpenCards}
-              accessibilityLabel={`${cardsLabel} from this book. Open flashcards`}
+              accessibilityLabel={t('player.cardsLabel', { count: cardCount })}
               style={[styles.pill, styles.cardsPill]}>
               <Text variant="label" numberOfLines={1}>
-                {cardsLabel}
+                {t('player.cards', { count: cardCount })}
               </Text>
             </Tap>
           </View>

@@ -64,6 +64,7 @@
         }
       ],
       "@react-native-community/datetimepicker",
+      "expo-localization",
       [
         "expo-notifications",
         {
@@ -76,6 +77,7 @@
       "reactCompiler": true
     },
     "extra": {
+      "supportsRTL": true,
       "router": {
         "asyncRoutes": {
           "web": true

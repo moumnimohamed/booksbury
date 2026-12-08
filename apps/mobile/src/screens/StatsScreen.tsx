@@ -1,5 +1,7 @@
 import { useRouter } from 'expo-router';
+import type { ParseKeys } from 'i18next';
 import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
 import { Carousel, type CarouselRef } from 'react-native-reanimated-carousel';
 
@@ -27,11 +29,11 @@ const styles = StyleSheet.create({
   content: { gap: space[4], paddingHorizontal: space[4], paddingTop: space[2] },
 });
 
-const PERIODS: readonly { key: StatsPeriod; label: string }[] = [
-  { key: 'week', label: 'Week' },
-  { key: 'month', label: 'Month' },
-  { key: 'year', label: 'Year' },
-];
+const PERIODS = [
+  { key: 'week', labelKey: 'stats.periodWeek' },
+  { key: 'month', labelKey: 'stats.periodMonth' },
+  { key: 'year', labelKey: 'stats.periodYear' },
+] as const satisfies readonly { key: StatsPeriod; labelKey: ParseKeys }[];
 /** Height of one period's two chart cards, the pager's height. */
 const PAGER_HEIGHT = 520;
 const WORD_CARD_WIDTH = 168;
@@ -57,6 +59,7 @@ const CountBox = ({ value, label, isReward = false }: CountBoxProps) => (
  * the periods or pick one above. The latest words gained close the page.
  */
 export const StatsScreen = () => {
+  const { t } = useTranslation();
   const router = useRouter();
   const bottomSpace = useBottomSpace();
   const { width } = useWindowDimensions();
@@ -71,6 +74,7 @@ export const StatsScreen = () => {
   const toRememberNow = counts.learning + counts.toReview;
   const latestGained = wordsGained(cards, progress).slice(0, WORDS_IN_STRIP);
   const contentWidth = width - space[4] * 2;
+  const periodOptions = PERIODS.map((item) => ({ key: item.key, label: t(item.labelKey) }));
 
   const handlePickPeriod = (next: StatsPeriod): void => {
     setPeriod(next);
@@ -99,9 +103,9 @@ export const StatsScreen = () => {
         <Card gap={3} align="center">
           <Dunkey mood="chill" />
           <Text color="inkMuted" align="center">
-            Swipe a few cards and your progress shows up here.
+            {t('stats.empty')}
           </Text>
-          <Button variant="primary" label="Study now" onPress={() => router.navigate('/study')} />
+          <Button variant="primary" label={t('stats.studyNow')} onPress={() => router.navigate('/study')} />
         </Card>
       );
     }
@@ -119,24 +123,24 @@ export const StatsScreen = () => {
   };
 
   return (
-    <Screen header={<ScreenHeader leading="back" title="Progress" />} safeBottom={false}>
+    <Screen header={<ScreenHeader leading="back" title={t('stats.title')} />} safeBottom={false}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingBottom: bottomSpace + space[4] }]}>
         <Box row gap={2}>
-          <CountBox value={counts.known} label="known" isReward />
-          <CountBox value={counts.learning} label="learning" />
-          <CountBox value={counts.toReview} label="to review" />
-          <CountBox value={counts.total} label="cards" />
+          <CountBox value={counts.known} label={t('stats.countKnown', { count: counts.known })} isReward />
+          <CountBox value={counts.learning} label={t('stats.countLearning')} />
+          <CountBox value={counts.toReview} label={t('stats.countToReview')} />
+          <CountBox value={counts.total} label={t('stats.countCards', { count: counts.total })} />
         </Box>
 
-        <SegmentedControl options={PERIODS} value={period} onChange={handlePickPeriod} />
+        <SegmentedControl options={periodOptions} value={period} onChange={handlePickPeriod} />
         {renderCharts()}
 
         <Box gap={2}>
           <Box row align="center" justify="between">
             <Text variant="headline" accessibilityRole="header">
-              Words gained
+              {t('study.wordsGainedTitle')}
             </Text>
-            <Button variant="ghost" size="sm" label="See all" onPress={() => router.navigate('/words-gained')} />
+            <Button variant="ghost" size="sm" label={t('common.seeAll')} onPress={() => router.navigate('/words-gained')} />
           </Box>
           {latestGained.length > 0 ? (
             <Carousel
@@ -153,7 +157,7 @@ export const StatsScreen = () => {
               )}
             />
           ) : (
-            <Text color="inkMuted">Remember a word in three sessions in a row and it joins this list.</Text>
+            <Text color="inkMuted">{t('stats.gainedEmpty')}</Text>
           )}
         </Box>
       </ScrollView>

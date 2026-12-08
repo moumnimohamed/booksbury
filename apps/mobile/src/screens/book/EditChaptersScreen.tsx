@@ -1,5 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
@@ -21,6 +22,7 @@ const styles = StyleSheet.create({
 
 /** Rebuilds the chapter list from a description with timestamps. */
 export const EditChaptersScreen = () => {
+  const { t } = useTranslation();
   const goBack = useGoBack();
   const { id } = useLocalSearchParams<{ id: string }>();
   const book = useBook(id);
@@ -36,22 +38,22 @@ export const EditChaptersScreen = () => {
   };
 
   return (
-    <Screen header={<ScreenHeader title="Edit chapters" leading="back" />}>
+    <Screen header={<ScreenHeader title={t('book.editChapters')} leading="back" />}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <TextField
           multiline
           minHeight={FIELD_HEIGHT}
           value={chaptersText}
           onChangeText={setChaptersText}
-          placeholder={'00:00 Introduction\n05:32 Chapter 1\n18:45 Chapter 2'}
-          accessibilityLabel="Description with timestamps"
+          placeholder={t('book.editChaptersPlaceholder')}
+          accessibilityLabel={t('book.editChaptersLabel')}
           autoCapitalize="none"
           autoCorrect={false}
         />
         <Text variant="label" color="inkMuted" align="center">
-          {found.length > 1 ? `${found.length} chapters found` : 'Add one timestamp per line'}
+          {found.length > 1 ? t('book.chaptersFound', { count: found.length }) : t('book.addTimestampPerLine')}
         </Text>
-        <Button variant="primary" label="Save chapters" full onPress={() => void handleSave()} />
+        <Button variant="primary" label={t('book.saveChapters')} full onPress={() => void handleSave()} />
       </ScrollView>
     </Screen>
   );

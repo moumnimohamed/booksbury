@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 
 import { playerService } from '@/services/audio/playerService';
 import { requireAccount } from '@/store/authStore';
@@ -10,13 +11,14 @@ import type { Audiobook } from '@/types/audiobook';
  */
 export const usePlayBook = () => {
   const router = useRouter();
+  const { t } = useTranslation();
 
   return (book: Audiobook, positionSec?: number): void => {
     if (!book.audioSource) {
       router.navigate({ pathname: '/book/[id]', params: { id: book.id } });
       return;
     }
-    requireAccount('Sign in to listen. Your place in each book is saved to your account.', () => {
+    requireAccount(t('book.signInToListen'), () => {
       void playerService.open(book.id, { autoplay: true, positionSec });
       router.navigate('/player');
     });

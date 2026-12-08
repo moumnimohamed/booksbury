@@ -1,18 +1,27 @@
+import type { TFunction } from 'i18next';
+
 /**
  * The weekly review reminder, as plain values. Pure, so it is tested on its
  * own (tests/reminder.test.mjs). The settings count weekdays from Monday = 1
  * to Sunday = 7, while expo-notifications counts from Sunday = 1.
  */
 
-export const WEEKDAYS: readonly { weekday: number; short: string; long: string }[] = [
-  { weekday: 1, short: 'Mon', long: 'Monday' },
-  { weekday: 2, short: 'Tue', long: 'Tuesday' },
-  { weekday: 3, short: 'Wed', long: 'Wednesday' },
-  { weekday: 4, short: 'Thu', long: 'Thursday' },
-  { weekday: 5, short: 'Fri', long: 'Friday' },
-  { weekday: 6, short: 'Sat', long: 'Saturday' },
-  { weekday: 7, short: 'Sun', long: 'Sunday' },
-];
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** A Monday, counted in UTC so no time zone shifts the weekday. */
+const A_MONDAY = Date.UTC(2024, 0, 1);
+const SUNDAY = 7;
+
+/** The seven weekday names in `language`, Monday first. */
+const weekdayNames = (language: string, width: 'short' | 'long'): string[] => {
+  const formatter = new Intl.DateTimeFormat(language, { weekday: width, timeZone: 'UTC' });
+  return Array.from({ length: 7 }, (_, index) => formatter.format(A_MONDAY + index * DAY_MS));
+};
+
+/** The weekdays from Monday, named in `language`: "Mon" and "Monday" in English. */
+export const weekdayOptions = (language: string): { weekday: number; short: string; long: string }[] => {
+  const longNames = weekdayNames(language, 'long');
+  return weekdayNames(language, 'short').map((short, index) => ({ weekday: index + 1, short, long: longNames[index] }));
+};
 
 /** Monday = 1 ... Sunday = 7 to Expo's Sunday = 1 ... Saturday = 7. */
 export const toExpoWeekday = (weekday: number): number => (weekday % 7) + 1;
@@ -29,18 +38,18 @@ export const parseTime = (time: string): { hour: number; minute: number } => {
 /** Hours and minutes to `HH:MM`. */
 export const formatTime = (hour: number, minute: number): string => `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 
-/** "Sun 19:00", for the Profile row. */
-export const reminderLabel = (weekday: number, time: string): string => {
+/** "Sun 19:00", for the Profile row, with the day named in `language`. An unknown weekday shows as Sunday. */
+export const reminderLabel = (weekday: number, time: string, language: string): string => {
   const { hour, minute } = parseTime(time);
-  return `${WEEKDAYS.find((day) => day.weekday === weekday)?.short ?? 'Sun'} ${formatTime(hour, minute)}`;
+  const isWeekday = Number.isInteger(weekday) && weekday >= 1 && weekday <= SUNDAY;
+  return `${weekdayNames(language, 'short')[(isWeekday ? weekday : SUNDAY) - 1]} ${formatTime(hour, minute)}`;
 };
 
 /** The notification for `count` words to review, or `null` when there is nothing to review. */
-export const reminderMessage = (count: number, name: string | null = null): { title: string; body: string } | null => {
+export const reminderMessage = (t: TFunction, count: number, name: string | null = null): { title: string; body: string } | null => {
   if (count <= 0) return null;
-  const words = count === 1 ? '1 word' : `${count} words`;
   return {
-    title: 'Weekly review',
-    body: name ? `Yalla ${name}, you have ${words} to review.` : `You have ${words} to review. Yalla!`,
+    title: t('reminder.notificationTitle'),
+    body: name ? t('reminder.notificationBodyNamed', { count, name }) : t('reminder.notificationBody', { count }),
   };
 };

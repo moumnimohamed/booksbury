@@ -1,5 +1,7 @@
 import { Alert, Platform } from 'react-native';
 
+import { i18n } from '@/i18n/i18n';
+
 type ConfirmOptions = {
   title: string;
   message: string;
@@ -21,8 +23,26 @@ export const confirmDestructive = ({ title, message, confirmLabel }: ConfirmOpti
       title,
       message,
       [
-        { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+        { text: i18n.t('common.cancel'), style: 'cancel', onPress: () => resolve(false) },
         { text: confirmLabel, style: 'destructive', onPress: () => resolve(true) },
+      ],
+      { cancelable: true, onDismiss: () => resolve(false) },
+    );
+  });
+};
+
+/** Asks the user to accept an action that is not destructive, like a restart. Resolves to `true` when they accept. */
+export const confirmAction = ({ title, message, confirmLabel, cancelLabel }: ConfirmOptions & { cancelLabel: string }): Promise<boolean> => {
+  if (Platform.OS === 'web') {
+    return Promise.resolve(globalThis.confirm(`${title}\n\n${message}`));
+  }
+  return new Promise((resolve) => {
+    Alert.alert(
+      title,
+      message,
+      [
+        { text: cancelLabel, style: 'cancel', onPress: () => resolve(false) },
+        { text: confirmLabel, onPress: () => resolve(true) },
       ],
       { cancelable: true, onDismiss: () => resolve(false) },
     );

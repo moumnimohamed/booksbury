@@ -1,9 +1,11 @@
 import type { SFSymbol } from 'expo-symbols';
 import { Stack } from 'expo-router';
+import type { ParseKeys } from 'i18next';
 import type { LucideIcon } from 'lucide-react-native';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import X from 'lucide-react-native/icons/x';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 
 import { usesLiquidGlass } from '@/constants/glass';
@@ -22,11 +24,11 @@ const styles = StyleSheet.create({
 
 type Leading = 'back' | 'close' | 'collapse' | 'none';
 
-const LEADING: Record<Exclude<Leading, 'none'>, { icon: LucideIcon; sf: SFSymbol; label: string }> = {
-  back: { icon: ArrowLeft, sf: 'chevron.left', label: 'Back' },
-  close: { icon: X, sf: 'xmark', label: 'Close' },
-  collapse: { icon: ChevronDown, sf: 'chevron.down', label: 'Close' },
-};
+const LEADING = {
+  back: { icon: ArrowLeft, sf: 'chevron.left', label: 'common.back' },
+  close: { icon: X, sf: 'xmark', label: 'common.close' },
+  collapse: { icon: ChevronDown, sf: 'chevron.down', label: 'common.close' },
+} as const satisfies Record<Exclude<Leading, 'none'>, { icon: LucideIcon; sf: SFSymbol; label: ParseKeys }>;
 
 export type HeaderAction = {
   icon: LucideIcon;
@@ -54,6 +56,7 @@ type ScreenHeaderProps = {
  * Elsewhere it draws the title between round neutral buttons.
  */
 export const ScreenHeader = ({ title, leading = 'back', onLeading, actions = [], tint }: ScreenHeaderProps) => {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const { touch } = useAudience();
   const goBack = useGoBack();
@@ -80,7 +83,7 @@ export const ScreenHeader = ({ title, leading = 'back', onLeading, actions = [],
         {/* A pushed screen keeps the system back button. Modals and slide-up pages need their own. */}
         {!!leadingButton && leading !== 'back' && (
           <Stack.Toolbar placement="left">
-            <Stack.Toolbar.Button icon={leadingButton.sf} onPress={handleLeading} accessibilityLabel={leadingButton.label} />
+            <Stack.Toolbar.Button icon={leadingButton.sf} onPress={handleLeading} accessibilityLabel={t(leadingButton.label)} />
           </Stack.Toolbar>
         )}
         {actions.length > 0 && (
@@ -100,7 +103,7 @@ export const ScreenHeader = ({ title, leading = 'back', onLeading, actions = [],
   return (
     <View style={styles.bar}>
       <View style={{ width: sideWidth }}>
-        {!!leadingButton && <IconButton icon={leadingButton.icon} accessibilityLabel={leadingButton.label} onPress={handleLeading} />}
+        {!!leadingButton && <IconButton icon={leadingButton.icon} accessibilityLabel={t(leadingButton.label)} onPress={handleLeading} />}
       </View>
       <Text variant="label" flex align="center" numberOfLines={1} accessibilityRole="header" style={tint ? { color: tint.text } : undefined}>
         {title ?? ''}

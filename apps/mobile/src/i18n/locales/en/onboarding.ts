@@ -1,0 +1,55 @@
+export const onboarding = {
+  welcomeTitle: "Salam! I'm Dunkey",
+  welcomeTitleNamed: "Salam {{name}}! I'm Dunkey",
+  welcomeSubtitle: 'Learning for lazy people. Listen to books, catch words, and let me do the rest.',
+
+  memoryTitle: 'Picture Superiority Effect',
+  memorySubtitle: 'Your brain remembers pictures far better than words alone. Every Dunkey card pairs a word with a picture.',
+  memorySampleWord: 'Apple',
+  memoryWordAlone: 'A word alone',
+  memoryRemembered: 'Remembered',
+
+  chromeTitle: 'How it works in Chrome',
+  chromeSampleSentence: 'The cat sleeps in the sun.',
+  chromeSceneLabel: 'In Chrome, the sentence "{{sentence}}" is caught and goes into your phone as a flashcard with a picture',
+  chromeYourCards: 'Your cards',
+
+  progressTitle: 'Watch yourself grow',
+  progressSubtitle: 'Every swipe counts. See the words you gained each week, month and year.',
+  dayMon: 'Mon',
+  dayTue: 'Tue',
+  dayWed: 'Wed',
+  dayThu: 'Thu',
+  dayFri: 'Fri',
+  daySat: 'Sat',
+  daySun: 'Sun',
+
+  accountTitle: 'Keep your cards safe',
+  accountSubtitle: 'An account keeps your flashcards on every phone and in Chrome. You need it to listen and to make cards.',
+  accountButton: 'Create an account or log in',
+  accountSheetReason: 'Create an account or log in to keep your flashcards.',
+  accountLater: 'Or swipe on and do it later.',
+  accountSignedIn: 'You are signed in',
+  accountSignedInAs: 'Signed in as {{name}}',
+
+  genresTitle: 'Pick your genres',
+  genresSubtitle: 'Your shelves on Home follow them. You can change them later in Profile.',
+
+  picturesTitle: 'Who paints your pictures?',
+  picturesSubtitle: 'Free AIs work now but are slow. Connect your own AI for fast pictures, paid per image on your account.',
+  picturesSampleWord: 'Lighthouse',
+  picturesSampleLabel: 'A lighthouse on a dune by the sea, painted by an AI',
+  picturesPaintedBy: 'Painted by {{ai}}',
+
+  pageOf_one: 'Page {{page}} of {{count}}',
+  pageOf_other: 'Page {{page}} of {{count}}',
+  nextPage: 'Next page',
+  getStarted: 'Get started',
+
+  editGenresTitle: 'Choose your favourite genres',
+  editGenresSubtitle: 'Your shelves on Home follow them.',
+  editGenresEmpty: 'Yalla! Pick your genres.',
+  editGenresEmptyNamed: 'Yalla, {{name}}! Pick your genres.',
+  editGenresPicked: 'Mzyan! Good taste.',
+  editGenresPickedNamed: 'Mzyan, {{name}}! Good taste.',
+};

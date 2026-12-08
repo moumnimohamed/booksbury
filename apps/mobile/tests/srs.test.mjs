@@ -8,9 +8,14 @@ import {
   intervalLabel,
   isDue,
   nextIntervalDays,
+  RATING_LABEL_KEYS,
+  RATINGS,
   reviewMinutes,
   schedule,
 } from '../src/utils/srs.ts';
+import { translatorFor } from './helpers/translator.mjs';
+
+const t = translatorFor('en');
 
 const MINUTE = 60_000;
 const DAY = 86_400_000;
@@ -80,9 +85,23 @@ test('reviewMinutes is at least one minute', () => {
 });
 
 test('intervalLabel says when the card returns, in the largest fitting unit', () => {
-  assert.equal(intervalLabel(0, 'again'), '10 min');
-  assert.equal(intervalLabel(0, 'good'), '3 d');
-  assert.equal(intervalLabel(10, 'good'), '4 wk');
-  assert.equal(intervalLabel(40, 'good'), '3 mo');
-  assert.equal(intervalLabel(200, 'easy'), '2 yr');
+  assert.equal(intervalLabel(t, 0, 'again'), '10 min');
+  assert.equal(intervalLabel(t, 0, 'good'), '3 d');
+  assert.equal(intervalLabel(t, 10, 'good'), '4 wk');
+  assert.equal(intervalLabel(t, 40, 'good'), '3 mo');
+  assert.equal(intervalLabel(t, 200, 'easy'), '2 yr');
+});
+
+test('intervalLabel is written in the language of the translator', () => {
+  const french = translatorFor('fr');
+  assert.equal(intervalLabel(french, 0, 'good'), '3 j');
+  assert.equal(intervalLabel(french, 200, 'easy'), '2 ans');
+  assert.equal(intervalLabel(translatorFor('ar'), 0, 'good'), '3 أيام');
+});
+
+test('RATING_LABEL_KEYS names a text for every rating', () => {
+  assert.deepEqual(
+    RATINGS.map((rating) => t(RATING_LABEL_KEYS[rating])),
+    ['Again', 'Hard', 'Good', 'Easy'],
+  );
 });

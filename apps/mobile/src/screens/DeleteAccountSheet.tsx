@@ -1,5 +1,7 @@
+import type { ParseKeys } from 'i18next';
 import Trash2 from 'lucide-react-native/icons/trash-2';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ScrollView } from 'react-native';
 import { toast } from 'sonner-native';
 
@@ -16,13 +18,13 @@ import { errorMessage } from '@/utils/errors';
 const DUNKEY_SIZE = 64;
 
 /** What goes with the account, said before anything is deleted. */
-const LOST: readonly string[] = [
-  'Your account and your sign-in',
-  'Every flashcard and its picture, also the ones added from Chrome',
-  'Your progress, words gained, history and stats',
-  'Your weekly reminder',
-  'The books, audio and settings on this phone',
-];
+const LOST_KEYS = [
+  'account.lostAccount',
+  'account.lostCards',
+  'account.lostProgress',
+  'account.lostReminder',
+  'account.lostPhone',
+] as const satisfies readonly ParseKeys[];
 
 type DeleteAccountSheetProps = {
   isOpen: boolean;
@@ -40,6 +42,7 @@ type DeleteAccountSheetProps = {
  * the account, so a failure can be tried again.
  */
 export const DeleteAccountSheet = ({ isOpen, onClose, email, onDeleted }: DeleteAccountSheetProps) => {
+  const { t } = useTranslation();
   const [typedEmail, setTypedEmail] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
   const isSigned = isEmailSignatureValid(typedEmail, email);
@@ -58,12 +61,12 @@ export const DeleteAccountSheet = ({ isOpen, onClose, email, onDeleted }: Delete
       await deleteAccount();
     } catch (error) {
       setIsDeleting(false);
-      toast.error('Account not deleted', { description: errorMessage(error, 'Check your connection and try again.') });
+      toast.error(t('account.accountNotDeleted'), { description: errorMessage(error, t('account.checkConnection')) });
       return;
     }
     await onDeleted();
     setIsDeleting(false);
-    toast.success('Account deleted', { description: 'Everything is gone. Bslama!' });
+    toast.success(t('account.accountDeleted'), { description: t('account.accountDeletedDetail') });
     onClose();
   };
 
@@ -75,31 +78,31 @@ export const DeleteAccountSheet = ({ isOpen, onClose, email, onDeleted }: Delete
             <Dunkey mood="sleepy" size={DUNKEY_SIZE} />
             <Box flex gap={1}>
               <Text variant="title" accessibilityRole="header">
-                Delete your account?
+                {t('account.deleteAccountTitle')}
               </Text>
               <Text color="danger" variant="label">
-                This cannot be undone.
+                {t('account.cannotBeUndone')}
               </Text>
             </Box>
           </Box>
 
           <Box gap={2}>
             <Text variant="label" color="inkMuted">
-              You will lose
+              {t('account.youWillLose')}
             </Text>
-            {LOST.map((line) => (
-              <Box key={line} row gap={2}>
+            {LOST_KEYS.map((lineKey) => (
+              <Box key={lineKey} row gap={2}>
                 <Text color="inkMuted">•</Text>
-                <Text flex>{line}</Text>
+                <Text flex>{t(lineKey)}</Text>
               </Box>
             ))}
             <Text variant="caption" color="inkSubtle">
-              The covers you painted for the suggested books stay: every learner sees them.
+              {t('account.coversStay')}
             </Text>
           </Box>
 
           <TextField
-            label={`Type ${email} to confirm`}
+            label={t('account.typeEmailToConfirm', { email })}
             value={typedEmail}
             onChangeText={setTypedEmail}
             placeholder={email}
@@ -108,7 +111,7 @@ export const DeleteAccountSheet = ({ isOpen, onClose, email, onDeleted }: Delete
             autoCorrect={false}
             autoComplete="off"
             editable={!isDeleting}
-            accessibilityLabel={`Type your email, ${email}, to confirm`}
+            accessibilityLabel={t('account.typeEmailToConfirmLabel', { email })}
           />
 
           <Box gap={2}>
@@ -116,12 +119,12 @@ export const DeleteAccountSheet = ({ isOpen, onClose, email, onDeleted }: Delete
               variant="ink"
               full
               icon={Trash2}
-              label="Delete forever"
+              label={t('account.deleteForever')}
               loading={isDeleting}
               disabled={!isSigned || isDeleting}
               onPress={() => void handleDelete()}
             />
-            <Button variant="ghost" full label="Cancel" disabled={isDeleting} onPress={handleClose} />
+            <Button variant="ghost" full label={t('common.cancel')} disabled={isDeleting} onPress={handleClose} />
           </Box>
         </Box>
       </ScrollView>

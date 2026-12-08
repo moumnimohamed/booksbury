@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui/Text';
@@ -16,15 +17,16 @@ type LevelBadgeProps = {
 
 /** A flat yellow tile with the level number and an ink LEVEL tag. */
 export const LevelBadge = ({ level }: LevelBadgeProps) => {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   return (
-    <View accessible accessibilityLabel={`Level ${level}`} style={[styles.tile, { backgroundColor: colors.sun400 }]}>
+    <View accessible accessibilityLabel={t('rewards.level', { level })} style={[styles.tile, { backgroundColor: colors.sun400 }]}>
       <Text variant="title" color="onSun">
         {level}
       </Text>
       <View style={[styles.tag, { backgroundColor: colors.onSun }]}>
         <Text variant="caption" color="sun400" style={styles.tagText}>
-          LEVEL
+          {t('rewards.levelTag')}
         </Text>
       </View>
     </View>

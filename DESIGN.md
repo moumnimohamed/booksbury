@@ -95,7 +95,6 @@ Rounded 24px line icons, 2 to 2.2px stroke, round caps and joins, current text c
 ## Open decisions
 
 - Final app name and mascot name (working name: Dunkey).
-- Final mascot illustration: the SVG in the app is a placeholder brief.
 - AI image provider and daily quota. The style is decided: a full-frame flat design vector scene, never a round badge (`apps/mobile/src/utils/coverPrompt.ts`). The AIs and their order are set in Profile > Pictures.
 - Icon set to adopt (or commission).
 
@@ -252,7 +251,7 @@ Streak chip, XP bar, level badge and the +XP chip.
 
 ## Mascot
 
-Dunkey, a Moroccan donkey in a yellow fez, who reacts to the learner's progress. The art is a geometric placeholder to brief an illustrator, not final artwork.
+Dunkey, a Moroccan donkey, who reacts to the learner's progress. He is a black and white line drawing with round eyes and a tuft of hair (`apps/mobile/assets/mascot/dunkey.png`, built from `dunkey-source.png` by `apps/mobile/scripts/build-mascot.mjs`). The drawing has one face: the moods below choose when he shows and what he says, and are told to screen readers.
 
 Personality: the laziest learner in Morocco. Dunkey hates effort, so he found the easy way: lie back, listen to a book, tap a word, done.
 
@@ -264,7 +263,7 @@ Moods (one per moment, never decorative)
 
 Mascot dial: Kids see Dunkey at 136px with speech bubbles on most screens. Adults see Dunkey at 96px, only on session start, streak and level moments. Speech bubble: `glass-tint-sun` with `radius-xl`. Max about 6 words.
 
-Illustration colours (coat grey, muzzle cream, fez in the brand yellow) are fixed artwork colours and do not change between themes. Dunkey is an original character. Do not reference, imitate or trace existing cartoon donkeys.
+The drawing is black and white and the same in both themes: his face is filled white, so he stays readable on a dark surface. Dunkey is an original character. Do not reference, imitate or trace existing cartoon donkeys.
 
 ## TabBar
 

@@ -1,8 +1,11 @@
+import type { ParseKeys } from 'i18next';
 import { YTNodes, type Innertube } from 'youtubei.js/react-native';
 
 import type { Genre } from '@/constants/categories';
+import type { AppLanguage } from '@/utils/appLanguage';
 import { isOpenChannel, OPEN_CHANNELS, type OpenChannel } from '@/constants/openChannels';
-import { YouTubeError, type Transcript, type VideoMetadata } from '@/types/youtube';
+import { i18n } from '@/i18n/i18n';
+import { YouTubeError, type Transcript, type VideoMetadata, type YouTubeErrorCode } from '@/types/youtube';
 import { cleanAudiobookTitle, findTitlePart, isFullRecording } from '@/utils/audiobookTitle';
 import { parseCaptions } from '@/utils/captionParser';
 import { interleaveUnique, isSuggestibleBook } from '@/utils/openBooks';
@@ -38,16 +41,30 @@ const throwIfAborted = (signal?: AbortSignal): void => {
   throw error;
 };
 
+/** Words added to a free-text search so YouTube answers with books read aloud in that language. */
+const AUDIOBOOK_WORDS: Record<Exclude<AppLanguage, 'en'>, string> = { fr: 'livre audio', ar: 'كتاب مسموع' };
+
+/** What the user reads for each kind of failure, as keys: the text is made when the error is, in the app language of that moment. */
+const ERROR_KEYS = {
+  'invalid-url': 'errors.youtubeInvalidUrl',
+  'not-found': 'errors.youtubeNotFound',
+  private: 'errors.youtubePrivate',
+  unavailable: 'errors.youtubeUnavailable',
+  'no-audio': 'errors.youtubeNoAudio',
+  'no-captions': 'errors.youtubeNoCaptions',
+  'rate-limited': 'errors.youtubeRateLimited',
+  network: 'errors.youtubeNetwork',
+  unknown: 'errors.youtubeUnknown',
+} as const satisfies Record<YouTubeErrorCode, ParseKeys>;
+
+const youtubeError = (code: YouTubeErrorCode): YouTubeError => new YouTubeError(code, i18n.t(ERROR_KEYS[code]));
+
 const toYouTubeError = (error: unknown): YouTubeError => {
   if (error instanceof YouTubeError) return error;
   const message = error instanceof Error ? error.message : '';
-  if (/network request failed|failed to fetch|network error/i.test(message)) {
-    return new YouTubeError('network', 'Could not reach YouTube. Check your connection.');
-  }
-  if (/video is unavailable/i.test(message)) {
-    return new YouTubeError('not-found', 'No video was found for this link, or it was removed.');
-  }
-  return new YouTubeError('unknown', message || 'YouTube answered in an unexpected way.');
+  if (/network request failed|failed to fetch|network error/i.test(message)) return youtubeError('network');
+  if (/video is unavailable/i.test(message)) return youtubeError('not-found');
+  return message ? new YouTubeError('unknown', message) : youtubeError('unknown');
 };
 
 /** Runs a request on the shared client and turns its failures into `YouTubeError`s. */
@@ -66,14 +83,10 @@ const call = async <T>(task: (youtube: Innertube) => Promise<T>, signal?: AbortS
 const assertPlayable = (info: BasicInfo): void => {
   const status = info.playability_status?.status;
   if (!status || status === 'OK') return;
-  const reason = info.playability_status?.reason;
-  if (status === 'ERROR') {
-    throw new YouTubeError('not-found', reason || 'No video was found for this link.');
-  }
-  if (status === 'LOGIN_REQUIRED') {
-    throw new YouTubeError('private', reason || 'This video is private or age restricted.');
-  }
-  throw new YouTubeError('unavailable', reason || 'This video cannot be played.');
+  // YouTube's own reason is left out: it comes in English whatever the app language.
+  if (status === 'ERROR') throw youtubeError('not-found');
+  if (status === 'LOGIN_REQUIRED') throw youtubeError('private');
+  throw youtubeError('unavailable');
 };
 
 /** A failed load is retried on the next search. */
@@ -89,8 +102,7 @@ const channelPage = (youtube: Innertube, channelId: string): Promise<Channel> =>
   return page;
 };
 
-const streamInfo = (youtube: Innertube, videoId: string): Promise<BasicInfo> =>
-  youtube.getBasicInfo(videoId, { client: STREAM_CLIENT });
+const streamInfo = (youtube: Innertube, videoId: string): Promise<BasicInfo> => youtube.getBasicInfo(videoId, { client: STREAM_CLIENT });
 
 /** Book title and author from the video title. The channel is the author only outside the public-domain channels. */
 const bookText = (rawTitle: string, channelName: string, channelId: string | null): Pick<VideoMetadata, 'title' | 'author'> => {
@@ -104,7 +116,7 @@ const toMetadata = (videoId: string, info: BasicInfo, web: BasicInfo | null): Vi
   const publishedAt = web?.basic_info.publish_date ?? null;
   return {
     videoId,
-    ...bookText(basic.title ?? 'Untitled', basic.author ?? 'Unknown channel', channelId),
+    ...bookText(basic.title ?? i18n.t('player.untitled'), basic.author ?? i18n.t('player.unknownChannel'), channelId),
     channelId,
     description: basic.short_description ?? '',
     // youtubei.js sorts thumbnails from the largest to the smallest.
@@ -118,7 +130,7 @@ const searchResultToMetadata = (video: YTNodes.Video, channel?: OpenChannel): Vi
   const channelId = video.author?.id || channel?.id || null;
   return {
     videoId: video.video_id,
-    ...bookText(video.title.toString() || 'Untitled', video.author?.name || channel?.name || 'Unknown channel', channelId),
+    ...bookText(video.title.toString() || i18n.t('player.untitled'), video.author?.name || channel?.name || i18n.t('player.unknownChannel'), channelId),
     channelId,
     description: video.description,
     thumbnailUrl: video.best_thumbnail?.url ?? null,
@@ -135,15 +147,9 @@ const searchResultToMetadata = (video: YTNodes.Video, channel?: OpenChannel): Vi
  */
 const pickAudioFormat = (formats: Format[]): Format | null => {
   const candidates = formats.filter(
-    (format) =>
-      format.has_audio &&
-      !format.has_video &&
-      format.mime_type.startsWith('audio/mp4') &&
-      !format.is_drc &&
-      (format.content_length ?? 0) > 0,
+    (format) => format.has_audio && !format.has_video && format.mime_type.startsWith('audio/mp4') && !format.is_drc && (format.content_length ?? 0) > 0,
   );
-  const isMainTrack = (format: Format): boolean =>
-    format.audio_track ? format.audio_track.audio_is_default : format.is_original !== false;
+  const isMainTrack = (format: Format): boolean => (format.audio_track ? format.audio_track.audio_is_default : format.is_original !== false);
   const main = candidates.filter(isMainTrack);
   const pool = main.length > 0 ? main : candidates;
   return pool.sort((a, b) => b.bitrate - a.bitrate)[0] ?? null;
@@ -235,7 +241,7 @@ export const youtubeService = {
       const book = results.find((video) => isFullRecording(video.title) && !found.some((other) => other.videoId === video.videoId));
       if (book) found.push(book);
     }
-    if (found.length === 0) throw new YouTubeError('not-found', 'No book was found. Check your connection and try again.');
+    if (found.length === 0) throw new YouTubeError('not-found', i18n.t('errors.noBookFound'));
     return found;
   },
 
@@ -252,7 +258,7 @@ export const youtubeService = {
       const book = results.find((video) => !found.some((other) => other.videoId === video.videoId));
       if (book) found.push(book);
     }
-    if (found.length === 0) throw new YouTubeError('not-found', 'No book was found. Check your connection and try again.');
+    if (found.length === 0) throw new YouTubeError('not-found', i18n.t('errors.noBookFound'));
     return found;
   },
 
@@ -263,7 +269,19 @@ export const youtubeService = {
   searchGenre(genre: Genre, signal?: AbortSignal): Promise<VideoMetadata[]> {
     if (genre.famousTitles) return youtubeService.searchFamousBooks(genre.famousTitles, signal);
     if (genre.openTitles) return youtubeService.searchOpenTitles(genre.openTitles, signal);
-    return youtubeService.searchOpenBooks(genre.query, signal);
+    return youtubeService.searchOpenBooks(genre.query ?? genre.key, signal);
+  },
+
+  /**
+   * A free-text search for books read in the app language. English searches
+   * the public-domain channels, which only read in English. French and Arabic
+   * search all of YouTube with the words for "audiobook" added, and skip
+   * summaries and reviews.
+   */
+  async searchBooks(query: string, language: AppLanguage, signal?: AbortSignal): Promise<VideoMetadata[]> {
+    if (language === 'en') return youtubeService.searchOpenBooks(query, signal);
+    const results = await youtubeService.search(`${query} ${AUDIOBOOK_WORDS[language]}`, signal);
+    return results.filter((video) => isFullRecording(video.title));
   },
 
   /** The best AAC audio stream of a video, with a URL ready to download. */
@@ -272,11 +290,9 @@ export const youtubeService = {
       const info = await streamInfo(youtube, videoId);
       assertPlayable(info);
       const format = pickAudioFormat(info.streaming_data?.adaptive_formats ?? []);
-      if (!format?.content_length) {
-        throw new YouTubeError('no-audio', 'YouTube did not offer a downloadable audio stream for this video.');
-      }
+      if (!format?.content_length) throw youtubeError('no-audio');
       const url = await format.decipher(youtube.session.player);
-      if (!url) throw new YouTubeError('no-audio', 'The audio stream address could not be decoded.');
+      if (!url) throw youtubeError('no-audio');
       return { url, sizeBytes: format.content_length, mimeType: format.mime_type, bitrate: format.bitrate };
     }, signal);
   },
@@ -287,20 +303,12 @@ export const youtubeService = {
       const info = await streamInfo(youtube, videoId);
       assertPlayable(info);
       const track = pickCaptionTrack(info.captions?.caption_tracks ?? []);
-      if (!track) {
-        throw new YouTubeError('no-captions', 'This video has no captions, so there is no text to extract.');
-      }
+      if (!track) throw youtubeError('no-captions');
       const response = await fetch(`${track.base_url}&fmt=json3`, { signal });
-      if (response.status === 429) {
-        throw new YouTubeError('rate-limited', 'YouTube is limiting caption requests. Try again in a few minutes.');
-      }
-      if (!response.ok) {
-        throw new YouTubeError('unknown', `YouTube answered with ${response.status} for the captions.`);
-      }
+      if (response.status === 429) throw youtubeError('rate-limited');
+      if (!response.ok) throw new YouTubeError('unknown', i18n.t('errors.youtubeCaptionsStatus', { status: response.status }));
       const segments = parseCaptions(await response.text());
-      if (segments.length === 0) {
-        throw new YouTubeError('no-captions', 'The captions of this video came back empty.');
-      }
+      if (segments.length === 0) throw youtubeError('no-captions');
       return {
         videoId,
         languageCode: track.language_code,

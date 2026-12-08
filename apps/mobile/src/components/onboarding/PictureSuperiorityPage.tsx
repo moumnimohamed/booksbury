@@ -1,4 +1,5 @@
 import BrainIcon from 'lucide-react-native/icons/brain';
+import { useTranslation } from 'react-i18next';
 import { Image, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle } from 'react-native-reanimated';
 
@@ -35,7 +36,10 @@ const SCENE_MS = 2200;
  * with its picture, and Dunkey's brain badge lights up "Remembered".
  */
 export const PictureSuperiorityPage = ({ isActive, index, progress }: OnboardingPageProps) => {
+  const { t } = useTranslation();
   const { width } = useWindowDimensions();
+  // A word in the language being learned, shown alone and then with its picture.
+  const sampleWord = t('onboarding.memorySampleWord');
   const scene = useSceneProgress(isActive, SCENE_MS);
   const side = Math.min(MAX_CARD, Math.round(width * CARD_SHARE));
 
@@ -56,27 +60,27 @@ export const PictureSuperiorityPage = ({ isActive, index, progress }: Onboarding
       isActive={isActive}
       index={index}
       progress={progress}
-      title="Picture Superiority Effect"
-      subtitle="Your brain remembers pictures far better than words alone. Every Dunkey card pairs a word with a picture."
+      title={t('onboarding.memoryTitle')}
+      subtitle={t('onboarding.memorySubtitle')}
       picture={
         <View>
           <Card p={0} style={{ width: side, height: side }}>
             <Animated.View style={[styles.face, wordOnlyStyle]}>
-              <Text variant="cardTerm">Apple</Text>
+              <Text variant="cardTerm">{sampleWord}</Text>
               <Text variant="caption" color="inkSubtle">
-                A word alone
+                {t('onboarding.memoryWordAlone')}
               </Text>
             </Animated.View>
             <Animated.View style={[styles.face, withPictureStyle]}>
               <Image source={APPLE} style={styles.photo} resizeMode="cover" accessibilityIgnoresInvertColors />
-              <Text variant="headline">Apple</Text>
+              <Text variant="headline">{sampleWord}</Text>
             </Animated.View>
           </Card>
           <Animated.View style={[styles.badge, badgeStyle]}>
             <Box row align="center" gap={1} px={3} py={2} bg="sun400" radius="pill">
               <Icon as={BrainIcon} size={18} color="onSun" />
               <Text variant="label" color="onSun">
-                Remembered
+                {t('onboarding.memoryRemembered')}
               </Text>
             </Box>
           </Animated.View>

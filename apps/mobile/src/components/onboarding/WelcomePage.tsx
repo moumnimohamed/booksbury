@@ -1,44 +1,41 @@
+import { useTranslation } from 'react-i18next';
 import { useWindowDimensions } from 'react-native';
-import Animated, { interpolate, useAnimatedStyle, ZoomIn } from 'react-native-reanimated';
+import Animated, { ZoomIn } from 'react-native-reanimated';
 
-import { Dunkey } from '@/components/mascot/Dunkey';
+import { DonkeySprite } from '@/components/mascot/DonkeySprite';
 import { useLearnerName } from '@/hooks/useLearnerName';
-import { useSceneProgress } from '@/hooks/useSceneProgress';
 
 import { IntroPageLayout, type OnboardingPageProps } from './IntroPageLayout';
 
-/** Dunkey's head takes this part of the screen width, like a big mascot welcome. */
-const HEAD_SHARE = 0.55;
-const MAX_HEAD = 260;
-/** One bob of the head after it springs in, up and back down, then still. */
-const BOB_MS = 2400;
-const BOB_HEIGHT = 10;
-const TILT_DEG = 4;
+/** The donkey's frame: 280 px, or less on a narrow phone. He fills about three quarters of it. */
+const DONKEY_SIZE = 280;
+const DONKEY_SHARE = 0.7;
 
-/** The first page: Dunkey's big head springs in and bobs once, and he says hello. */
+/**
+ * The first page: Dunkey springs in and says hello. He is alive here: he
+ * turns his head to the side the phone leans to, and blinks.
+ */
 export const WelcomePage = ({ isActive, index, progress }: OnboardingPageProps) => {
+  const { t } = useTranslation();
   const { width } = useWindowDimensions();
   const learnerName = useLearnerName();
-  const scene = useSceneProgress(isActive, BOB_MS, 0);
-  const headSize = Math.min(MAX_HEAD, Math.round(width * HEAD_SHARE));
-
-  const bobStyle = useAnimatedStyle(() => {
-    const wave = Math.sin(scene.get() * Math.PI * 2);
-    return {
-      transform: [{ translateY: interpolate(wave, [-1, 1], [BOB_HEIGHT, -BOB_HEIGHT]) }, { rotate: `${wave * TILT_DEG}deg` }],
-    };
-  });
+  const donkeySize = Math.min(DONKEY_SIZE, Math.round(width * DONKEY_SHARE));
 
   return (
     <IntroPageLayout
       isActive={isActive}
       index={index}
       progress={progress}
-      title={learnerName ? `Salam ${learnerName}! I'm Dunkey` : "Salam! I'm Dunkey"}
-      subtitle="Learning for lazy people. Listen to books, catch words, and let me do the rest."
+      title={learnerName ? t('onboarding.welcomeTitleNamed', { name: learnerName }) : t('onboarding.welcomeTitle')}
+      subtitle={t('onboarding.welcomeSubtitle')}
       picture={
-        <Animated.View key={isActive ? 'in' : 'out'} entering={isActive ? ZoomIn.springify() : undefined} style={bobStyle}>
-          <Dunkey mood="cheer" size={headSize} />
+        <Animated.View
+          key={isActive ? 'in' : 'out'}
+          entering={isActive ? ZoomIn.springify() : undefined}
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel={t('mascot.moodCheer')}>
+          <DonkeySprite size={donkeySize} />
         </Animated.View>
       }
     />

@@ -1,17 +1,12 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 
+import { i18n } from '@/i18n/i18n';
 import type { Audiobook, BookCover } from '@/types/audiobook';
 import { useImageAttemptStore } from '@/store/imageAttemptStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { ChainError, orderByIds, runChain, type ChainFailure } from '@/utils/imageProviderChain';
-import {
-  BOOK_NEGATIVE_PROMPT,
-  IMAGE_SIZES,
-  NEGATIVE_PROMPT,
-  buildBookCoverPrompt,
-  buildPassagePrompt,
-} from '@/utils/coverPrompt';
+import { BOOK_NEGATIVE_PROMPT, IMAGE_SIZES, NEGATIVE_PROMPT, buildBookCoverPrompt, buildPassagePrompt } from '@/utils/coverPrompt';
 
 import { toDataUri } from './http';
 import { CONNECTED_AI_PROVIDERS } from './connectedAis';
@@ -71,14 +66,14 @@ export type PaintResult = { cover: BookCover; skipped: ChainFailure[] };
 
 /** Turns the failure of the whole chain into one message the user can act on. */
 const toCoverError = (error: unknown): CoverError => {
-  if (!(error instanceof ChainError)) return new CoverError('The image could not be generated. Try again later.');
-  if (error.failures.length === 0) return new CoverError('No AI can paint right now. Connect one in Profile > Connect an AI.');
-  if (error.isOffline) return new CoverError('The image could not be generated. Check your connection and try again.', null, error.failures);
+  if (!(error instanceof ChainError)) return new CoverError(i18n.t('ai.errors.notGenerated'));
+  if (error.failures.length === 0) return new CoverError(i18n.t('ai.errors.noAiAvailable'));
+  if (error.isOffline) return new CoverError(i18n.t('ai.errors.offline'), null, error.failures);
   const seconds = error.retryAfterSec;
   if (seconds !== null) {
-    return new CoverError(`The image services are busy. Try again in ${seconds} seconds.`, seconds, error.failures);
+    return new CoverError(i18n.t('ai.errors.servicesBusy', { count: seconds }), seconds, error.failures);
   }
-  return new CoverError('No image service could paint an image right now. Try again later.', null, error.failures);
+  return new CoverError(i18n.t('ai.errors.noServiceNow'), null, error.failures);
 };
 
 type PaintingSettings = { imageProviderOrder: readonly string[]; connectedAiIds: readonly string[]; isSafe: boolean };
@@ -111,8 +106,7 @@ export const withRetry = async <T>(request: () => Promise<T>): Promise<T> => {
 export const paintingOrderFor = ({ imageProviderOrder, connectedAiIds, isSafe }: PaintingSettings): ImageProvider[] =>
   orderByIds(IMAGE_PROVIDERS, imageProviderOrder).filter(
     (service) =>
-      (CONNECTED_AI_IDS.has(service.id) ? connectedAiIds.includes(service.id) : (service.isAvailable?.() ?? true)) &&
-      (!isSafe || service.hasSafeFilter),
+      (CONNECTED_AI_IDS.has(service.id) ? connectedAiIds.includes(service.id) : (service.isAvailable?.() ?? true)) && (!isSafe || service.hasSafeFilter),
   );
 
 /** `paintingOrderFor` with the current settings, for code outside React. Components pass the settings they subscribe to. */
@@ -136,14 +130,15 @@ const paint = async (request: PaintRequest, baseName: string, seed: number): Pro
       0,
       (provider) => provider.generate({ ...request, seed }),
       (error) => ({
-        message: error instanceof Error ? error.message : 'Unknown error',
+        message: error instanceof Error ? error.message : i18n.t('ai.errors.unknown'),
         retryAfterSec: error instanceof ProviderError ? error.retryAfterSec : null,
         isOffline: error instanceof ProviderError && error.isOffline,
         aiAnswer: error instanceof ProviderError ? error.aiAnswer : null,
       }),
     );
   } catch (error) {
-    if (error instanceof ChainError) error.failures.forEach((failure) => record(failure.providerId, { isPainted: false, message: failure.message, at: Date.now() }));
+    if (error instanceof ChainError)
+      error.failures.forEach((failure) => record(failure.providerId, { isPainted: false, message: failure.message, at: Date.now() }));
     throw toCoverError(error);
   }
 
@@ -162,7 +157,7 @@ const paint = async (request: PaintRequest, baseName: string, seed: number): Pro
     if (!file.exists) file.create();
     await file.write(image.bytes);
   } catch {
-    throw new CoverError('The image could not be saved on this device.');
+    throw new CoverError(i18n.t('ai.errors.imageNotSaved'));
   }
   return { cover: { url: image.url, fileName, seed, provider: provider.name }, skipped: failures };
 };
@@ -170,11 +165,7 @@ const paint = async (request: PaintRequest, baseName: string, seed: number): Pro
 export const coverService = {
   /** Paints a scene for a passage of text, like a flashcard. `key` names the stored file. */
   illustrate(text: string, key: string, isSafe = false, seed = newSeed()): Promise<PaintResult> {
-    return paint(
-      { prompt: buildPassagePrompt(text), negativePrompt: NEGATIVE_PROMPT, size: IMAGE_SIZES.card, isSafe },
-      `${key}_${seed}`,
-      seed,
-    );
+    return paint({ prompt: buildPassagePrompt(text), negativePrompt: NEGATIVE_PROMPT, size: IMAGE_SIZES.card, isSafe }, `${key}_${seed}`, seed);
   },
 
   /** Paints a tall cover for a book from its title and author, with the title written on it. */
@@ -199,7 +190,7 @@ export const coverService = {
     try {
       new File(uri).copy(new File(coversDirectory(), fileName));
     } catch {
-      throw new CoverError('The photo could not be saved on this device.');
+      throw new CoverError(i18n.t('ai.errors.photoNotSaved'));
     }
     return { url: uri, fileName, seed: 0 };
   },

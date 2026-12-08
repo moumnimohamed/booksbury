@@ -2,6 +2,7 @@ import type { RemoteDailyStats } from '@booksbury/shared';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
+import { i18n } from '@/i18n/i18n';
 import { fetchDailyStats } from '@/services/appwrite/learningSync';
 import { useAuthStore } from '@/store/authStore';
 import { errorMessage } from '@/utils/errors';
@@ -32,7 +33,7 @@ export const useDailyStats = (fromDay: string): DailyStatsState => {
           setStatsError(null);
         })
         .catch((error: unknown) => {
-          if (isActive) setStatsError(errorMessage(error, 'The stats could not be read.'));
+          if (isActive) setStatsError(errorMessage(error, i18n.t('stats.loadError')));
         });
       return () => {
         isActive = false;

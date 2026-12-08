@@ -6,6 +6,7 @@ import Search from 'lucide-react-native/icons/search';
 import SearchX from 'lucide-react-native/icons/search-x';
 import X from 'lucide-react-native/icons/x';
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { BookListItem } from '@/components/audiobook/BookListItem';
@@ -20,7 +21,7 @@ import { Spinner } from '@/components/ui/Spinner';
 import { Tap } from '@/components/ui/Tap';
 import { Text } from '@/components/ui/Text';
 import { TextField } from '@/components/ui/TextField';
-import { GENRES, genreByKey } from '@/constants/categories';
+import { genreLabelKey, genresFor } from '@/constants/categories';
 import { useAddVideo } from '@/hooks/useAddVideo';
 import { useAsyncTask } from '@/hooks/useAsyncTask';
 import { useBottomSpace } from '@/hooks/useBottomSpace';
@@ -30,6 +31,7 @@ import { useBooks } from '@/hooks/useLibrary';
 import { coverService } from '@/services/cover/coverService';
 import { youtubeService } from '@/services/youtube/youtubeService';
 import { useProgressStore } from '@/store/progressStore';
+import { useSettingsStore } from '@/store/settingsStore';
 import { space } from '@/theme/tokens';
 import type { VideoMetadata } from '@/types/youtube';
 import { bookMeta, matchesBook } from '@/utils/bookFormat';
@@ -50,7 +52,6 @@ const styles = StyleSheet.create({
 
 const MIN_REMOTE_QUERY = 3;
 const DEBOUNCE_MS = 500;
-const GENRE_KEYS = GENRES.map((genre) => genre.key);
 const CLEAR_BUTTON_SIZE = 32;
 
 type SearchNoticeProps = { icon: LucideIcon; title: string; body?: string | null; isFailed?: boolean };
@@ -83,25 +84,20 @@ const VideoGrid = ({ videos }: { videos: VideoMetadata[] }) => {
     <View onLayout={(event) => setGridWidth(event.nativeEvent.layout.width)} style={styles.grid}>
       {cardWidth > 0 &&
         videos.map((video) => (
-          <SuggestionCard
-            key={video.videoId}
-            video={video}
-            width={cardWidth}
-            onPress={() => void addVideo(video)}
-            loading={addingId === video.videoId}
-          />
+          <SuggestionCard key={video.videoId} video={video} width={cardWidth} onPress={() => void addVideo(video)} loading={addingId === video.videoId} />
         ))}
     </View>
   );
 };
 
 const GenreResults = ({ genreKey }: { genreKey: string }) => {
+  const { t } = useTranslation();
   const { state, retry } = useGenreVideos(genreKey);
   if (state.status === 'error') {
     return (
       <Box align="center">
-        <SearchNotice icon={X} title="Could not load books" body={state.error} isFailed />
-        <Button label="Try again" onPress={retry} />
+        <SearchNotice icon={X} title={t('search.genreFailedTitle')} body={state.error} isFailed />
+        <Button label={t('common.tryAgain')} onPress={retry} />
       </Box>
     );
   }
@@ -112,7 +108,7 @@ const GenreResults = ({ genreKey }: { genreKey: string }) => {
       </Box>
     );
   }
-  if (state.data.length === 0) return <SearchNotice icon={SearchX} title="Nothing found" />;
+  if (state.data.length === 0) return <SearchNotice icon={SearchX} title={t('search.genreEmptyTitle')} />;
   return <VideoGrid videos={state.data} />;
 };
 
@@ -121,6 +117,7 @@ const GenreResults = ({ genreKey }: { genreKey: string }) => {
  * channels, or paste a YouTube link to import any video.
  */
 export const SearchScreen = () => {
+  const { t } = useTranslation();
   const router = useRouter();
   const params = useLocalSearchParams<{ genre?: string }>();
   const bottomSpace = useBottomSpace();
@@ -128,14 +125,18 @@ export const SearchScreen = () => {
   const progress = useProgressStore((state) => state.progress);
   const { state, run, reset } = useAsyncTask<VideoMetadata[]>();
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedGenre, setSelectedGenre] = useState(params.genre && genreByKey(params.genre) ? params.genre : GENRE_KEYS[0]);
+  const language = useSettingsStore((state) => state.language);
+  const genreKeys = genresFor(language).map((genre) => genre.key);
+  const [pickedGenre, setPickedGenre] = useState(params.genre);
+  // A genre picked before a change of language, or one this language does not have, falls back to the first shelf.
+  const selectedGenre = pickedGenre && genreKeys.includes(pickedGenre) ? pickedGenre : genreKeys[0];
   const debouncedQuery = useDebouncedValue(searchQuery.trim(), DEBOUNCE_MS);
 
   // "See all" on Home opens this tab with a genre. Adjusted during render, as React recommends.
   const [genreParam, setGenreParam] = useState(params.genre);
   if (params.genre !== genreParam) {
     setGenreParam(params.genre);
-    if (params.genre && genreByKey(params.genre)) setSelectedGenre(params.genre);
+    if (params.genre) setPickedGenre(params.genre);
   }
 
   const needle = searchQuery.trim().toLowerCase();
@@ -148,19 +149,19 @@ export const SearchScreen = () => {
       reset();
       return;
     }
-    void run((signal) => youtubeService.searchOpenBooks(debouncedQuery, signal));
-  }, [debouncedQuery, run, reset]);
+    void run((signal) => youtubeService.searchBooks(debouncedQuery, language, signal));
+  }, [debouncedQuery, language, run, reset]);
 
   const remoteResults = state.status === 'success' || state.status === 'loading' ? (state.data ?? []) : [];
 
   /** YouTube results under the library matches, or why there are none yet. */
   const renderRemoteResults = () => {
-    if (state.status === 'error') return <SearchNotice icon={X} title="Search failed" body={state.error} isFailed />;
+    if (state.status === 'error') return <SearchNotice icon={X} title={t('search.failedTitle')} body={state.error} isFailed />;
     if (remoteResults.length > 0) {
       return (
         <Box gap={4}>
           <Text variant="headline" accessibilityRole="header">
-            Free audiobooks
+            {t('search.freeAudiobooks')}
           </Text>
           <VideoGrid videos={remoteResults} />
         </Box>
@@ -175,7 +176,9 @@ export const SearchScreen = () => {
         </Box>
       );
     }
-    if (localResults.length === 0) return <SearchNotice icon={SearchX} title="No results" body={`Nothing matches "${searchQuery.trim()}".`} />;
+    if (localResults.length === 0) {
+      return <SearchNotice icon={SearchX} title={t('search.noResultsTitle')} body={t('search.noResultsBody', { query: searchQuery.trim() })} />;
+    }
     return null;
   };
 
@@ -183,21 +186,21 @@ export const SearchScreen = () => {
     <Screen safeBottom={false}>
       <Box gap={4} px={4} pt={2} pb={3}>
         <Text variant="title" accessibilityRole="header">
-          Search
+          {t('search.title')}
         </Text>
         <TextField
           pill
           icon={Search}
           value={searchQuery}
           onChangeText={setSearchQuery}
-          placeholder="Books, authors or a YouTube link"
-          accessibilityLabel="Search"
+          placeholder={t('search.placeholder')}
+          accessibilityLabel={t('search.title')}
           autoCapitalize="none"
           autoCorrect={false}
           returnKeyType="search"
           trailing={
             isSearching ? (
-              <IconButton icon={X} variant="plain" size={CLEAR_BUTTON_SIZE} onPress={() => setSearchQuery('')} accessibilityLabel="Clear search" />
+              <IconButton icon={X} variant="plain" size={CLEAR_BUTTON_SIZE} onPress={() => setSearchQuery('')} accessibilityLabel={t('search.clear')} />
             ) : undefined
           }
         />
@@ -211,8 +214,8 @@ export const SearchScreen = () => {
           <>
             <Tap
               onPress={() => router.push('/import')}
-              accessibilityLabel="Paste a YouTube link"
-              accessibilityHint="We turn it into a book with a transcript"
+              accessibilityLabel={t('search.pasteLinkTitle')}
+              accessibilityHint={t('search.pasteLinkHint')}
               row
               align="center"
               gap={3}
@@ -226,16 +229,16 @@ export const SearchScreen = () => {
                 <Icon as={MonitorPlay} size={22} />
               </Box>
               <View style={styles.texts}>
-                <Text variant="label">Paste a YouTube link</Text>
+                <Text variant="label">{t('search.pasteLinkTitle')}</Text>
                 <Text variant="caption" color="inkMuted">
-                  We turn it into a book with a transcript
+                  {t('search.pasteLinkHint')}
                 </Text>
               </View>
               <Icon as={ChevronRight} size={20} color="inkSubtle" />
             </Tap>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll} contentContainerStyle={styles.chips}>
-              {GENRE_KEYS.map((key) => (
-                <Chip key={key} label={genreByKey(key)?.label ?? key} active={key === selectedGenre} onPress={() => setSelectedGenre(key)} />
+              {genreKeys.map((key) => (
+                <Chip key={key} label={t(genreLabelKey(key))} active={key === selectedGenre} onPress={() => setPickedGenre(key)} />
               ))}
             </ScrollView>
             <GenreResults genreKey={selectedGenre} />
@@ -246,7 +249,7 @@ export const SearchScreen = () => {
           <Button
             variant="primary"
             icon={MonitorPlay}
-            label="Import this video"
+            label={t('search.importVideo')}
             full
             onPress={() => router.push({ pathname: '/import', params: { url: searchQuery.trim() } })}
           />
@@ -255,7 +258,7 @@ export const SearchScreen = () => {
         {localResults.length > 0 && (
           <Box gap={3}>
             <Text variant="headline" accessibilityRole="header">
-              In your library
+              {t('search.inLibrary')}
             </Text>
             {localResults.map((book) => (
               <BookListItem
@@ -264,7 +267,7 @@ export const SearchScreen = () => {
                 author={book.author}
                 coverUri={coverService.resolveUri(book)}
                 coverFill={coverService.isThumbnail(book) ? 'blur' : 'crop'}
-                meta={bookMeta(book, progress[book.id])}
+                meta={bookMeta(book, t, progress[book.id])}
                 positionSec={progress[book.id]?.positionSec}
                 durationSec={progress[book.id]?.durationSec}
                 onPress={() => router.navigate({ pathname: '/book/[id]', params: { id: book.id } })}

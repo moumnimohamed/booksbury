@@ -1,0 +1,15 @@
+export const search = {
+  title: 'Search',
+  placeholder: 'Books, authors or a YouTube link',
+  clear: 'Clear search',
+  pasteLinkTitle: 'Paste a YouTube link',
+  pasteLinkHint: 'We turn it into a book with a transcript',
+  importVideo: 'Import this video',
+  inLibrary: 'In your library',
+  freeAudiobooks: 'Free audiobooks',
+  failedTitle: 'Search failed',
+  noResultsTitle: 'No results',
+  noResultsBody: 'Nothing matches "{{query}}".',
+  genreFailedTitle: 'Could not load books',
+  genreEmptyTitle: 'Nothing found',
+};

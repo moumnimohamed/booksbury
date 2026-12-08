@@ -3,10 +3,10 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { toast } from 'sonner-native';
 
-import { storageKey } from '@/services/storage/keyValueStore';
 import { currentLearnerName } from '@/hooks/useLearnerName';
+import { i18n } from '@/i18n/i18n';
+import { storageKey } from '@/services/storage/keyValueStore';
 import { XP, dayKey, levelFor, recordActivity, type RewardKind, type Streak } from '@/utils/rewards';
-import { cheer } from '@/utils/learnerName';
 
 /** Finished chapters remembered so each one pays once. Old ones drop off the end. */
 const MAX_REWARDED_CHAPTERS = 500;
@@ -39,7 +39,12 @@ export const useRewardStore = create<RewardState & RewardActions>()(
         set({ totalXp: nextXp, ...recordActivity({ streakDays, lastActiveDay }, dayKey(Date.now())) });
 
         const reached = levelFor(nextXp);
-        if (reached.level > levelFor(totalXp).level) toast.success(`Level ${reached.level}: ${reached.title}`, { description: cheer('Mzyan', currentLearnerName()) });
+        if (reached.level > levelFor(totalXp).level) {
+          const name = currentLearnerName();
+          toast.success(i18n.t('rewards.levelUpTitle', { level: reached.level, title: i18n.t(reached.titleKey) }), {
+            description: name ? i18n.t('rewards.levelUpCheerNamed', { name }) : i18n.t('rewards.levelUpCheer'),
+          });
+        }
         return XP[kind];
       },
 
@@ -49,7 +54,7 @@ export const useRewardStore = create<RewardState & RewardActions>()(
         if (rewardedChapters.includes(key)) return;
         set({ rewardedChapters: [key, ...rewardedChapters].slice(0, MAX_REWARDED_CHAPTERS) });
         const earned = get().award('chapterFinished');
-        toast.success('Chapter finished', { description: `+${earned} XP` });
+        toast.success(i18n.t('rewards.chapterFinished'), { description: i18n.t('rewards.xpGained', { amount: earned }) });
       },
 
       clear: () => set(initialState),

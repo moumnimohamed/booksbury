@@ -1,4 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { Box } from '@/components/ui/Box';
@@ -17,21 +18,22 @@ const styles = StyleSheet.create({
 
 /** The description of the book and a few facts about it. */
 export const AboutScreen = () => {
+  const { t, i18n } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const book = useBook(id);
   const progress = useBookProgress(id);
   if (!book) return null;
 
   const facts = [
-    { label: 'Length', value: book.durationSec > 0 ? formatDuration(book.durationSec) : 'Unknown' },
-    { label: 'Chapters', value: chapterCountLabel(book) },
-    { label: 'Listened', value: `${progressPercent(progress)}%` },
-    { label: 'Published', value: formatDate(book.publishedAt) },
-    { label: 'Added', value: formatDate(book.addedAt) },
+    { label: t('book.factLength'), value: book.durationSec > 0 ? formatDuration(book.durationSec) : t('book.unknownLength') },
+    { label: t('book.chaptersTitle'), value: chapterCountLabel(book, t) },
+    { label: t('book.factListened'), value: t('ui.percent', { value: progressPercent(progress) }) },
+    { label: t('book.factPublished'), value: formatDate(book.publishedAt, t, i18n.language) },
+    { label: t('book.factAdded'), value: formatDate(book.addedAt, t, i18n.language) },
   ];
 
   return (
-    <Screen header={<ScreenHeader title="About" leading="back" />}>
+    <Screen header={<ScreenHeader title={t('book.aboutTitle')} leading="back" />}>
       <ScrollView contentContainerStyle={styles.content}>
         <Box gap={1}>
           <Text variant="title">{book.title}</Text>

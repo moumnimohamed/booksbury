@@ -4,6 +4,7 @@ import MonitorPlay from 'lucide-react-native/icons/monitor-play';
 import Music from 'lucide-react-native/icons/music';
 import X from 'lucide-react-native/icons/x';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet } from 'react-native';
 
 import { OptionRows, type OptionRow } from '@/components/audiobook/OptionRows';
@@ -30,6 +31,7 @@ const styles = StyleSheet.create({
 
 /** Where the audio of a book comes from: a YouTube download, a file or a direct link. */
 export const AudioScreen = () => {
+  const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const book = useBook(id);
   const setAudioSource = useLibraryStore((state) => state.setAudioSource);
@@ -58,7 +60,7 @@ export const AudioScreen = () => {
       const source = await audioSourceService.pickFile(book.id);
       if (source) await attach(source);
     } catch (caught) {
-      setAudioError(errorMessage(caught, 'The audio could not be attached.'));
+      setAudioError(errorMessage(caught, t('book.audioAttachFailed')));
     } finally {
       setIsOpeningFile(false);
     }
@@ -69,7 +71,7 @@ export const AudioScreen = () => {
     try {
       await attach(audioSourceService.fromUrl(audioLink));
     } catch (caught) {
-      setAudioError(errorMessage(caught, 'The audio could not be attached.'));
+      setAudioError(errorMessage(caught, t('book.audioAttachFailed')));
     }
   };
 
@@ -82,34 +84,36 @@ export const AudioScreen = () => {
   if (supportsLocalFiles && book.videoId && !download) {
     actions.push({
       icon: MonitorPlay,
-      title: book.audioSource ? 'Download again from YouTube' : 'Download from YouTube',
+      title: book.audioSource ? t('book.downloadAgainFromYouTube') : t('book.downloadFromYouTube'),
       onPress: () => void startDownload(book.id),
     });
   }
   if (supportsLocalFiles) {
     actions.push({
       icon: Music,
-      title: isOpeningFile ? 'Opening…' : 'Choose a file',
+      title: isOpeningFile ? t('book.openingFile') : t('book.chooseFile'),
       disabled: isOpeningFile || !!download,
       onPress: () => void chooseFile(),
     });
   }
-  if (book.audioSource) actions.push({ icon: X, title: 'Remove audio', onPress: () => void attach(null) });
+  if (book.audioSource) actions.push({ icon: X, title: t('book.removeAudio'), onPress: () => void attach(null) });
 
   return (
-    <Screen header={<ScreenHeader title="Audio source" leading="back" />}>
+    <Screen header={<ScreenHeader title={t('book.audioTitle')} leading="back" />}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <Text variant="headline" align="center">
-          {book.audioSource ? audioSourceService.describe(book.audioSource) : 'No audio yet'}
+          {book.audioSource ? audioSourceService.describe(book.audioSource) : t('book.noAudioYet')}
         </Text>
 
         {!!download && (
           <Box gap={2}>
-            <ProgressBar value={download.totalBytes > 0 ? download.receivedBytes / download.totalBytes : 0} accessibilityLabel="Audio download" />
+            <ProgressBar value={download.totalBytes > 0 ? download.receivedBytes / download.totalBytes : 0} accessibilityLabel={t('book.audioDownload')} />
             <Text variant="label" color="inkMuted" align="center">
-              {download.totalBytes > 0 ? `${formatMegabytes(download.receivedBytes)} of ${formatMegabytes(download.totalBytes)}` : 'Finding the audio'}
+              {download.totalBytes > 0
+                ? t('book.downloadProgress', { received: formatMegabytes(download.receivedBytes), total: formatMegabytes(download.totalBytes) })
+                : t('book.findingAudio')}
             </Text>
-            <Button variant="ghost" label="Cancel download" onPress={() => cancelDownload(book.id)} />
+            <Button variant="ghost" label={t('book.cancelDownload')} onPress={() => cancelDownload(book.id)} />
           </Box>
         )}
 
@@ -127,18 +131,18 @@ export const AudioScreen = () => {
             icon={Link}
             value={audioLink}
             onChangeText={handleChangeLink}
-            placeholder="Direct audio link (.mp3, .m4a)"
-            accessibilityLabel="Direct audio link"
+            placeholder={t('book.audioLinkPlaceholder')}
+            accessibilityLabel={t('book.audioLinkLabel')}
             errorText={audioError}
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="url"
           />
-          <Button variant="neutral" label="Use this link" disabled={audioLink.trim().length === 0} onPress={() => void handleApplyLink()} />
+          <Button variant="neutral" label={t('book.useThisLink')} disabled={audioLink.trim().length === 0} onPress={() => void handleApplyLink()} />
         </Box>
 
         <Text variant="caption" color="inkSubtle" align="center">
-          Only download what you have the right to keep.
+          {t('book.downloadRights')}
         </Text>
       </ScrollView>
     </Screen>

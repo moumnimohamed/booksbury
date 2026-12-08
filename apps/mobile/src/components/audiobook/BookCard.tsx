@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 
 import { ProgressBar } from '@/components/ui/ProgressBar';
@@ -43,7 +44,20 @@ type BookCardProps = {
 };
 
 /** Tall cover with the title under it, then the author or the listening progress. */
-export const BookCard = ({ title, author, coverUri, coverFill, hasTitleCover = false, onPress, progress = 0, progressLabel, width, loading = false, coverAccessory }: BookCardProps) => {
+export const BookCard = ({
+  title,
+  author,
+  coverUri,
+  coverFill,
+  hasTitleCover = false,
+  onPress,
+  progress = 0,
+  progressLabel,
+  width,
+  loading = false,
+  coverAccessory,
+}: BookCardProps) => {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const cardWidth = width ?? layout.bookCardWidth;
 
@@ -77,7 +91,7 @@ export const BookCard = ({ title, author, coverUri, coverFill, hasTitleCover = f
             {author}
           </Text>
         )}
-        {progress > 0 && <ProgressBar value={progress} accessibilityLabel="Listening progress" style={styles.progress} />}
+        {progress > 0 && <ProgressBar value={progress} accessibilityLabel={t('book.listeningProgress')} style={styles.progress} />}
         {!!progressLabel && (
           <Text variant="caption" color="inkSubtle" numberOfLines={1}>
             {progressLabel}

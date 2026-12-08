@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 
+import { i18n } from '@/i18n/i18n';
 import { audioSourceService, type DownloadProgress } from '@/services/audio/audioSourceService';
 import { playerService } from '@/services/audio/playerService';
 import type { AudioSource } from '@/types/audiobook';
@@ -83,7 +84,7 @@ export const useAudioDownloadStore = create<AudioDownloadState & AudioDownloadAc
       }
     } catch (error) {
       if (controller.signal.aborted) return;
-      const message = error instanceof Error ? error.message : 'The audio could not be downloaded.';
+      const message = error instanceof Error ? error.message : i18n.t('errors.audioNotDownloaded');
       set((state) => ({ downloadErrors: { ...state.downloadErrors, [bookId]: message } }));
     } finally {
       controllers.delete(bookId);

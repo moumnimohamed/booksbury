@@ -4,6 +4,7 @@ import ExternalLink from 'lucide-react-native/icons/external-link';
 import Info from 'lucide-react-native/icons/info';
 import KeyRound from 'lucide-react-native/icons/key-round';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet } from 'react-native';
 import { toast } from 'sonner-native';
 
@@ -38,6 +39,7 @@ type ConnectAiFormProps = {
  * Disconnect button. Content of a `Sheet` or of a section.
  */
 export const ConnectAiForm = ({ aiId, onDone }: ConnectAiFormProps) => {
+  const { t } = useTranslation();
   const isAiConnected = useSettingsStore((state) => state.connectedAiIds.includes(aiId));
   const setAiConnected = useSettingsStore((state) => state.setAiConnected);
   const [keyDraft, setKeyDraft] = useState('');
@@ -47,7 +49,8 @@ export const ConnectAiForm = ({ aiId, onDone }: ConnectAiFormProps) => {
   if (!ai) return null;
 
   const keysHost = ai.keysPage.replace(/^https?:\/\//, '').split('/')[0];
-  const privacyLine = `When ${ai.name} paints, the card text or the book title and author are sent to ${ai.company}.`;
+  const privacyLine = t('ai.privacyLine', { name: ai.name, company: ai.company });
+  const keysLinkLabel = t('ai.getKeyOn', { host: keysHost });
 
   const handleOpenKeysPage = (): void => void openBrowserAsync(ai.keysPage);
 
@@ -59,29 +62,29 @@ export const ConnectAiForm = ({ aiId, onDone }: ConnectAiFormProps) => {
     setIsCheckingKey(false);
 
     if (check === 'refused') {
-      toast.error('Key refused', { description: `${ai.company} did not accept this key. Copy it again from your account.` });
+      toast.error(t('ai.keyRefused'), { description: t('ai.keyRefusedDetail', { company: ai.company }) });
       return;
     }
     if (check === 'unreachable') {
-      toast.error(`${ai.company} could not be reached`, { description: 'Check your connection and try again.' });
+      toast.error(t('ai.companyUnreachable', { company: ai.company }), { description: t('account.checkConnection') });
       return;
     }
 
     try {
       await saveAiKey(ai.id, key);
     } catch {
-      toast.error('Key not saved', { description: 'The key could not be stored on this phone.' });
+      toast.error(t('ai.keyNotSaved'), { description: t('ai.keyNotSavedDetail') });
       return;
     }
     setAiConnected(ai.id, true);
-    toast.success(`${ai.name} connected`, { description: 'It now paints first. You can change this in Profile > AI order.' });
+    toast.success(t('ai.connectedToast', { name: ai.name }), { description: t('ai.connectedToastDetail') });
     onDone();
   };
 
   const handleDisconnect = async (): Promise<void> => {
     await removeAiKey(ai.id);
     setAiConnected(ai.id, false);
-    toast.success(`${ai.name} disconnected`, { description: 'Your key was removed from this phone.' });
+    toast.success(t('ai.disconnectedToast', { name: ai.name }), { description: t('ai.disconnectedToastDetail') });
     onDone();
   };
 
@@ -96,61 +99,50 @@ export const ConnectAiForm = ({ aiId, onDone }: ConnectAiFormProps) => {
             {ai.company}
           </Text>
         </Box>
-        <Text color="inkMuted">
-          Use {ai.name} for pictures, with your own {ai.company} key. {ai.note}
-        </Text>
-        {!!ai.freeCredits && <Tag label={ai.freeCredits} />}
+        <Text color="inkMuted">{`${t('ai.intro', { name: ai.name, company: ai.company })} ${t(ai.noteKey)}`}</Text>
+        {!!ai.freeCreditCount && <Tag label={t('ai.freeCredits', { count: ai.freeCreditCount })} />}
 
         {isAiConnected ? (
           <>
             <Box row align="center" gap={2} p={3} bg="surface100" radius="md">
               <Icon as={CircleCheck} size={20} color="success" />
-              <Text flex>Connected. Your key is kept in this phone&apos;s secure storage.</Text>
+              <Text flex>{t('ai.connectedStatus')}</Text>
             </Box>
             <Text variant="caption" color="inkMuted">
               {privacyLine}
             </Text>
-            <Button variant="ghost" full label="Disconnect" onPress={() => void handleDisconnect()} />
+            <Button variant="ghost" full label={t('ai.disconnect')} onPress={() => void handleDisconnect()} />
           </>
         ) : (
           <>
-            <Tap
-              row
-              align="center"
-              gap={2}
-              hitSlop={space[2]}
-              accessibilityRole="link"
-              onPress={handleOpenKeysPage}
-              accessibilityLabel={`Get a key on ${keysHost}`}>
+            <Tap row align="center" gap={2} hitSlop={space[2]} accessibilityRole="link" onPress={handleOpenKeysPage} accessibilityLabel={keysLinkLabel}>
               <Icon as={ExternalLink} size={18} color="accentText" />
               <Text variant="label" color="accentText" style={styles.link}>
-                Get a key on {keysHost}
+                {keysLinkLabel}
               </Text>
             </Tap>
-            {!!ai.setupHint && (
+            {!!ai.setupHintKey && (
               <Box row gap={2} p={3} bg="surface100" radius="md">
                 <Icon as={Info} size={20} color="inkMuted" />
                 <Text flex variant="label" color="inkMuted">
-                  {ai.setupHint}
+                  {t(ai.setupHintKey)}
                 </Text>
               </Box>
             )}
             <TextField
-              label={`${ai.name} key`}
+              label={t('ai.keyLabel', { name: ai.name })}
               icon={KeyRound}
               value={keyDraft}
               onChangeText={setKeyDraft}
-              placeholder={ai.keyPlaceholder}
+              placeholder={ai.keySample ?? t(ai.isToken ? 'ai.apiToken' : 'ai.apiKey')}
               secureTextEntry
               autoCapitalize="none"
               autoCorrect={false}
               returnKeyType="done"
               onSubmitEditing={() => void handleConnect()}
             />
-            <Text variant="caption" color="inkMuted">
-              The key is checked with {ai.company}, then kept in this phone&apos;s secure storage. {privacyLine}
-            </Text>
-            <Button variant="primary" full label="Connect" loading={isCheckingKey} disabled={!keyDraft.trim()} onPress={() => void handleConnect()} />
+            <Text variant="caption" color="inkMuted">{`${t('ai.keyChecked', { company: ai.company })} ${privacyLine}`}</Text>
+            <Button variant="primary" full label={t('ai.connect')} loading={isCheckingKey} disabled={!keyDraft.trim()} onPress={() => void handleConnect()} />
           </>
         )}
       </ScrollView>

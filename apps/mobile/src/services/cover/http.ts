@@ -1,4 +1,7 @@
 import { Buffer } from 'buffer';
+import type { ParseKeys } from 'i18next';
+
+import { i18n } from '@/i18n/i18n';
 
 /**
  * What every image AI shares: the request and result shapes, the error they
@@ -42,8 +45,8 @@ export type ImageProvider = {
   id: string;
   /** Shown to the learner in the "Painted by ..." toast and in AI order. */
   name: string;
-  /** One line for the AI lists: what it costs and how it behaves. */
-  note: string;
+  /** One line for the AI lists, as a translation key: what it costs and how it behaves. */
+  noteKey: ParseKeys;
   /** `false` when it cannot be used yet (a paid AI without a key). It is then skipped. */
   isAvailable?: () => boolean;
   /** `true` when the AI filters unsafe pictures. Kids mode only uses those. */
@@ -60,8 +63,8 @@ export const fetchWithTimeout = async (url: string, init: RequestInit, timeoutMs
   try {
     return await fetch(url, { ...init, signal: controller.signal });
   } catch {
-    if (controller.signal.aborted) throw new ProviderError('It took too long to answer.');
-    throw new ProviderError('It could not be reached.', { isOffline: true });
+    if (controller.signal.aborted) throw new ProviderError(i18n.t('ai.errors.answerTookTooLong'));
+    throw new ProviderError(i18n.t('ai.errors.unreachable'), { isOffline: true });
   } finally {
     clearTimeout(timer);
   }
@@ -88,9 +91,9 @@ export const extensionOf = (contentType: string): GeneratedImage['extension'] =>
 /** Downloads an image right away (most AI links expire), checking that the answer really is one. */
 export const download = async (url: string, timeoutMs: number, init: RequestInit = {}): Promise<GeneratedImage> => {
   const response = await fetchWithTimeout(url, init, timeoutMs);
-  if (!response.ok) throw new ProviderError(`The image could not be downloaded (${response.status}).`);
+  if (!response.ok) throw new ProviderError(i18n.t('ai.errors.downloadFailed', { status: response.status }));
   const contentType = response.headers.get('content-type') ?? '';
-  if (!contentType.startsWith('image/')) throw new ProviderError('It returned something that is not an image.');
+  if (!contentType.startsWith('image/')) throw new ProviderError(i18n.t('ai.errors.notAnImage'));
   return { bytes: await response.arrayBuffer(), extension: extensionOf(contentType), url };
 };
 
@@ -108,7 +111,7 @@ export const pollUntil = async <T>(check: () => Promise<T | undefined>, interval
     await wait(intervalMs);
     const value = await check();
     if (value !== undefined) return value;
-    if (Date.now() > deadline) throw new ProviderError('It took too long to paint.');
+    if (Date.now() > deadline) throw new ProviderError(i18n.t('ai.errors.paintTookTooLong'));
   }
 };
 

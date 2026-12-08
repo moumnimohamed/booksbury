@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 
 import { Text } from '@/components/ui/Text';
@@ -41,6 +42,7 @@ type ScrubberProps = {
  * thumb, the elapsed time and the length under it. Tap or drag to seek.
  */
 export const Scrubber = ({ positionSec, durationSec, onSeek, children }: ScrubberProps) => {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const { touch } = useAudience();
   const [trackWidth, setTrackWidth] = useState(0);
@@ -65,8 +67,8 @@ export const Scrubber = ({ positionSec, durationSec, onSeek, children }: Scrubbe
         onLayout={(event: LayoutChangeEvent) => setTrackWidth(event.nativeEvent.layout.width)}
         accessible
         accessibilityRole="adjustable"
-        accessibilityLabel="Playback position"
-        accessibilityValue={{ text: `${spokenTime(shownSec)} of ${spokenTime(durationSec)}` }}
+        accessibilityLabel={t('player.playbackPosition')}
+        accessibilityValue={{ text: t('player.positionOfDuration', { position: spokenTime(shownSec, t), duration: spokenTime(durationSec, t) }) }}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={(event) => onSeek(positionSec + (event.nativeEvent.actionName === 'increment' ? ADJUST_STEP_SEC : -ADJUST_STEP_SEC))}
         onStartShouldSetResponder={() => isKnown}

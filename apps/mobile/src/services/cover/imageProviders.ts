@@ -1,3 +1,6 @@
+import type { ParseKeys } from 'i18next';
+
+import { i18n } from '@/i18n/i18n';
 import { fitSize } from '@/utils/imageProviderChain';
 
 import { CONNECTED_AI_PROVIDERS } from './connectedAis';
@@ -57,7 +60,7 @@ type SpaceFile = { url?: string };
 const spaceProvider = (options: {
   id: string;
   name: string;
-  note: string;
+  noteKey: ParseKeys;
   host: string;
   endpoint: string;
   buildInputs: (request: ImageRequest) => unknown[];
@@ -65,7 +68,7 @@ const spaceProvider = (options: {
 }): ImageProvider => ({
   id: options.id,
   name: options.name,
-  note: options.note,
+  noteKey: options.noteKey,
   hasSafeFilter: false,
   generate: async (request) => {
     const base = `https://${options.host}/gradio_api/call/${options.endpoint}`;
@@ -75,21 +78,21 @@ const spaceProvider = (options: {
       SPACE_SUBMIT_TIMEOUT_MS,
     );
     const { event_id: eventId } = await readJson<{ event_id?: string }>(submit);
-    if (!submit.ok || !eventId) throw new ProviderError(`It refused (${submit.status}).`);
+    if (!submit.ok || !eventId) throw new ProviderError(i18n.t('ai.errors.refused', { status: submit.status }));
 
     const stream = await fetchWithTimeout(`${base}/${eventId}`, {}, SPACE_RESULT_TIMEOUT_MS);
     const events = await stream.text().catch(() => '');
     const completed = /event: complete\s*\ndata: (.*)/.exec(events)?.[1];
-    if (!completed) throw new ProviderError('Its free allowance is used up for now.', { retryAfterSec: SPACE_RETRY_SEC });
+    if (!completed) throw new ProviderError(i18n.t('ai.errors.allowanceUsedUp'), { retryAfterSec: SPACE_RETRY_SEC });
 
     let outputs: unknown[];
     try {
       outputs = JSON.parse(completed) as unknown[];
     } catch {
-      throw new ProviderError('It returned an answer that could not be read.');
+      throw new ProviderError(i18n.t('ai.errors.unreadable'));
     }
     const fileUrl = options.pickFile(outputs)?.url;
-    if (!fileUrl) throw new ProviderError('It returned no image.');
+    if (!fileUrl) throw new ProviderError(i18n.t('ai.errors.noImage'));
     return download(fileUrl, SPACE_SUBMIT_TIMEOUT_MS);
   },
 });
@@ -107,7 +110,7 @@ const FLUX_STEPS = 4;
 const fluxSchnell = spaceProvider({
   id: 'flux-schnell',
   name: 'FLUX.1 schnell',
-  note: 'Free · open model · a few images a day',
+  noteKey: 'ai.notes.freeOpenModel',
   host: 'black-forest-labs-flux-1-schnell.hf.space',
   endpoint: 'infer',
   // Inputs of the demo: prompt, seed, randomize_seed, width, height, num_inference_steps.
@@ -131,7 +134,7 @@ const Z_IMAGE_SHIFT = 3;
 const zImageTurbo = spaceProvider({
   id: 'z-image-turbo',
   name: 'Z-Image Turbo',
-  note: 'Free · open model · a few images a day',
+  noteKey: 'ai.notes.freeOpenModel',
   host: 'tongyi-mai-z-image-turbo.hf.space',
   endpoint: 'generate',
   // Inputs of the demo: prompt, resolution, seed, steps, shift, random_seed, gallery_images.
@@ -146,7 +149,7 @@ const HORDE_API = 'https://aihorde.net/api/v2';
 /** The shared anonymous key documented by AI Horde. It is public, not a secret. */
 const HORDE_ANONYMOUS_KEY = '0000000000';
 /** AI Horde asks every client to name itself. No user detail goes in it. */
-const HORDE_HEADERS = { 'apikey': HORDE_ANONYMOUS_KEY, 'Client-Agent': 'dunkey:1.0:anonymous', 'Content-Type': 'application/json' };
+const HORDE_HEADERS = { apikey: HORDE_ANONYMOUS_KEY, 'Client-Agent': 'dunkey:1.0:anonymous', 'Content-Type': 'application/json' };
 /** Anonymous jobs are capped just under 580 pixels a side, on a 64 pixel grid. */
 const HORDE_MAX_SIDE = 576;
 const HORDE_GRID = 64;
@@ -166,15 +169,13 @@ type HordeStatus = { generations?: { img?: string; censored?: boolean }[] };
 const hordeJson = async <T>(path: string, init: RequestInit): Promise<T> => {
   const response = await fetchWithTimeout(`${HORDE_API}${path}`, { ...init, headers: HORDE_HEADERS }, HORDE_REQUEST_TIMEOUT_MS);
   const body = await readJson<T & { message?: string }>(response);
-  if (!response.ok) throw new ProviderError(body.message ?? `It refused (${response.status}).`);
+  if (!response.ok) throw new ProviderError(body.message ?? i18n.t('ai.errors.refused', { status: response.status }));
   return body;
 };
 
 /** Tells AI Horde the job is no longer wanted, so volunteers do not paint it for nothing. */
 const hordeCancel = (jobId: string): void => {
-  void fetchWithTimeout(`${HORDE_API}/generate/status/${jobId}`, { method: 'DELETE', headers: HORDE_HEADERS }, HORDE_REQUEST_TIMEOUT_MS).catch(
-    () => undefined,
-  );
+  void fetchWithTimeout(`${HORDE_API}/generate/status/${jobId}`, { method: 'DELETE', headers: HORDE_HEADERS }, HORDE_REQUEST_TIMEOUT_MS).catch(() => undefined);
 };
 
 /**
@@ -186,7 +187,7 @@ const hordeCancel = (jobId: string): void => {
 const aiHorde: ImageProvider = {
   id: 'ai-horde',
   name: 'AI Horde',
-  note: 'Free · volunteers · slow when busy',
+  noteKey: 'ai.notes.aiHorde',
   hasSafeFilter: true,
   generate: async ({ prompt, negativePrompt, size, seed }) => {
     const { width, height } = fitSize(size, HORDE_MAX_SIDE, HORDE_GRID);
@@ -201,17 +202,17 @@ const aiHorde: ImageProvider = {
         r2: true,
       }),
     });
-    if (!job.id) throw new ProviderError(job.message ?? 'It did not accept the image.');
+    if (!job.id) throw new ProviderError(job.message ?? i18n.t('ai.errors.notAccepted'));
 
     const deadline = Date.now() + HORDE_MAX_WAIT_SEC * 1000;
     try {
       for (;;) {
         const check = await hordeJson<HordeCheck>(`/generate/check/${job.id}`, { method: 'GET' });
         if (check.done) break;
-        if (check.faulted || check.is_possible === false) throw new ProviderError('It could not paint this image.');
+        if (check.faulted || check.is_possible === false) throw new ProviderError(i18n.t('ai.errors.couldNotPaint'));
         const waitSec = check.wait_time ?? 0;
-        if (waitSec > HORDE_MAX_WAIT_SEC) throw new ProviderError('Its free queue is too long right now.', { retryAfterSec: HORDE_MAX_WAIT_SEC });
-        if (Date.now() > deadline) throw new ProviderError('Its free queue took too long.', { retryAfterSec: HORDE_MAX_WAIT_SEC });
+        if (waitSec > HORDE_MAX_WAIT_SEC) throw new ProviderError(i18n.t('ai.errors.queueTooLong'), { retryAfterSec: HORDE_MAX_WAIT_SEC });
+        if (Date.now() > deadline) throw new ProviderError(i18n.t('ai.errors.queueTookTooLong'), { retryAfterSec: HORDE_MAX_WAIT_SEC });
         await wait(HORDE_POLL_MS);
       }
     } catch (error) {
@@ -221,8 +222,8 @@ const aiHorde: ImageProvider = {
 
     const status = await hordeJson<HordeStatus>(`/generate/status/${job.id}`, { method: 'GET' });
     const generation = status.generations?.[0];
-    if (!generation?.img) throw new ProviderError('It returned no image.');
-    if (generation.censored) throw new ProviderError('Its content filter blocked this image.');
+    if (!generation?.img) throw new ProviderError(i18n.t('ai.errors.noImage'));
+    if (generation.censored) throw new ProviderError(i18n.t('ai.errors.contentFiltered'));
     return download(generation.img, HORDE_REQUEST_TIMEOUT_MS);
   },
 };

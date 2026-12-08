@@ -1,4 +1,5 @@
 import Sparkles from 'lucide-react-native/icons/sparkles';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 
 import { Box } from '@/components/ui/Box';
@@ -55,6 +56,7 @@ export const BookListItem = ({
   onGenerateCover,
   isGeneratingCover = false,
 }: BookListItemProps) => {
+  const { t } = useTranslation();
   const ratio = progressRatio(positionSec, durationSec);
 
   return (
@@ -77,7 +79,7 @@ export const BookListItem = ({
               <Tag label={status} />
             </View>
           )}
-          {!status && ratio > 0 && <ProgressBar value={ratio} accessibilityLabel="Listening progress" style={styles.state} />}
+          {!status && ratio > 0 && <ProgressBar value={ratio} accessibilityLabel={t('book.listeningProgress')} style={styles.state} />}
         </View>
       </Tap>
       {!!onGenerateCover && (
@@ -86,7 +88,7 @@ export const BookListItem = ({
           size={COVER_BUTTON_SIZE}
           onPress={onGenerateCover}
           loading={isGeneratingCover}
-          accessibilityLabel={`Generate a cover for ${title}`}
+          accessibilityLabel={t('book.generateCoverFor', { title })}
           style={styles.coverButton}
         />
       )}

@@ -3,24 +3,33 @@ import { test } from 'node:test';
 
 import { XP, dayKey, daysBetween, levelFor, recordActivity, streakStatus } from '../src/utils/rewards.ts';
 
+import { translatorFor } from './helpers/translator.mjs';
+
 test('XP values match the design: 10 per review, 5 per card, 25 per chapter', () => {
   assert.deepEqual(XP, { review: 10, cardCreated: 5, chapterFinished: 25 });
 });
 
 test('levelFor starts a new learner as a Foal', () => {
-  assert.deepEqual(levelFor(0), { level: 1, title: 'Foal', xpInLevel: 0, xpForLevel: 100, progress: 0 });
+  assert.deepEqual(levelFor(0), { level: 1, titleKey: 'rewards.levelFoal', xpInLevel: 0, xpForLevel: 100, progress: 0 });
 });
 
 test('levelFor moves through the named levels at their thresholds', () => {
-  assert.equal(levelFor(99).title, 'Foal');
-  assert.deepEqual(levelFor(100), { level: 2, title: 'Trotter', xpInLevel: 0, xpForLevel: 200, progress: 0 });
-  assert.deepEqual(levelFor(400), { level: 3, title: 'Scholar donkey', xpInLevel: 100, xpForLevel: 400, progress: 0.25 });
+  assert.equal(levelFor(99).titleKey, 'rewards.levelFoal');
+  assert.deepEqual(levelFor(100), { level: 2, titleKey: 'rewards.levelTrotter', xpInLevel: 0, xpForLevel: 200, progress: 0 });
+  assert.deepEqual(levelFor(400), { level: 3, titleKey: 'rewards.levelScholar', xpInLevel: 100, xpForLevel: 400, progress: 0.25 });
   assert.equal(levelFor(700).level, 4);
-  assert.equal(levelFor(700).title, 'Caravan leader');
+  assert.equal(levelFor(700).titleKey, 'rewards.levelCaravanLeader');
 });
 
 test('levelFor keeps counting levels after the last title', () => {
-  assert.deepEqual(levelFor(1600), { level: 5, title: 'Caravan leader', xpInLevel: 300, xpForLevel: 600, progress: 0.5 });
+  assert.deepEqual(levelFor(1600), { level: 5, titleKey: 'rewards.levelCaravanLeader', xpInLevel: 300, xpForLevel: 600, progress: 0.5 });
+});
+
+test('levelFor gives a title that reads in every language', () => {
+  const titles = { en: 'Scholar donkey', fr: 'Âne savant', ar: 'حمار مثقف' };
+  for (const [language, title] of Object.entries(titles)) {
+    assert.equal(translatorFor(language)(levelFor(400).titleKey), title);
+  }
 });
 
 test('dayKey is the local calendar day', () => {

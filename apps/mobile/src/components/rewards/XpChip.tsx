@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { StyleSheet } from 'react-native';
 import Animated, { FadeInDown, FadeOutUp } from 'react-native-reanimated';
 
@@ -18,6 +19,7 @@ type XpChipProps = {
  * for each reward and unmount it after a second: celebrations stay short.
  */
 export const XpChip = ({ amount }: XpChipProps) => {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   return (
     <Animated.View
@@ -26,7 +28,7 @@ export const XpChip = ({ amount }: XpChipProps) => {
       accessibilityLiveRegion="polite"
       style={[styles.chip, { backgroundColor: colors.sun400 }]}>
       <Text variant="label" color="onSun">
-        +{amount} XP
+        {t('rewards.xpGained', { amount })}
       </Text>
     </Animated.View>
   );

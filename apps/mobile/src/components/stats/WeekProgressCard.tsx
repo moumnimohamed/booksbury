@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { useWindowDimensions } from 'react-native';
 
 import { Box } from '@/components/ui/Box';
@@ -26,6 +27,7 @@ const OUTER_SPACE = space[4] * 2 + space[4] * 2;
  * words still to remember. "See more" opens the Progress screen.
  */
 export const WeekProgressCard = () => {
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const { width } = useWindowDimensions();
   const now = useNow();
@@ -37,7 +39,7 @@ export const WeekProgressCard = () => {
 
   const counts = learningCounts(cards, progress);
   const toRememberNow = counts.learning + counts.toReview;
-  const buckets = buildBuckets(dailyRows ?? [], 'week', today);
+  const buckets = buildBuckets(dailyRows ?? [], 'week', today, i18n.language);
   const trend = fillTrend(
     buckets.map((bucket) => bucket.toRemember),
     toRememberNow,
@@ -61,7 +63,7 @@ export const WeekProgressCard = () => {
       );
     }
     if (dailyRows.length === 0) {
-      return <Text color="inkMuted">Swipe a few cards in Study and your week shows up here.</Text>;
+      return <Text color="inkMuted">{t('stats.weekEmpty')}</Text>;
     }
     return <CombinedWeekChart bars={buckets} trend={trend} width={width - OUTER_SPACE} />;
   };
@@ -70,9 +72,9 @@ export const WeekProgressCard = () => {
     <Card gap={3}>
       <Box row align="center" justify="between" gap={3}>
         <Text variant="headline" accessibilityRole="header">
-          This week
+          {t('stats.thisWeek')}
         </Text>
-        <Button variant="ghost" size="sm" label="See more" onPress={() => router.navigate('/stats')} />
+        <Button variant="ghost" size="sm" label={t('stats.seeMore')} onPress={() => router.navigate('/stats')} />
       </Box>
       {renderBody()}
     </Card>

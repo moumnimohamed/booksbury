@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import Info from 'lucide-react-native/icons/info';
 import Link from 'lucide-react-native/icons/link';
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet } from 'react-native';
 
 import { Cover } from '@/components/audiobook/Cover';
@@ -31,16 +32,17 @@ const styles = StyleSheet.create({
 
 /** One quiet line under the button about the audio being fetched. */
 const AudioStatus = ({ bookId }: { bookId: string }) => {
+  const { t } = useTranslation();
   const downloadProgress = useAudioDownloadStore((state) => state.activeDownloads[bookId]);
   const isAudioStaged = useAudioDownloadStore((state) => !!state.stagedAudio[bookId]);
   const downloadError = useAudioDownloadStore((state) => state.downloadErrors[bookId]);
 
   const statusText = (): string | null => {
     if (downloadError) return downloadError;
-    if (isAudioStaged) return 'Audio ready';
+    if (isAudioStaged) return t('importBook.audioReady');
     if (!downloadProgress) return null;
-    if (downloadProgress.totalBytes <= 0) return 'Finding the audio';
-    return `Downloading audio, ${Math.round((downloadProgress.receivedBytes / downloadProgress.totalBytes) * 100)}%`;
+    if (downloadProgress.totalBytes <= 0) return t('book.findingAudio');
+    return t('importBook.downloadingAudio', { percent: Math.round((downloadProgress.receivedBytes / downloadProgress.totalBytes) * 100) });
   };
 
   const text = statusText();
@@ -58,6 +60,7 @@ const AudioStatus = ({ bookId }: { bookId: string }) => {
  * when leaving without adding.
  */
 export const ImportScreen = () => {
+  const { t } = useTranslation();
   const params = useLocalSearchParams<{ url?: string }>();
   const { state, run, reset } = useAsyncTask<VideoMetadata>();
   const { addVideo, isInLibrary } = useAddVideo();
@@ -108,20 +111,20 @@ export const ImportScreen = () => {
 
   const detailParts: string[] = [];
   if (video && video.durationSec > 0) detailParts.push(formatDuration(video.durationSec));
-  if (chapters.length > 1) detailParts.push(`${chapters.length} chapters`);
+  if (chapters.length > 1) detailParts.push(t('book.chapters', { count: chapters.length }));
   const videoDetails = detailParts.join(' · ');
-  const saveLabel = isAlreadyAdded ? 'Open book' : 'Add to library';
+  const saveLabel = isAlreadyAdded ? t('importBook.openBook') : t('importBook.addToLibrary');
 
   return (
-    <Screen header={<ScreenHeader leading="close" title="Add a book" />}>
+    <Screen header={<ScreenHeader leading="close" title={t('importBook.title')} />}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <TextField
           pill
           icon={Link}
           value={videoUrl}
           onChangeText={handleChangeUrl}
-          placeholder="Paste a YouTube link"
-          accessibilityLabel="YouTube link"
+          placeholder={t('importBook.linkPlaceholder')}
+          accessibilityLabel={t('importBook.linkLabel')}
           errorText={state.status === 'error' ? state.error : null}
           autoCapitalize="none"
           autoCorrect={false}
@@ -153,7 +156,7 @@ export const ImportScreen = () => {
               <Box row align="center" gap={3} p={3} bg="surface100" radius="md">
                 <Icon as={Info} size={20} color="inkMuted" />
                 <Text variant="caption" color="inkMuted" flex>
-                  This video is not from a public-domain channel. Check that you may use it.
+                  {t('importBook.notOpenChannel')}
                 </Text>
               </Box>
             )}
@@ -167,7 +170,7 @@ export const ImportScreen = () => {
           <Button
             variant="ink"
             full
-            label="Find video"
+            label={t('importBook.findVideo')}
             loading={state.status === 'loading'}
             disabled={videoUrl.trim().length === 0}
             onPress={() => void handleFetchVideo(videoUrl)}

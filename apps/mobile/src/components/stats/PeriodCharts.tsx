@@ -1,3 +1,5 @@
+import type { ParseKeys } from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet } from 'react-native';
 import { BarChart, LineChart } from 'react-native-gifted-charts';
 
@@ -22,7 +24,16 @@ const CARD_PADDING = space[4] * 2;
 /** The year view has 12 points: their dots would crowd the line. */
 const MAX_POINTS_WITH_DOTS = 7;
 
-const PERIOD_NOUN: Record<StatsPeriod, string> = { week: 'this week', month: 'in 5 weeks', year: 'this year' };
+const NO_CHANGE_KEYS = {
+  week: 'stats.noChangeWeek',
+  month: 'stats.noChangeMonth',
+  year: 'stats.noChangeYear',
+} as const satisfies Record<StatsPeriod, ParseKeys>;
+const CHANGE_KEYS = {
+  week: 'stats.changeWeek',
+  month: 'stats.changeMonth',
+  year: 'stats.changeYear',
+} as const satisfies Record<StatsPeriod, ParseKeys>;
 
 type PeriodChartsProps = {
   period: StatsPeriod;
@@ -41,8 +52,9 @@ type PeriodChartsProps = {
  * same time (an ink line).
  */
 export const PeriodCharts = ({ period, rows, today, toRememberNow, width }: PeriodChartsProps) => {
+  const { t, i18n } = useTranslation();
   const { colors } = useTheme();
-  const buckets = buildBuckets(rows, period, today);
+  const buckets = buildBuckets(rows, period, today, i18n.language);
   const knownInPeriod = buckets.reduce((sum, bucket) => sum + bucket.becameKnown, 0);
   const trend = fillTrend(
     buckets.map((bucket) => bucket.toRemember),
@@ -56,8 +68,8 @@ export const PeriodCharts = ({ period, rows, today, toRememberNow, width }: Peri
   const slot = chartWidth / buckets.length;
   const axisText = { ...styles.axisLabel, color: colors.inkMuted };
   const changeLabel = (): string => {
-    if (change === 0) return `No change ${PERIOD_NOUN[period]}`;
-    return `${change > 0 ? '+' : '−'}${Math.abs(change)} ${PERIOD_NOUN[period]}`;
+    if (change === 0) return t(NO_CHANGE_KEYS[period]);
+    return t(CHANGE_KEYS[period], { change: `${change > 0 ? '+' : '−'}${Math.abs(change)}` });
   };
 
   return (
@@ -65,7 +77,7 @@ export const PeriodCharts = ({ period, rows, today, toRememberNow, width }: Peri
       <Card gap={3}>
         <Box row align="end" justify="between" gap={3}>
           <Text variant="headline" flex>
-            New words known
+            {t('stats.newWordsKnown')}
           </Text>
           <Text variant="title" color="sunText">
             {knownInPeriod}
@@ -99,7 +111,7 @@ export const PeriodCharts = ({ period, rows, today, toRememberNow, width }: Peri
       <Card gap={3}>
         <Box row align="end" justify="between" gap={3}>
           <Box flex>
-            <Text variant="headline">Still to remember</Text>
+            <Text variant="headline">{t('stats.stillToRemember')}</Text>
             <Text variant="caption" color="inkMuted">
               {changeLabel()}
             </Text>

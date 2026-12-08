@@ -3,6 +3,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { AppState } from 'react-native';
 
 import { decodeToWav, getAudioDuration, isAudioWindowAvailable } from '../../../modules/audio-window';
+import { i18n } from '@/i18n/i18n';
 import { audioSourceService } from '@/services/audio/audioSourceService';
 import type { WhisperModelName } from '@/store/settingsStore';
 import type { Audiobook } from '@/types/audiobook';
@@ -78,17 +79,13 @@ const untilForeground = (signal: AbortSignal): Promise<void> => {
 export const speechToTextService = {
   async transcribe(job: SpeechToTextJob): Promise<Transcript> {
     const { book, signal } = job;
-    if (!isAudioWindowAvailable) {
-      throw new SpeechToTextError('Making text from audio needs the installed app, not Expo Go.');
-    }
-    if (book.audioSource?.kind !== 'file') {
-      throw new SpeechToTextError('Download the audio first. Text is made from audio saved on this phone.');
-    }
+    if (!isAudioWindowAvailable) throw new SpeechToTextError(i18n.t('errors.speechNeedsInstalledApp'));
+    if (book.audioSource?.kind !== 'file') throw new SpeechToTextError(i18n.t('errors.speechNeedsDownloadedAudio'));
     const uri = audioSourceService.resolveUri(book.audioSource);
-    if (!uri) throw new SpeechToTextError('The audio file of this book is missing.');
+    if (!uri) throw new SpeechToTextError(i18n.t('errors.speechAudioMissing'));
 
     const totalSec = book.durationSec > 0 ? book.durationSec : await getAudioDuration(uri);
-    if (!(totalSec > 0)) throw new SpeechToTextError('The length of the audio is unknown.');
+    if (!(totalSec > 0)) throw new SpeechToTextError(i18n.t('errors.audioLengthUnknown'));
 
     await activateKeepAwakeAsync(KEEP_AWAKE_TAG);
     const wav = new File(Paths.cache, `stt_${book.id.replace(/[^A-Za-z0-9_-]/g, '_')}.wav`);

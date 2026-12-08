@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 
 import { Box } from '@/components/ui/Box';
@@ -14,22 +15,27 @@ const styles = StyleSheet.create({
 
 /** The three numbered steps of the Chrome extension: save a word, practise it, see its picture. */
 export const ExtensionSteps = () => {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   return (
     <Box gap={3}>
-      {EXTENSION_STEPS.map((step, index) => (
-        <View key={step.title} style={styles.step} accessible accessibilityLabel={`Step ${index + 1}, ${step.title}. ${step.detail}`}>
-          <View style={[styles.number, { backgroundColor: colors.surface100 }]}>
-            <Text variant="label">{index + 1}</Text>
+      {EXTENSION_STEPS.map((step, index) => {
+        const title = t(step.titleKey);
+        const detail = t(step.detailKey);
+        return (
+          <View key={step.titleKey} style={styles.step} accessible accessibilityLabel={t('extension.stepLabel', { number: index + 1, title, detail })}>
+            <View style={[styles.number, { backgroundColor: colors.surface100 }]}>
+              <Text variant="label">{index + 1}</Text>
+            </View>
+            <View style={styles.texts}>
+              <Text variant="label">{title}</Text>
+              <Text variant="caption" color="inkMuted">
+                {detail}
+              </Text>
+            </View>
           </View>
-          <View style={styles.texts}>
-            <Text variant="label">{step.title}</Text>
-            <Text variant="caption" color="inkMuted">
-              {step.detail}
-            </Text>
-          </View>
-        </View>
-      ))}
+        );
+      })}
     </Box>
   );
 };

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 
 import { ProgressBar } from '@/components/ui/ProgressBar';
@@ -12,16 +13,18 @@ const styles = StyleSheet.create({
 
 /** XP earned inside the current level: the one yellow progress bar of the app. */
 export const XpBar = () => {
+  const { t } = useTranslation();
   const { level } = useRewards();
+  const xp = { earned: level.xpInLevel, needed: level.xpForLevel };
   return (
     <View style={styles.wrapper}>
-      <ProgressBar value={level.progress} tone="sun" height={14} accessibilityLabel={`${level.xpInLevel} of ${level.xpForLevel} XP to the next level`} />
+      <ProgressBar value={level.progress} tone="sun" height={14} accessibilityLabel={t('rewards.xpToNextLevel', xp)} />
       <View style={styles.numbers}>
         <Text variant="caption" color="sunText">
-          {level.xpInLevel} / {level.xpForLevel} XP
+          {t('rewards.xpProgress', xp)}
         </Text>
         <Text variant="caption" color="inkSubtle">
-          Level {level.level + 1} next
+          {t('rewards.nextLevel', { level: level.level + 1 })}
         </Text>
       </View>
     </View>

@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 import { playerService } from '@/services/audio/playerService';
 import { requireAccount } from '@/store/authStore';
 import { usePlayerStore } from '@/store/playerStore';
@@ -13,6 +15,7 @@ import { useBookProgress } from './useLibrary';
  * player screen works the same for every book.
  */
 export const useBookPlayer = (book: Audiobook | undefined) => {
+  const { t } = useTranslation();
   const bookId = book?.id ?? null;
   const isCurrent = usePlayerStore((state) => bookId !== null && state.bookId === bookId);
   const livePosition = usePlayerStore((state) => (isCurrent ? state.positionSec : null));
@@ -49,7 +52,7 @@ export const useBookPlayer = (book: Audiobook | undefined) => {
 
     toggle: (): void => {
       if (!book) return;
-      requireAccount('Sign in to listen. Your place in each book is saved to your account.', () => {
+      requireAccount(t('player.signInToListen'), () => {
         if (isCurrent) {
           playerService.toggle();
         } else {

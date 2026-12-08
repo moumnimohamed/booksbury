@@ -1,0 +1,22 @@
+export const reminder = {
+  title: 'Weekly reminder',
+  firstTimeTitle: 'A weekly nudge?',
+  body: 'Once a week, Dunkey tells you how many words wait for a review. Nothing to review, no message.',
+  remindMe: 'Remind me',
+  day: 'Day',
+  time: 'Time',
+  timeLabel: 'Reminder time',
+  timeChange: 'Reminder time, {{time}}. Change',
+  notNow: 'Not now',
+  notificationsOffTitle: 'Notifications are off',
+  notificationsOffBody: 'Allow Dunkey to send notifications in the phone settings, then try again.',
+  setTitle: 'Reminder set',
+  setBody: 'Every {{day}} at {{time}}, when words wait for you.',
+
+  channelName: 'Review reminders',
+  notificationTitle: 'Weekly review',
+  notificationBody_one: 'You have {{count}} word to review. Yalla!',
+  notificationBody_other: 'You have {{count}} words to review. Yalla!',
+  notificationBodyNamed_one: 'Yalla {{name}}, you have {{count}} word to review.',
+  notificationBodyNamed_other: 'Yalla {{name}}, you have {{count}} words to review.',
+};

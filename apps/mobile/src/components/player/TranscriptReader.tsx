@@ -1,17 +1,8 @@
 import AlignLeft from 'lucide-react-native/icons/align-left';
 import X from 'lucide-react-native/icons/x';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import {
-  ActivityIndicator,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text as PageText,
-  TextInput,
-  View,
-  type LayoutChangeEvent,
-  type TextStyle,
-} from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text as PageText, TextInput, View, type LayoutChangeEvent, type TextStyle } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { toast } from 'sonner-native';
 
@@ -161,6 +152,7 @@ type SelectableBlockProps = {
  * both iOS and Android. Edits are thrown away at once.
  */
 const SelectableBlock = ({ index, text, range, onSelect, onBlockLayout, textStyle, page }: SelectableBlockProps) => {
+  const { t } = useTranslation();
   // Remounting puts the text back if "Cut" or "Paste" changed it.
   const [textVersion, setTextVersion] = useState(0);
   const handleColor = page.isDark ? selectionColors.handleOnDark : selectionColors.handle;
@@ -183,7 +175,7 @@ const SelectableBlock = ({ index, text, range, onSelect, onBlockLayout, textStyl
         selectionColor={Platform.OS === 'ios' ? handleColor : page.selection}
         selectionHandleColor={handleColor}
         textAlignVertical="top"
-        accessibilityLabel="Selectable text"
+        accessibilityLabel={t('player.selectableText')}
         style={[textStyle, styles.input]}
       />
     </View>
@@ -206,6 +198,7 @@ type ChapterPageProps = {
  * chapter), so the scroll position, selection and follow mode start fresh.
  */
 const ChapterPage = ({ book, segments, first, last, bottomInset, statusNote }: ChapterPageProps) => {
+  const { t } = useTranslation();
   const { text: textStyle, page, margin } = useReaderStyle();
   const { isDark } = useTheme();
   const { isKids } = useAudience();
@@ -306,13 +299,13 @@ const ChapterPage = ({ book, segments, first, last, bottomInset, statusNote }: C
       const { starts } = blockText(segments, blocks[block].first, blocks[block].last);
       const start = starts[index - blocks[block].first];
       const range = { start, end: start + segments[index].text.length };
-      requireAccount('Sign in to catch words. Your flashcards are saved to your account.', () => {
+      requireAccount(t('player.signInToCatchWords'), () => {
         // Kids mode: the voice waits while a word is being picked (DESIGN.md, the mascot dial).
         if (isKids) playerService.pause();
         setTextSelection({ block, range, kept: range });
       });
     },
-    [blocks, segments, isKids],
+    [blocks, segments, isKids, t],
   );
 
   const handleBlockLayout = useCallback(
@@ -327,10 +320,7 @@ const ChapterPage = ({ book, segments, first, last, bottomInset, statusNote }: C
   );
 
   const selectedBlock = textSelection ? blocks[textSelection.block] : undefined;
-  const selectedText = useMemo(
-    () => (selectedBlock ? blockText(segments, selectedBlock.first, selectedBlock.last) : null),
-    [segments, selectedBlock],
-  );
+  const selectedText = useMemo(() => (selectedBlock ? blockText(segments, selectedBlock.first, selectedBlock.last) : null), [segments, selectedBlock]);
   // The live selection, or the last non-empty one when the selection was lost on blur.
   const liveRange = textSelection && textSelection.range.start !== textSelection.range.end ? textSelection.range : null;
   const saveRange = liveRange ?? textSelection?.kept ?? null;
@@ -351,7 +341,7 @@ const ChapterPage = ({ book, segments, first, last, bottomInset, statusNote }: C
     });
     setTextSelection(null);
     // The store awards the XP. The cards chip of the player leads to the saved cards.
-    toast.success('Saved to flashcards', { description: `+${XP.cardCreated} XP` });
+    toast.success(t('player.savedToFlashcards'), { description: t('player.xpGained', { amount: XP.cardCreated }) });
   };
 
   const handleFollowAudio = (): void => {
@@ -374,9 +364,7 @@ const ChapterPage = ({ book, segments, first, last, bottomInset, statusNote }: C
               index={index}
               text={selectedText.text}
               range={textSelection.range}
-              onSelect={(range) =>
-                setTextSelection((current) => ({ block: index, range, kept: range.start === range.end ? (current?.kept ?? null) : range }))
-              }
+              onSelect={(range) => setTextSelection((current) => ({ block: index, range, kept: range.start === range.end ? (current?.kept ?? null) : range }))}
               onBlockLayout={handleBlockLayout}
               textStyle={textStyle}
               page={page}
@@ -409,11 +397,13 @@ const ChapterPage = ({ book, segments, first, last, bottomInset, statusNote }: C
         )}
         {!!textSelection && (
           <Glass radius="lg" strong={page.isDark !== isDark} contentStyle={styles.selectionBar}>
-            <Button variant="primary" label="Add to flashcards" disabled={!picked} onPress={handleSaveFlashcard} />
-            <Button variant="neutral" label="Done" onPress={() => setTextSelection(null)} />
+            <Button variant="primary" label={t('player.addToFlashcards')} disabled={!picked} onPress={handleSaveFlashcard} />
+            <Button variant="neutral" label={t('common.done')} onPress={() => setTextSelection(null)} />
           </Glass>
         )}
-        {!textSelection && !isFollowingAudio && activeBlock >= 0 && <Button variant="glass" size="sm" label="Follow audio" onPress={handleFollowAudio} />}
+        {!textSelection && !isFollowingAudio && activeBlock >= 0 && (
+          <Button variant="glass" size="sm" label={t('player.followAudio')} onPress={handleFollowAudio} />
+        )}
       </View>
     </Box>
   );
@@ -466,29 +456,30 @@ type PageWorkingProps = {
 
 /** Shown while the text is being fetched from captions or made from the audio. */
 const PageWorking = ({ page, isMaking, progress, onStop, bottomInset }: PageWorkingProps) => {
+  const { t } = useTranslation();
   const { isDark } = useTheme();
   const percent = Math.round(progress * 100);
   return (
     <Box flex center gap={3} px={6} style={{ paddingBottom: bottomInset }}>
       {!isMaking && <ActivityIndicator color={page.text} />}
       <Text variant="headline" align="center" style={{ color: page.text }}>
-        {isMaking ? 'Making the text' : 'Getting the text'}
+        {isMaking ? t('player.makingText') : t('player.gettingText')}
       </Text>
       <Text align="center" style={{ color: page.muted }}>
-        {isMaking ? `Listening to the audio on this phone. ${percent}%` : 'Reading the captions.'}
+        {isMaking ? t('player.listeningOnPhone', { percent }) : t('player.readingCaptions')}
       </Text>
       {isMaking && (
         <View style={styles.making}>
           {/* Drawn in the page's colours: the theme's progress bar would be inverted on a page of the other tone. */}
           <View
             accessibilityRole="progressbar"
-            accessibilityLabel="Making the text"
+            accessibilityLabel={t('player.makingText')}
             accessibilityValue={{ min: 0, max: 100, now: percent }}
             style={styles.progressTrack}>
             <View style={[StyleSheet.absoluteFill, styles.progressRest, { backgroundColor: page.muted }]} />
             <View style={[styles.progressFill, { width: `${percent}%`, backgroundColor: page.text }]} />
           </View>
-          <Button variant={page.isDark === isDark ? 'ghost' : 'neutral'} label="Stop" onPress={onStop} />
+          <Button variant={page.isDark === isDark ? 'ghost' : 'neutral'} label={t('player.stop')} onPress={onStop} />
         </View>
       )}
     </Box>
@@ -510,6 +501,7 @@ type TranscriptReaderProps = {
  * flashcards. Words already saved are underlined.
  */
 export const TranscriptReader = ({ book, bottomInset = 0 }: TranscriptReaderProps) => {
+  const { t } = useTranslation();
   const { page } = useReaderStyle();
   const transcript = useTranscriptStore((state) => state.transcripts[book.id]);
   const isPending = useTranscriptStore((state) => !!state.pendingBooks[book.id]);
@@ -529,10 +521,7 @@ export const TranscriptReader = ({ book, bottomInset = 0 }: TranscriptReaderProp
   const segments = useMemo(() => transcript?.segments ?? [], [transcript]);
   const chapterIndex = liveChapter ?? findChapterIndex(book.chapters, savedPosition);
   const totalSec = liveDuration > 0 ? liveDuration : book.durationSec;
-  const range = useMemo(
-    () => segmentRange(segments, chapterBounds(book.chapters, chapterIndex, totalSec)),
-    [segments, book.chapters, chapterIndex, totalSec],
-  );
+  const range = useMemo(() => segmentRange(segments, chapterBounds(book.chapters, chapterIndex, totalSec)), [segments, book.chapters, chapterIndex, totalSec]);
 
   const isMaking = isPending && progress !== undefined;
   const working = <PageWorking page={page} isMaking={isMaking} progress={progress ?? 0} onStop={() => cancel(book.id)} bottomInset={bottomInset} />;
@@ -542,9 +531,9 @@ export const TranscriptReader = ({ book, bottomInset = 0 }: TranscriptReaderProp
     return (
       <PageMessage
         page={page}
-        title={transcriptError ? 'No text yet' : 'Read along'}
-        body={transcriptError ?? 'Get the text of this book to follow it while you listen.'}
-        action={{ label: transcriptError ? 'Try again' : 'Get the text', onPress: () => void getText(book.id) }}
+        title={transcriptError ? t('player.noTextYet') : t('player.readAlongTitle')}
+        body={transcriptError ?? t('player.readAlongBody')}
+        action={{ label: transcriptError ? t('common.tryAgain') : t('player.getText'), onPress: () => void getText(book.id) }}
         isFailed={!!transcriptError}
         bottomInset={bottomInset}
       />
@@ -558,9 +547,9 @@ export const TranscriptReader = ({ book, bottomInset = 0 }: TranscriptReaderProp
     return (
       <PageMessage
         page={page}
-        title="No text in this chapter"
+        title={t('player.noTextInChapter')}
         body={isUnfinished ? transcriptError : undefined}
-        action={isUnfinished ? { label: 'Make the text', onPress: () => void getText(book.id) } : undefined}
+        action={isUnfinished ? { label: t('player.makeText'), onPress: () => void getText(book.id) } : undefined}
         bottomInset={bottomInset}
       />
     );
@@ -574,7 +563,7 @@ export const TranscriptReader = ({ book, bottomInset = 0 }: TranscriptReaderProp
       first={range.first}
       last={range.last}
       bottomInset={bottomInset}
-      statusNote={isMaking ? `Making the rest of the text… ${Math.round((progress ?? 0) * 100)}%` : null}
+      statusNote={isMaking ? t('player.makingRestOfText', { percent: Math.round((progress ?? 0) * 100) }) : null}
     />
   );
 };

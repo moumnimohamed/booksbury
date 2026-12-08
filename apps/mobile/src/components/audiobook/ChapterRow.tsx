@@ -1,5 +1,6 @@
 import Pause from 'lucide-react-native/icons/pause';
 import Play from 'lucide-react-native/icons/play';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/ui/Icon';
@@ -28,6 +29,7 @@ type ChapterRowProps = {
  * sits on a neutral surface with a play or pause icon in place of its number.
  */
 export const ChapterRow = ({ chapter, active, playing, onPress, disabled = false }: ChapterRowProps) => {
+  const { t } = useTranslation();
   const { touch } = useAudience();
   return (
     <Tap
@@ -41,7 +43,7 @@ export const ChapterRow = ({ chapter, active, playing, onPress, disabled = false
       pressedBg="surface200"
       onPress={onPress}
       disabled={disabled}
-      accessibilityLabel={`Chapter ${chapter.index + 1}, ${chapter.title}`}
+      accessibilityLabel={t('book.chapterLabel', { number: chapter.index + 1, title: chapter.title })}
       accessibilityState={{ selected: active, disabled }}
       style={{ minHeight: touch + space[2] }}>
       <View style={styles.number}>

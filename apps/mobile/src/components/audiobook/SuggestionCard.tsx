@@ -1,4 +1,5 @@
 import Sparkles from 'lucide-react-native/icons/sparkles';
+import { useTranslation } from 'react-i18next';
 
 import { IconButton } from '@/components/ui/IconButton';
 import { CAN_EDIT_SUGGESTION_COVERS } from '@/constants/curation';
@@ -26,12 +27,13 @@ type SuggestionCardProps = {
  * it for every learner.
  */
 export const SuggestionCard = ({ video, onPress, width, loading }: SuggestionCardProps) => {
+  const { t } = useTranslation();
   const cover = useSuggestionCoverStore(coverFor(video.videoId));
   const isPainting = useSuggestionCoverStore(isPaintingCover(video.videoId));
   const paint = useSuggestionCoverStore((state) => state.paint);
 
   const handlePaint = (): void =>
-    requireAccount('Sign in to paint covers. They are saved for everyone.', () => {
+    requireAccount(t('book.signInToPaint'), () => {
       void paint({ videoId: video.videoId, title: video.title, author: video.author });
     });
 
@@ -54,7 +56,7 @@ export const SuggestionCard = ({ video, onPress, width, loading }: SuggestionCar
             loading={isPainting}
             disabled={isPainting}
             onPress={handlePaint}
-            accessibilityLabel={cover ? `Paint a new cover for ${video.title}` : `Paint a cover for ${video.title}`}
+            accessibilityLabel={t(cover ? 'book.paintNewCoverFor' : 'book.paintCoverFor', { title: video.title })}
           />
         ) : undefined
       }

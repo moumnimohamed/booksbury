@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import List from 'lucide-react-native/icons/list';
+import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { ChapterRow } from '@/components/audiobook/ChapterRow';
@@ -24,6 +25,7 @@ type ChaptersSheetProps = {
 
 /** The chapter list, shown in the book sheet. Picking a chapter plays it and closes the sheet. */
 export const ChaptersSheet = ({ book, onClose }: ChaptersSheetProps) => {
+  const { t } = useTranslation();
   const router = useRouter();
   const player = useBookPlayer(book);
 
@@ -35,7 +37,7 @@ export const ChaptersSheet = ({ book, onClose }: ChaptersSheetProps) => {
   return (
     <>
       <Text variant="title" accessibilityRole="header" style={styles.title}>
-        Chapters
+        {t('book.chaptersTitle')}
       </Text>
       <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
         {book.chapters.map((chapter) => (
@@ -57,7 +59,7 @@ export const ChaptersSheet = ({ book, onClose }: ChaptersSheetProps) => {
             items={[
               {
                 icon: List,
-                title: book.chapters.length > 1 ? 'Edit chapters' : 'Add chapters from timestamps',
+                title: book.chapters.length > 1 ? t('book.editChapters') : t('book.addChaptersFromTimestamps'),
                 hasChevron: true,
                 onPress: handleEditChapters,
               },
