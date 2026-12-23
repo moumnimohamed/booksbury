@@ -25,6 +25,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 const DATABASE_ID = 'dunkey';
 const FLASHCARDS_TABLE_ID = 'flashcards';
+const COLLECTIONS_TABLE_ID = 'flashcard_collections';
 const CARD_IMAGES_BUCKET_ID = 'card-images';
 const SUGGESTION_COVERS_TABLE_ID = 'suggestion_covers';
 const CARD_PROGRESS_TABLE_ID = 'card_progress';
@@ -85,6 +86,30 @@ const waitForColumns = async (tableId) => {
   throw new Error('The columns are still being built. Run the script again in a minute.');
 };
 
+// Run separately on existing installations without changing any function or bucket.
+// Unassigned rows already belong to Default, so this never rewrites learner data.
+async function setupCollections() {
+  await ensureColumn(FLASHCARDS_TABLE_ID, 'collectionId', (params) =>
+    tables.createVarcharColumn({ ...params, size: MAX_ID, required: false }));
+  await ensure(
+    `table ${COLLECTIONS_TABLE_ID}`,
+    () => tables.getTable({ databaseId: DATABASE_ID, tableId: COLLECTIONS_TABLE_ID }),
+    () => tables.createTable({
+      databaseId: DATABASE_ID, tableId: COLLECTIONS_TABLE_ID, name: 'Flashcard collections',
+      permissions: [Permission.create(Role.users())], rowSecurity: true,
+    }),
+  );
+  await ensureColumn(COLLECTIONS_TABLE_ID, 'name', (params) => tables.createVarcharColumn({ ...params, size: 80, required: true }));
+  await ensureColumn(COLLECTIONS_TABLE_ID, 'createdAt', (params) => tables.createBigIntColumn({ ...params, required: true }));
+  await Promise.all([waitForColumns(FLASHCARDS_TABLE_ID), waitForColumns(COLLECTIONS_TABLE_ID)]);
+}
+
+if (process.argv.includes('--collections-only')) {
+  await setupCollections();
+  console.log('Collections ready.');
+  process.exit(0);
+}
+
 await ensure(
   `database ${DATABASE_ID}`,
   () => tables.get({ databaseId: DATABASE_ID }),
@@ -128,7 +153,7 @@ await ensureColumn(FLASHCARDS_TABLE_ID, 'reviewedAt', bigint());
 await ensureColumn(FLASHCARDS_TABLE_ID, 'createdAt', bigint(true));
 await ensureColumn(FLASHCARDS_TABLE_ID, 'updatedAt', bigint(true));
 
-await waitForColumns(FLASHCARDS_TABLE_ID);
+await setupCollections();
 
 try {
   await tables.createIndex({

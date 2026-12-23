@@ -1,0 +1,221 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Folder, FolderPlus, Upload, X } from 'lucide-react';
+import {
+  DEFAULT_COLLECTION_ID, MAX_COLLECTION_NAME, cardsInCollection, cleanCollectionName,
+  collectionCounts, nameTaken, type CardCollection,
+} from '@booksbury/shared';
+import { CsvError, MAX_CSV_BYTES, importCards, parseCardCsv, planImport, type CsvCard } from '@booksbury/shared/csv';
+import { createCollection, saveRemoteCard } from '@/lib/appwrite';
+import type { Flashcard } from '@/lib/types';
+import styles from './Collections.module.css';
+
+export const translationLanguages = { en: 'English', fr: 'French', ar: 'Arabic', es: 'Spanish' };
+type Selection = { choices: CardCollection[]; selected: string; choose: (id: string) => void };
+type Props = Selection & {
+  uid: string;
+  cards: Flashcard[];
+  language: string;
+  onCreate: (item: CardCollection) => void;
+  onImport: (id: string, cards: Flashcard[]) => void;
+};
+
+export function CollectionSelect({ choices, selected, choose }: Selection) {
+  return (
+    <label>
+      Collection
+      <select className={styles.select} value={selected} onChange={(event) => choose(event.target.value)}>
+        {choices.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+      </select>
+    </label>
+  );
+}
+
+function Dialog({ title, children, busy, close }: { title: string; children: ReactNode; busy: boolean; close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const element = dialog.current!;
+    element.showModal();
+    return () => element.close();
+  }, []);
+  return (
+    <dialog ref={dialog} className={styles.dialog} aria-labelledby="dialog-title" onCancel={(event) => {
+      event.preventDefault();
+      if (!busy) close();
+    }}>
+      <div className="modal-header">
+        <h2 id="dialog-title">{title}</h2>
+        <button className="icon-btn" type="button" aria-label="Close" disabled={busy} onClick={close}><X size={20} /></button>
+      </div>
+      {children}
+    </dialog>
+  );
+}
+
+function describeCsvError(error: unknown) {
+  if (!(error instanceof CsvError)) return 'Could not read this file. Choose a UTF-8 CSV file.';
+  switch (error.issue) {
+    case 'empty': return 'This CSV has no cards.';
+    case 'limit': return 'Choose a file up to 1 MB with at most 500 cards.';
+    case 'missing': return `Row ${error.row} is missing the card text.`;
+    case 'length': return `Row ${error.row} exceeds 2,000 characters in a field.`;
+    case 'format': return `Check row ${error.row}. Use two columns and put quotes around text that contains commas.`;
+  }
+}
+
+function ImportDialog({ choices, cards, selected, language, close, finish }: Pick<Props, 'choices' | 'cards' | 'selected' | 'language'> & {
+  close: () => void;
+  finish: (id: string, added: Flashcard[], error: unknown) => void;
+}) {
+  const [destination, setDestination] = useState(selected);
+  const [translateTo, setTranslateTo] = useState(language);
+  const [rows, setRows] = useState<CsvCard[]>([]);
+  const [error, setError] = useState('');
+  const [reading, setReading] = useState(false);
+  const [done, setDone] = useState<number | null>(null);
+  const busy = done !== null;
+  const { fresh, skipped } = planImport(rows, cardsInCollection(cards, destination).map((card) => ({
+    text: card.text,
+    translation: card.translations?.[translateTo] ?? (card.translations ? '' : card.translation),
+  })));
+
+  async function preview(file?: File) {
+    setError('');
+    setRows([]);
+    if (!file) return;
+    setReading(true);
+    try {
+      if (!/\.csv$/i.test(file.name)) throw new Error();
+      if (file.size > MAX_CSV_BYTES) throw new CsvError('limit');
+      setRows(parseCardCsv(await file.text()));
+    } catch (cause) {
+      setError(describeCsvError(cause));
+    } finally {
+      setReading(false);
+    }
+  }
+
+  async function confirm() {
+    if (busy || !fresh.length) return;
+    setDone(0);
+    const { saved, error: failure } = await importCards(fresh, (row) => saveRemoteCard({
+      ...row,
+      collectionId: destination === DEFAULT_COLLECTION_ID ? null : destination,
+      id: crypto.randomUUID(),
+      createdAt: Date.now(),
+    }, undefined, translateTo), setDone);
+    finish(destination, saved.reverse(), failure);
+  }
+
+  return (
+    <Dialog title="Import CSV" close={close} busy={busy}>
+      <fieldset disabled={busy} className={styles.fields}>
+        <CollectionSelect choices={choices} selected={destination} choose={setDestination} />
+        <label>
+          Translation language
+          <select className={styles.select} value={translateTo} onChange={(event) => setTranslateTo(event.target.value)}>
+            {Object.entries(translationLanguages).map(([code, name]) => <option value={code} key={code}>{name}</option>)}
+          </select>
+        </label>
+        <label className={styles.file}>
+          CSV file
+          <input type="file" accept=".csv,text/csv" disabled={reading} onChange={(event) => void preview(event.target.files?.[0])} />
+        </label>
+        <p className="muted">
+          Use two columns, <b>text</b> and <b>translation</b>. Up to 500 cards or 1 MB.{' '}
+          <a href="/flashcards.csv" download>Download example</a>
+        </p>
+      </fieldset>
+      {error && <p className={styles.error} role="alert">{error}</p>}
+      {rows.length > 0 && (
+        <div aria-live="polite">
+          <strong>{fresh.length} new · {skipped} duplicates skipped</strong>
+          {fresh.slice(0, 3).map((row, index) => (
+            <div key={index} className={styles.preview}>
+              <span dir="auto">{row.text}</span><span dir="auto">{row.translation}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="modal-footer">
+        <button type="button" className="secondary-btn" disabled={busy} onClick={close}>Cancel</button>
+        <button type="button" className="primary-btn" disabled={busy || reading || !fresh.length} onClick={confirm}>
+          {busy ? `Importing ${done} / ${fresh.length}` : 'Import cards'}
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+export function CollectionBar({ uid, cards, choices, selected, choose, language, onCreate, onImport }: Props) {
+  const [mode, setMode] = useState<'new' | 'csv' | null>(null);
+  const [name, setName] = useState('');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const counts = collectionCounts(cards);
+  const clean = cleanCollectionName(name);
+  const taken = nameTaken(choices, clean);
+  const close = () => setMode(null);
+
+  async function create() {
+    if (!clean || busy || taken) return;
+    setBusy(true);
+    try {
+      onCreate(await createCollection(uid, clean));
+      close();
+    } catch (cause) {
+      setError((cause as { code?: number })?.code === 404
+        ? 'Collections need a one-time Appwrite update. Ask the project owner to run npm run appwrite:collections.'
+        : 'Could not create this collection. Check your connection and try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className={styles.bar} aria-label="Flashcard collections">
+      <div className={styles.actions}>
+        <h2>Collections</h2>
+        <button className="secondary-btn" onClick={() => { setName(''); setError(''); setNotice(''); setMode('new'); }}>
+          <FolderPlus size={17} /> New collection
+        </button>
+        <button className="secondary-btn" onClick={() => { setNotice(''); setMode('csv'); }}>
+          <Upload size={17} /> Import CSV
+        </button>
+      </div>
+      <div className={styles.choices}>
+        {choices.map((item) => (
+          <button key={item.id} aria-pressed={selected === item.id} title={item.name}
+            onClick={() => { setNotice(''); if (selected !== item.id) choose(item.id); }}>
+            <Folder size={18} /><span>{item.name}</span><b>{counts.get(item.id) ?? 0}</b>
+          </button>
+        ))}
+      </div>
+      {notice && <p className={styles.notice} role="status">{notice}</p>}
+      {mode === 'new' && (
+        <Dialog title="New collection" busy={busy} close={close}>
+          <form onSubmit={(event) => { event.preventDefault(); void create(); }}>
+            <label>Collection name
+              <input className={styles.select} autoFocus required maxLength={MAX_COLLECTION_NAME} value={name}
+                placeholder="e.g. French vocabulary" disabled={busy} onChange={(event) => setName(event.target.value)} />
+            </label>
+            {(taken || error) && <p role="alert" className={styles.error}>{taken ? 'Choose a different name.' : error}</p>}
+            <div className="modal-footer">
+              <button className="secondary-btn" type="button" disabled={busy} onClick={close}>Cancel</button>
+              <button className="primary-btn" type="submit" disabled={!clean || busy || taken}>Create collection</button>
+            </div>
+          </form>
+        </Dialog>
+      )}
+      {mode === 'csv' && (
+        <ImportDialog cards={cards} choices={choices} selected={selected} language={language} close={close}
+          finish={(id, added, failure) => {
+            onImport(id, added);
+            setNotice(failure ? `Imported ${added.length} before the upload stopped. Check your connection and retry the file. Already saved cards will be skipped.`
+              : `Imported ${added.length} into ${choices.find((item) => item.id === id)?.name}.`);
+            close();
+          }} />
+      )}
+    </section>
+  );
+}

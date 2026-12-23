@@ -11,13 +11,16 @@
     "android": "npm run android -w @booksbury/mobile",
     "ios": "npm run ios -w @booksbury/mobile",
     "web": "npm run web -w @booksbury/mobile",
+    "web:dev": "npm run dev -w @booksbury/web",
+    "web:build": "npm run build -w @booksbury/web",
     "extension:build": "npm run build -w @booksbury/extension",
     "extension:watch": "npm run watch -w @booksbury/extension",
     "extension:chrome": "npm run chrome -w @booksbury/extension",
     "lint": "npm run lint -w @booksbury/mobile",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
-    "appwrite:setup": "node --env-file-if-exists=apps/mobile/.env.local scripts/setup-appwrite.mjs"
+    "appwrite:setup": "node --env-file-if-exists=apps/mobile/.env.local scripts/setup-appwrite.mjs",
+    "appwrite:collections": "npm run appwrite:setup -- --collections-only"
   },
   "devDependencies": {
     "node-appwrite": "^32.6.0"

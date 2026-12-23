@@ -10,6 +10,7 @@ const config = getDefaultConfig(__dirname);
 // workspace packages from their own folders instead of through node_modules.
 const WORKSPACE_PACKAGES = {
   '@booksbury/shared': path.resolve(__dirname, '../../packages/shared/src/index.ts'),
+  '@booksbury/shared/csv': path.resolve(__dirname, '../../packages/shared/src/cardCsv.ts'),
 };
 
 config.resolver.resolveRequest = (context, moduleName, platform) => {

@@ -30,6 +30,7 @@ const originOf = (value: unknown, fallback: CardOrigin): CardOrigin =>
 export const toRemote = (card: Flashcard, now: number): RemoteFlashcard => {
   const fileId = card.image?.remoteFileId ?? null;
   return {
+    ...(card.collectionId !== undefined && { collectionId: card.collectionId }),
     text: card.text,
     translations: JSON.stringify(card.translations ?? {}),
     bookId: card.bookId,
@@ -61,6 +62,7 @@ export const fromRemote = (id: string, data: Partial<RemoteFlashcard>, previous?
   const keepsLocalFile = !!fileId && previous?.image?.remoteFileId === fileId;
   return {
     id,
+    ...(data.collectionId && { collectionId: data.collectionId }),
     text: data.text ?? '',
     translations: parseTranslations(data.translations),
     bookId: data.bookId ?? '',

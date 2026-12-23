@@ -16,6 +16,10 @@
 
 export const DATABASE_ID = 'dunkey';
 export const FLASHCARDS_TABLE_ID = 'flashcards';
+export const COLLECTIONS_TABLE_ID = 'flashcard_collections';
+export const MAX_COLLECTION_NAME = 80;
+export type RemoteCollection = { name: string; createdAt: number };
+export type CardCollection = RemoteCollection & { id: string };
 export const CARD_IMAGES_BUCKET_ID = 'card-images';
 
 /**
@@ -47,6 +51,8 @@ export const CARD_ORIGINS: readonly CardOrigin[] = ['reader', 'form', 'extension
 
 /** One flashcard row (without Appwrite's own `$id`, `$permissions`...). */
 export type RemoteFlashcard = {
+  /** Missing or null is the owner's built-in Default collection, including legacy and extension cards. */
+  collectionId?: string | null;
   text: string;
   /** Translations by language code, as JSON: `{"fr":"..."}`. `'{}'` when none. */
   translations: string;

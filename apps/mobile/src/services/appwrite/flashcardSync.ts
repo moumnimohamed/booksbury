@@ -8,7 +8,7 @@ import type { Flashcard } from '@/types/flashcard';
 import { applyRemoteChange, cardsMissingImage, cardsToUpload, fromRemote, toRemote } from '@/utils/flashcardRemote';
 
 import { appwriteClient, appwriteStorage, appwriteTables } from './appwrite';
-import { CARD_IMAGES_BUCKET_ID, DATABASE_ID, FLASHCARDS_TABLE_ID, type RemoteFlashcard } from '@booksbury/shared';
+import { CARD_IMAGES_BUCKET_ID, COLLECTIONS_TABLE_ID, DATABASE_ID, FLASHCARDS_TABLE_ID, readCollections, type CardCollection, type RemoteCollection, type RemoteFlashcard } from '@booksbury/shared';
 
 /**
  * Keeps the learner's flashcards in Appwrite, the source of truth: a TablesDB
@@ -26,6 +26,7 @@ const UPLOADED_KEY = storageKey('cards-uploaded-for');
 const PAGE_SIZE = 100;
 
 const TABLE = { databaseId: DATABASE_ID, tableId: FLASHCARDS_TABLE_ID } as const;
+const COLLECTIONS = { databaseId: DATABASE_ID, tableId: COLLECTIONS_TABLE_ID };
 const CARDS_CHANNEL = Channel.tablesdb(DATABASE_ID).table(FLASHCARDS_TABLE_ID).row().toString();
 
 /** Only the owner reads, changes or deletes a card or its picture. */
@@ -36,6 +37,24 @@ const ownerPermissions = (uid: string): string[] => [
 ];
 
 const isNotFound = (error: unknown): boolean => error instanceof AppwriteException && error.code === 404;
+
+export async function createCollection(uid: string, name: string): Promise<CardCollection> {
+  const data = { name, createdAt: Date.now() };
+  const row = await appwriteTables.createRow({
+    ...COLLECTIONS, rowId: ID.unique(), data, permissions: ownerPermissions(uid),
+  });
+  return { id: row.$id, ...data };
+}
+
+const listCollections = () => readCollections((limit, cursor) =>
+  appwriteTables.listRows<Models.Row & RemoteCollection>({
+    ...COLLECTIONS, queries: [Query.limit(limit), ...(cursor ? [Query.cursorAfter(cursor)] : [])], total: false,
+  }),
+).catch((error) => {
+  // A project awaiting the additive migration can still use Default.
+  if (isNotFound(error)) return [];
+  throw error;
+});
 
 const contentTypeOf = (fileName: string): string => {
   if (fileName.endsWith('.png')) return 'image/png';
@@ -113,6 +132,9 @@ export const deleteAllCards = async (): Promise<void> => {
   for (const row of await listAllCards()) {
     await deleteCard({ id: row.$id, image: row.imageFileId ? { url: '', fileName: null, seed: 0, remoteFileId: row.imageFileId } : null });
   }
+  for (const collection of await listCollections()) {
+    await appwriteTables.deleteRow({ ...COLLECTIONS, rowId: collection.id });
+  }
 };
 
 /**
@@ -155,6 +177,7 @@ const downloadCardImage = async (cardId: string, fileId: string): Promise<string
 export const watchCards = (
   currentCards: () => readonly Flashcard[],
   onCards: (cards: Flashcard[]) => void,
+  onCollections: (collections: CardCollection[]) => void,
   onError: (error: Error) => void,
 ): (() => void) => {
   let isActive = true;
@@ -206,15 +229,32 @@ export const watchCards = (
     publish(applyRemoteChange(cards, fromRemote(row.$id, row, previous), isDeleted));
   };
 
+  let revision = 0;
+  const refreshCollections = async () => {
+    const request = ++revision;
+    try {
+      const collections = await listCollections();
+      if (isActive && request === revision) onCollections(collections);
+    } catch (error) {
+      if (isActive && error instanceof Error) onError(error);
+    }
+  };
   const unsubscribe = appwriteClient.subscribe<CardRow>(CARDS_CHANNEL, handleEvent);
+  const channel = Channel.tablesdb(DATABASE_ID).table(COLLECTIONS_TABLE_ID).row().toString();
+  const stopCollections = appwriteClient.subscribe(channel, () => void refreshCollections());
   const appStateSubscription = AppState.addEventListener('change', (state) => {
-    if (state === 'active') void load();
+    if (state === 'active') {
+      void refreshCollections();
+      void load();
+    }
   });
+  void refreshCollections();
   void load();
 
   return () => {
     isActive = false;
     unsubscribe();
+    stopCollections();
     appStateSubscription.remove();
   };
 };

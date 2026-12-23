@@ -1,0 +1,235 @@
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+  grid-template-areas: 'art panel';
+  min-height: 100vh;
+  min-height: 100svh;
+  font-weight: 500;
+  position: relative;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.8px;
+  position: absolute;
+  top: clamp(24px, 4vh, 48px);
+  left: clamp(24px, 3vw, 48px);
+  z-index: 1;
+}
+
+.brand img {
+  border-radius: 12px;
+}
+
+.panel {
+  grid-area: panel;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: 40px 32px;
+}
+
+.form {
+  width: min(100%, 392px);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.form h1 {
+  font-size: clamp(30px, 3vw, 38px);
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: -1px;
+  margin: 0;
+}
+
+.form p {
+  margin: -10px 0 10px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.form label {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.field {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 4px 0 16px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  border-radius: 16px;
+}
+
+.field:focus-within {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px var(--sun-soft);
+}
+
+.field input {
+  flex: 1;
+  min-width: 0;
+  height: 52px;
+  padding: 0;
+  font-size: 16px;
+  font-weight: 500;
+  background: transparent;
+  color: var(--ink);
+  border: none;
+  outline: none;
+}
+
+.field input::placeholder {
+  color: #746a59;
+}
+.field button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.field button:hover {
+  background: var(--line);
+}
+.error {
+  color: #b53d27;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.submit {
+  background: var(--yellow);
+  color: #2a2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 999px;
+  min-height: 54px;
+  font-size: 17px;
+  font-weight: 800;
+  margin-top: 6px;
+}
+
+.submit:hover {
+  background: #ffd21f;
+}
+.form button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+.form button[aria-busy='true'] {
+  cursor: wait;
+}
+.switchMode {
+  text-align: center;
+  font-size: 15px;
+  color: var(--muted);
+}
+.switchMode button {
+  color: var(--ink);
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 6px 2px;
+}
+
+.art {
+  grid-area: art;
+  background: var(--yellow);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(36px, 6vh, 64px);
+  padding: 118px 24px 68px;
+}
+
+.art strong {
+  font-size: clamp(30px, 3.4vw, 54px);
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  text-align: center;
+}
+
+.stack {
+  position: relative;
+  width: min(72%, 38vh, 336px);
+  aspect-ratio: 1;
+  transform: rotate(-6deg);
+}
+
+.stack::before,
+.mascot {
+  position: absolute;
+  inset: 0;
+  border-radius: 12%;
+  box-shadow: 0 8px 24px rgb(31 27 20 / 10%);
+}
+
+.stack::before {
+  content: '';
+  background: #fff8d9;
+  transform: rotate(15deg);
+}
+
+/* The mobile thinking sheet has six columns and four rows. Frame 6 faces forward. */
+.mascot {
+  background: white url('/donkey-thinking.png') no-repeat 0 33.333333% / 600% 400%;
+}
+
+.spark,
+.smallSpark {
+  position: absolute;
+}
+.spark {
+  top: -5%;
+  right: -12%;
+}
+.smallSpark {
+  top: 8%;
+  right: -17%;
+}
+
+@media (max-width: 760px) {
+  .page {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: clamp(24px, 6vh, 48px);
+    padding: 24px clamp(20px, 6vw, 40px);
+  }
+  .art {
+    display: none;
+  }
+  .brand,
+  .panel {
+    position: static;
+    width: min(100%, 392px);
+    margin-inline: auto;
+  }
+  .panel {
+    padding: 0;
+  }
+}
+
+@media (max-height: 640px) {
+  .form {
+    gap: 14px;
+  }
+  .form p {
+    margin: -6px 0 2px;
+  }
+}

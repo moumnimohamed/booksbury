@@ -9,6 +9,7 @@ import type { BookCover } from './audiobook';
  */
 export type Flashcard = {
   id: string;
+  collectionId?: string | null;
   bookId: string;
   /** Kept on the card so it still reads well after the book is deleted. */
   bookTitle: string;

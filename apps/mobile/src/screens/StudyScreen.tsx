@@ -1,3 +1,4 @@
+import { cardsInCollection } from '@booksbury/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import Check from 'lucide-react-native/icons/check';
 import X from 'lucide-react-native/icons/x';
@@ -70,11 +71,12 @@ export const StudyScreen = () => {
   const router = useRouter();
   const goBack = useGoBack();
   const { isKids } = useAudience();
-  const { deck: deckParam } = useLocalSearchParams<{ deck?: string }>();
+  const { deck: deckParam, collectionId } = useLocalSearchParams<{ deck?: string; collectionId?: string }>();
   const deckMode: DeckMode = deckParam === 'weekly' ? 'weekly' : 'all';
   const isSignedIn = useAuthStore((state) => !!state.user);
   const learnerName = useLearnerName();
-  const cards = useFlashcardStore((state) => state.cards);
+  const library = useFlashcardStore((state) => state.cards);
+  const cards = useMemo(() => collectionId ? cardsInCollection(library, collectionId) : library, [library, collectionId]);
   const progress = useLearningStore((state) => state.progress);
   const isReminderPromptShown = useLearningStore((state) => state.reminder.isPromptShown);
   const swipe = useLearningStore((state) => state.swipe);

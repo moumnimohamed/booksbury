@@ -1,0 +1,170 @@
+import { Account, AppwriteException, Client, ID, Permission, Query, Role, Storage, TablesDB, type Models } from 'appwrite';
+import { CARD_IMAGES_BUCKET_ID, COLLECTIONS_TABLE_ID, DATABASE_ID, FLASHCARDS_TABLE_ID, readCollections, type CardCollection, type RemoteCollection, type RemoteFlashcard } from '@booksbury/shared';
+import { parseTranslations } from '../../../mobile/src/utils/flashcardRemote';
+import type { Flashcard, User } from './types';
+
+const endpoint = process.env.NEXT_PUBLIC_APPWRITE_ENDPOINT?.trim().replace(/\/+$/, '') ?? '';
+const projectId = process.env.NEXT_PUBLIC_APPWRITE_PROJECT_ID?.trim() ?? '';
+export const isAppwriteConfigured = Boolean(endpoint && projectId && projectId !== 'your_project_id');
+
+const client = new Client();
+// The browser supplies its origin. Register the hostname in the Appwrite console.
+if (isAppwriteConfigured) client.setEndpoint(endpoint).setProject(projectId);
+
+const account = new Account(client);
+const tables = new TablesDB(client);
+const storage = new Storage(client);
+const table = { databaseId: DATABASE_ID, tableId: FLASHCARDS_TABLE_ID };
+const collectionTable = { databaseId: DATABASE_ID, tableId: COLLECTIONS_TABLE_ID };
+
+export const loadRemoteCollections = () => readCollections((limit, cursor) =>
+  tables.listRows<Models.Row & RemoteCollection>({
+    ...collectionTable, queries: [Query.limit(limit), ...(cursor ? [Query.cursorAfter(cursor)] : [])],
+  }),
+).catch((error) => {
+  if (error instanceof AppwriteException && error.code === 404) return [];
+  throw error;
+});
+
+export async function createCollection(uid: string, name: string): Promise<CardCollection> {
+  const data = { name, createdAt: Date.now() };
+  const role = Role.user(uid);
+  if (!isAppwriteConfigured) return { id: crypto.randomUUID(), ...data };
+  const row = await tables.createRow({
+    ...collectionTable,
+    rowId: ID.unique(),
+    data,
+    permissions: [Permission.read(role), Permission.update(role), Permission.delete(role)],
+  });
+  return { id: row.$id, ...data };
+}
+
+async function currentUser(): Promise<User> {
+  const user = await account.get();
+  return { uid: user.$id, name: user.name || user.email.split('@')[0] || 'Learner', email: user.email };
+}
+
+export async function appwriteUser(): Promise<User | null> {
+  if (!isAppwriteConfigured) return null;
+  try {
+    return await currentUser();
+  } catch (error) {
+    if (error instanceof AppwriteException && error.code === 401) return null;
+    throw error;
+  }
+}
+
+export async function login(email: string, password: string): Promise<User> {
+  await account.createEmailPasswordSession({ email: email.trim(), password });
+  return currentUser();
+}
+
+export async function signup(name: string, email: string, password: string): Promise<User> {
+  await account.create({ userId: ID.unique(), email: email.trim(), password, name: name.trim() });
+  return login(email, password);
+}
+
+export async function logout() {
+  if (!isAppwriteConfigured) return;
+  try {
+    await account.deleteSession({ sessionId: 'current' });
+  } catch (error) {
+    if (!(error instanceof AppwriteException && error.code === 401)) throw error;
+  }
+}
+
+type CardRow = Models.Row & RemoteFlashcard;
+
+function fromRow(row: CardRow): Flashcard {
+  const translations = parseTranslations(row.translations);
+  return {
+    id: row.$id,
+    collectionId: row.collectionId ?? null,
+    text: row.text,
+    translations,
+    translation: Object.values(translations)[0] || '',
+    bookTitle: row.bookTitle || row.sourceTitle || '',
+    image: row.imageFileId
+      ? storage.getFileView({ bucketId: CARD_IMAGES_BUCKET_ID, fileId: row.imageFileId }).toString()
+      : undefined,
+    createdAt: row.createdAt,
+    reviewedAt: row.reviewedAt ?? undefined,
+    dueAt: row.dueAt ?? undefined,
+    intervalDays: row.intervalDays ?? undefined,
+  };
+}
+
+export async function loadRemoteCards(): Promise<Flashcard[]> {
+  const cards: Flashcard[] = [];
+  const limit = 100;
+  for (;;) {
+    const cursor = cards.at(-1)?.id;
+    const { rows } = await tables.listRows<CardRow>({
+      ...table,
+      queries: [Query.orderDesc('createdAt'), Query.limit(limit), ...(cursor ? [Query.cursorAfter(cursor)] : [])],
+    });
+    cards.push(...rows.map(fromRow));
+    if (rows.length < limit) return cards;
+  }
+}
+
+export async function saveRemoteCard(card: Flashcard, previous?: Flashcard, translateTo = 'en') {
+  const translations = { ...previous?.translations };
+  const language = Object.keys(translations)[0] || translateTo;
+  if (card.translation) translations[language] = card.translation;
+  else delete translations[language];
+  if (!isAppwriteConfigured) return { ...card, translations };
+
+  const updatedAt = Date.now();
+  if (previous) {
+    // Keep the phone's original source, picture, other translations and review data.
+    await tables.updateRow({
+      ...table,
+      rowId: card.id,
+      data: {
+        updatedAt,
+        ...(card.collectionId !== previous.collectionId && { collectionId: card.collectionId ?? null }),
+        ...(card.text !== previous.text && { text: card.text }),
+        ...(card.bookTitle !== previous.bookTitle && { bookTitle: card.bookTitle }),
+        ...(card.translation !== previous.translation && { translations: JSON.stringify(translations) }),
+      },
+    });
+  } else {
+    const data: RemoteFlashcard = {
+      ...(card.collectionId && { collectionId: card.collectionId }),
+      text: card.text,
+      translations: JSON.stringify(translations),
+      bookId: '',
+      bookTitle: card.bookTitle || '',
+      startSec: 0,
+      endSec: 0,
+      sourceUrl: null,
+      sourceTitle: null,
+      origin: 'form',
+      imageFileId: null,
+      imageProvider: null,
+      imageSeed: null,
+      intervalDays: null,
+      dueAt: null,
+      reviewedAt: null,
+      createdAt: card.createdAt,
+      updatedAt,
+    };
+    await tables.createRow({ ...table, rowId: card.id, data });
+  }
+  return { ...card, translations };
+}
+
+export async function saveReview(card: Flashcard) {
+  if (!isAppwriteConfigured) return;
+  const { reviewedAt, intervalDays, dueAt } = card;
+  await tables.updateRow({
+    ...table,
+    rowId: card.id,
+    data: { reviewedAt, intervalDays, dueAt, updatedAt: Date.now() },
+  });
+}
+
+export async function deleteRemoteCard(id: string) {
+  if (isAppwriteConfigured) await tables.deleteRow({ ...table, rowId: id });
+}

@@ -1,3 +1,4 @@
+import { collectionIdOf } from '@booksbury/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import Book from 'lucide-react-native/icons/book';
 import Bookmark from 'lucide-react-native/icons/bookmark';
@@ -208,7 +209,8 @@ export const LibraryScreen = () => {
   const params = useLocalSearchParams<{ section?: string }>();
   const asSection = (value?: string): Section => SECTIONS.find((section) => section.key === value)?.key ?? 'books';
   const [librarySection, setLibrarySection] = useState<Section>(asSection(params.section));
-  const cardCount = useFlashcardStore((state) => state.cards.length);
+  const collectionId = useFlashcardStore((state) => state.selectedCollectionId);
+  const canStudy = useFlashcardStore((state) => state.cards.some((card) => librarySection !== 'flashcards' || collectionIdOf(card) === collectionId));
   // "See flashcards" in the reader opens this tab on Flashcards. Adjusted during render, as React recommends.
   const [sectionParam, setSectionParam] = useState(params.section);
   if (params.section !== sectionParam) {
@@ -236,7 +238,8 @@ export const LibraryScreen = () => {
         <Menu
           placement="above"
           items={[
-            { key: 'study', label: t('library.studyFlashcards'), icon: GraduationCap, disabled: cardCount === 0, onPress: () => router.navigate('/study') },
+            { key: 'study', label: t('library.studyFlashcards'), icon: GraduationCap, disabled: !canStudy,
+              onPress: () => router.navigate(librarySection === 'flashcards' ? { pathname: '/study', params: { collectionId } } : '/study') },
             {
               key: 'card',
               label: t('library.addFlashcard'),

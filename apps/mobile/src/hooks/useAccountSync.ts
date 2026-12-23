@@ -42,6 +42,7 @@ export const useAccountSync = (): void => {
       unsubscribe = watchCards(
         () => useFlashcardStore.getState().cards,
         (cards) => useFlashcardStore.getState().replaceFromRemote(cards),
+        (collections) => useFlashcardStore.setState({ collections }),
         (error) => toast.error(i18n.t('account.cardsNotSynced'), { description: error.message }),
       );
     };

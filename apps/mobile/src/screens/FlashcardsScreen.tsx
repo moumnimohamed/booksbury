@@ -1,3 +1,4 @@
+import { cardsInCollection } from '@booksbury/shared';
 import { useRouter } from 'expo-router';
 import Clock from 'lucide-react-native/icons/clock';
 import Ellipsis from 'lucide-react-native/icons/ellipsis';
@@ -15,6 +16,8 @@ import { useTranslation } from 'react-i18next';
 import { FlatList, StyleSheet, View } from 'react-native';
 
 import { Cover } from '@/components/audiobook/Cover';
+import { CollectionPicker } from '@/components/flashcards/CollectionPicker';
+import { CsvImportButton } from '@/components/flashcards/CsvImportButton';
 import { Dunkey } from '@/components/mascot/Dunkey';
 import { Box } from '@/components/ui/Box';
 import { Button } from '@/components/ui/Button';
@@ -235,7 +238,10 @@ export const FlashcardList = () => {
   const bottomSpace = useBottomSpace();
   const { touch } = useAudience();
   const now = useNow();
-  const cards = useFlashcardStore((state) => state.cards);
+  const library = useFlashcardStore((state) => state.cards);
+  const collectionId = useFlashcardStore((state) => state.selectedCollectionId);
+  const selectCollection = useFlashcardStore((state) => state.selectCollection);
+  const cards = cardsInCollection(library, collectionId);
   const progress = useLearningStore((state) => state.progress);
   // The swipe deck: every card not known yet.
   const dueCards = buildDeck(cards, progress, 'all').length;
@@ -258,7 +264,10 @@ export const FlashcardList = () => {
       contentContainerStyle={[styles.list, { paddingBottom: bottomSpace + touch + space[4] }]}
       columnWrapperStyle={styles.columns}
       ListHeaderComponent={
-        cards.length > 0 ? (
+        <Box gap={3}>
+        <CollectionPicker value={collectionId} onChange={selectCollection} allowCreate />
+        <CsvImportButton collectionId={collectionId} />
+        {cards.length > 0 && (
           <Box row align="center" justify="between" gap={3}>
             <Box flex row wrap align="center" gap={2}>
               {dueCards > 0 ? (
@@ -275,10 +284,11 @@ export const FlashcardList = () => {
               label={t('flashcards.study')}
               icon={GraduationCap}
               variant={dueCards > 0 ? 'primary' : 'neutral'}
-              onPress={() => router.navigate('/study')}
+              onPress={() => router.navigate({ pathname: '/study', params: { collectionId } })}
             />
           </Box>
-        ) : undefined
+        )}
+        </Box>
       }
       ListEmptyComponent={
         <Box center gap={3} py={7}>

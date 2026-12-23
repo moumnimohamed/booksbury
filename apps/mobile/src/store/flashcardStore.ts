@@ -1,10 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { DEFAULT_COLLECTION_ID, type CardCollection } from '@booksbury/shared';
+import { importCards, type CsvCard } from '@booksbury/shared/csv';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { toast } from 'sonner-native';
 
 import { i18n } from '@/i18n/i18n';
-import { deleteCard, deleteRemoteImage, saveCard } from '@/services/appwrite/flashcardSync';
+import { createCollection, deleteCard, deleteRemoteImage, saveCard } from '@/services/appwrite/flashcardSync';
 import { CoverError, coverService, withRetry, type PaintResult } from '@/services/cover/coverService';
 import { toastPainted } from '@/services/cover/paintToast';
 import { translationService } from '@/services/translation/translationService';
@@ -18,6 +20,8 @@ import type { Flashcard } from '@/types/flashcard';
 import { skippedSummary } from '@/utils/imageProviderChain';
 
 type FlashcardState = {
+  collections: CardCollection[];
+  selectedCollectionId: string;
   /** Most recent first. */
   cards: Flashcard[];
   /** Cards whose image is being generated. Not persisted. */
@@ -37,6 +41,7 @@ type NewFlashcard = Pick<Flashcard, 'bookId' | 'bookTitle' | 'text' | 'startSec'
 
 /** What the "Add a flashcard" form saves. The translation is in the language `translateTo`. */
 export type FlashcardDraft = {
+  collectionId: string;
   text: string;
   translation: string;
   translateTo: string;
@@ -44,6 +49,10 @@ export type FlashcardDraft = {
 };
 
 type FlashcardActions = {
+  selectCollection: (id: string) => void;
+  addCollection: (name: string) => Promise<void>;
+  importCsv: (rows: CsvCard[], collectionId: string, translateTo: string, progress: (done: number) => void) =>
+    Promise<{ saved: Flashcard[]; error: unknown }>;
   add: (card: NewFlashcard) => Flashcard;
   /** Adds a card made by hand in the form. */
   create: (draft: FlashcardDraft) => Flashcard;
@@ -70,6 +79,20 @@ const without = <T>(record: Record<string, T>, key: string): Record<string, T> =
 const KNOWN_INTERVAL_DAYS = 3;
 
 const newId = (): string => `card_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+
+const cardFromDraft = (draft: FlashcardDraft): Flashcard => ({
+  id: newId(),
+  ...(draft.collectionId !== DEFAULT_COLLECTION_ID && { collectionId: draft.collectionId }),
+  bookId: '',
+  bookTitle: '',
+  text: draft.text.trim(),
+  startSec: 0,
+  endSec: 0,
+  image: draft.image,
+  createdAt: Date.now(),
+  translations: draft.translation.trim() ? { [draft.translateTo]: draft.translation.trim() } : undefined,
+  origin: 'form',
+});
 
 /** Long enough to read what each AI answered. */
 const ERROR_TOAST_MS = 10_000;
@@ -111,6 +134,32 @@ export const useFlashcardStore = create<FlashcardState & FlashcardActions>()(
   persist(
     (set, get) => ({
       cards: [],
+      collections: [],
+      selectedCollectionId: DEFAULT_COLLECTION_ID,
+      selectCollection: (selectedCollectionId) => set({ selectedCollectionId }),
+      addCollection: async (name) => {
+        const uid = useAuthStore.getState().user?.uid;
+        if (!uid) throw new Error(i18n.t('library.signInToAddFlashcards'));
+        const item = await createCollection(uid, name);
+        if (uid !== useAuthStore.getState().user?.uid) return;
+        set((state) => ({
+          collections: [...state.collections.filter((other) => other.id !== item.id), item],
+          selectedCollectionId: item.id,
+        }));
+      },
+      importCsv: async (rows, collectionId, translateTo, progress) => {
+        const uid = useAuthStore.getState().user?.uid;
+        const result = await importCards(rows, async (row) => {
+          if (!uid || useAuthStore.getState().user?.uid !== uid) throw new Error(i18n.t('library.signInToAddFlashcards'));
+          return saveCard(uid, cardFromDraft({ ...row, image: null, collectionId, translateTo }));
+        }, progress);
+        if (uid && uid === useAuthStore.getState().user?.uid) {
+          // Realtime may already have delivered some or all of these rows.
+          const ids = new Set(get().cards.map((card) => card.id));
+          set({ cards: [...result.saved.filter((card) => !ids.has(card.id)).reverse(), ...get().cards] });
+        }
+        return result;
+      },
       paintingImages: {},
       imageWaits: {},
       translatingCards: {},
@@ -125,19 +174,8 @@ export const useFlashcardStore = create<FlashcardState & FlashcardActions>()(
       },
 
       create: (draft) => {
-        const card: Flashcard = {
-          id: newId(),
-          bookId: '',
-          bookTitle: '',
-          text: draft.text.trim(),
-          startSec: 0,
-          endSec: 0,
-          image: draft.image,
-          createdAt: Date.now(),
-          translations: draft.translation.trim() ? { [draft.translateTo]: draft.translation.trim() } : undefined,
-          origin: 'form',
-        };
-        set((state) => ({ cards: [card, ...state.cards] }));
+        const card = cardFromDraft(draft);
+        set((state) => ({ cards: [card, ...state.cards], selectedCollectionId: draft.collectionId }));
         pushCard(card);
         useRewardStore.getState().award('cardCreated');
         return card;
@@ -156,8 +194,11 @@ export const useFlashcardStore = create<FlashcardState & FlashcardActions>()(
         const translation = draft.translation.trim();
         if (translation) kept[draft.translateTo] = translation;
         else delete kept[draft.translateTo];
+        // Send null only when moving back, so legacy projects can still edit Default.
+        const collectionId = draft.collectionId === DEFAULT_COLLECTION_ID ? (card.collectionId ? null : undefined) : draft.collectionId;
         set((state) => ({
-          cards: state.cards.map((candidate) => (candidate.id === id ? { ...candidate, text, image: draft.image, translations: kept } : candidate)),
+          selectedCollectionId: draft.collectionId,
+          cards: state.cards.map((candidate) => (candidate.id === id ? { ...candidate, collectionId, text, image: draft.image, translations: kept } : candidate)),
         }));
         const updated = cardById(id);
         if (updated) pushCard(updated);
@@ -251,7 +292,7 @@ export const useFlashcardStore = create<FlashcardState & FlashcardActions>()(
 
       clear: () => {
         get().cards.forEach((card) => coverService.discard(card.image));
-        set({ cards: [], imageWaits: {} });
+        set({ cards: [], collections: [], selectedCollectionId: DEFAULT_COLLECTION_ID, imageWaits: {} });
       },
 
       replaceFromRemote: (cards) => set({ cards }),
@@ -273,7 +314,7 @@ export const useFlashcardStore = create<FlashcardState & FlashcardActions>()(
         return { cards };
       },
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ cards }) => ({ cards }),
+      partialize: ({ cards, collections }) => ({ cards, collections }),
     },
   ),
 );

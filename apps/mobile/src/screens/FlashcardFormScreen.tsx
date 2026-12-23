@@ -1,3 +1,4 @@
+import { collectionIdOf } from '@booksbury/shared';
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams } from 'expo-router';
 import ImageIcon from 'lucide-react-native/icons/image';
@@ -9,6 +10,7 @@ import { Keyboard, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { toast } from 'sonner-native';
 
 import { Cover } from '@/components/audiobook/Cover';
+import { CollectionPicker } from '@/components/flashcards/CollectionPicker';
 import { Box } from '@/components/ui/Box';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
@@ -65,6 +67,8 @@ export const FlashcardFormScreen = () => {
   const { touch } = useAudience();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const existing = useFlashcardStore((state) => (id ? state.cards.find((card) => card.id === id) : undefined));
+  const selected = useFlashcardStore((state) => state.selectedCollectionId);
+  const [collectionId, setCollectionId] = useState(existing ? collectionIdOf(existing) : selected);
   const create = useFlashcardStore((state) => state.create);
   const update = useFlashcardStore((state) => state.update);
   const translateTo = useSettingsStore((state) => state.translateTo);
@@ -149,7 +153,7 @@ export const FlashcardFormScreen = () => {
   };
 
   const handleSave = (): void => {
-    const draft = { text: cardText, translation: cardTranslation, translateTo, image: cardImage };
+    const draft = { collectionId, text: cardText, translation: cardTranslation, translateTo, image: cardImage };
     if (existing) {
       update(existing.id, draft);
     } else {
@@ -172,6 +176,7 @@ export const FlashcardFormScreen = () => {
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
         contentContainerStyle={[styles.content, { paddingBottom: space[5] + keyboardHeight }]}>
+        <CollectionPicker value={collectionId} onChange={setCollectionId} />
         <Box gap={2}>
           {!!cardImage && (
             <View>
