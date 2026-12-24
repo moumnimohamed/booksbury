@@ -6,7 +6,6 @@ import { motion, useMotionValue, useTransform } from 'framer-motion';
 import {
   BookOpen,
   Check,
-  ChevronRight,
   Clock3,
   ImagePlus,
   LogOut,
@@ -371,9 +370,9 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
   };
 
   return (
-    <div className="app-shell" data-theme={settings.theme === 'Dark' || (settings.theme === 'System' && systemDark) ? 'dark' : 'light'}>
-      {showMobileNav && <button className="sidebar-scrim" aria-label="Close navigation" onClick={() => setShowMobileNav(false)} />}
-      <aside className={showMobileNav ? 'sidebar open' : 'sidebar'}>
+    <div className={view === 'study' ? 'app-shell study-mode' : 'app-shell'} data-theme={settings.theme === 'Dark' || (settings.theme === 'System' && systemDark) ? 'dark' : 'light'}>
+      {view !== 'study' && showMobileNav && <button className="sidebar-scrim" aria-label="Close navigation" onClick={() => setShowMobileNav(false)} />}
+      {view !== 'study' && <aside className={showMobileNav ? 'sidebar open' : 'sidebar'}>
         <div className="brand">
           <img className="brand-logo" src="/booksbury-icon.png" alt="" />
           <span>booksbury</span>
@@ -388,10 +387,12 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
         </div>
         <nav>
           <NavButton
-            active={view === 'study'}
+            active={false}
             icon={<Zap size={18} />}
             label="Study deck"
             onClick={() => {
+              setStudied([]);
+              setShowTranslation(false);
               setView('study');
               setShowMobileNav(false);
             }}
@@ -421,17 +422,17 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
             <LogOut size={16} /> Sign out
           </button>
         </div>
-      </aside>
+      </aside>}
       <main className="main">
-        <header className="topbar">
+        {view !== 'study' && <header className="topbar">
           <button className="icon-btn mobile-only" aria-label="Open menu" onClick={() => setShowMobileNav(true)}>
             <Menu />
           </button>
           <div>
             <p className="eyebrow">
-              {view === 'study' ? 'YOUR DAILY PRACTICE' : view === 'cards' ? 'YOUR LIBRARY' : 'YOUR ACCOUNT'}
+              {view === 'cards' ? 'YOUR LIBRARY' : 'YOUR ACCOUNT'}
             </p>
-            <h1>{view === 'study' ? 'Ready to learn?' : view === 'cards' ? 'My flashcards' : 'Settings'}</h1>
+            <h1>{view === 'cards' ? 'My flashcards' : 'Settings'}</h1>
           </div>
           <div className="top-actions">
             <button className="secondary-btn" aria-label="New card" disabled={cardsStatus !== 'ready'} onClick={openNew}>
@@ -439,8 +440,8 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
             </button>
             <div className="avatar">{user.name[0].toUpperCase()}</div>
           </div>
-        </header>
-        {view !== 'settings' && (
+        </header>}
+        {view === 'cards' && (
           <CollectionBar
             uid={user.uid}
             cards={cards}
@@ -482,21 +483,33 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
             }}
           />
         )}
-        {view !== 'settings' && cardsStatus !== 'ready' && <div className="content">
+        {view === 'cards' && cardsStatus !== 'ready' && <div className="content">
           <div className="empty-state">
             <h2 role="status">{cardsStatus === 'loading' ? 'Loading this collection…' : 'Could not load this collection.'}</h2>
             {cardsStatus === 'error' && <button className="primary-btn" onClick={() => setDeckRevision((revision) => revision + 1)}>Try again</button>}
+          </div>
+        </div>}
+        {view === 'study' && cardsStatus !== 'ready' && <div className="study-screen">
+          <div className="study-header">
+            <span />
+            <button className="study-close" type="button" aria-label="Close study session" title="Close study session" onClick={() => setView('cards')}><X size={22} /></button>
+          </div>
+          <div className="study-stage">
+            <div className="empty-state">
+              <h2 role="status">{cardsStatus === 'loading' ? 'Loading this collection…' : 'Could not load this collection.'}</h2>
+              {cardsStatus === 'error' && <button className="primary-btn" onClick={() => setDeckRevision((revision) => revision + 1)}>Try again</button>}
+            </div>
           </div>
         </div>}
         {view === 'study' && cardsStatus === 'ready' && (
           <StudyView
             current={current}
             due={dueCards.length + studied.length}
-            total={visible.length}
             index={studied.length}
             showTranslation={showTranslation}
             setShowTranslation={setShowTranslation}
             review={review}
+            close={() => { setView('cards'); setStudied([]); setShowTranslation(false); }}
             reset={() => {
               setStudied([]);
               setShowTranslation(false);
@@ -570,6 +583,7 @@ function SwipeCard({
       dragSnapToOrigin
       dragMomentum={false}
       onTap={flip}
+      onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') flip(); }}
       onDragEnd={(_, { offset, velocity }) => {
         if (Math.abs(offset.x) >= 90 || (Math.abs(offset.x) > 20 && Math.abs(velocity.x) > 600)) {
           review(offset.x > 0);
@@ -584,44 +598,36 @@ function SwipeCard({
 function StudyView({
   current,
   due,
-  total,
   index,
   showTranslation,
   setShowTranslation,
   review,
+  close,
   reset,
 }: {
   current?: Flashcard;
   due: number;
-  total: number;
   index: number;
   showTranslation: boolean;
   setShowTranslation: (value: boolean) => void;
   review: (value: boolean) => void;
+  close: () => void;
   reset: () => void;
 }) {
   return (
-    <div className="content">
-      <div className="welcome-row">
-        <div>
-          <h2>Your study deck</h2>
-          <p className="muted">Swipe right when you remember. Left when you need more practice.</p>
-        </div>
-        <div className="deck-progress">
-          <strong>
-            {Math.min(index, due)} <span>/ {due}</span>
-          </strong>
-          <small>cards due today</small>
-        </div>
+    <div className="study-screen">
+      <div className="study-header">
+        <span className="study-progress" aria-label={`${Math.min(index, due)} of ${due} cards reviewed`}>
+          {Math.min(index, due)} / {due}
+        </span>
+        <button className="study-close" type="button" aria-label="Close study session" title="Close study session" onClick={close}>
+          <X size={22} />
+        </button>
       </div>
-      <div className="study-layout">
-        <div className="deck-area">
+      <div className="study-stage">
+        <div className="study-deck">
           {current ? (
             <>
-              <div className="swipe-hint">
-                <span>← Not yet</span>
-                <span>Remembered →</span>
-              </div>
               <div className="card-stack">
                 <div className="card-shadow second" />
                 <SwipeCard key={current.id} review={review} flip={() => setShowTranslation(!showTranslation)}>
@@ -633,22 +639,17 @@ function StudyView({
                       <span className="card-term" dir="auto">
                         {showTranslation ? current.translation || 'No translation yet' : current.text}
                       </span>
-                      {current.bookTitle && (
-                        <small>
-                          <BookOpen size={13} /> {current.bookTitle}
-                        </small>
-                      )}
-                      <span className="flip-hint">Click to {showTranslation ? 'see the word' : 'reveal meaning'}</span>
+                      <span className="flip-hint">Tap to {showTranslation ? 'see the word' : 'reveal meaning'}</span>
                     </span>
                   </span>
                 </SwipeCard>
               </div>
               <div className="study-buttons">
-                <button aria-label="Not yet" className="round-btn no" onClick={() => review(false)}>
-                  <X />
+                <button aria-label="Not yet" className="study-action no" onClick={() => review(false)}>
+                  <X size={22} /> <span>Not yet</span>
                 </button>
-                <button aria-label="Remembered" className="round-btn yes" onClick={() => review(true)}>
-                  <Check />
+                <button aria-label="Remembered" className="study-action yes" onClick={() => review(true)}>
+                  <Check size={22} /> <span>Remembered</span>
                 </button>
               </div>
             </>
@@ -656,40 +657,12 @@ function StudyView({
             <div className="empty-state">
               <div className="empty-icon">🎉</div>
               <h2>All caught up!</h2>
-              <p>You have reviewed every card due today.</p>
               <button className="secondary-btn" onClick={reset}>
                 Study again
               </button>
             </div>
           )}
         </div>
-        <aside className="study-side">
-          <div className="stat-card">
-            <div className="stat-icon purple">
-              <Zap size={20} />
-            </div>
-            <div>
-              <strong>{total}</strong>
-              <span>Total cards</span>
-            </div>
-            <ChevronRight size={17} />
-          </div>
-          <div className="stat-card">
-            <div className="stat-icon green">
-              <Check size={20} />
-            </div>
-            <div>
-              <strong>{Math.max(0, total - due)}</strong>
-              <span>In your memory</span>
-            </div>
-            <ChevronRight size={17} />
-          </div>
-          <div className="tip-card">
-            <span className="tip-spark">✦</span>
-            <strong>Small steps, big recall.</strong>
-            <p>Reviewing a little today is more effective than cramming tomorrow.</p>
-          </div>
-        </aside>
       </div>
     </div>
   );
