@@ -76,18 +76,44 @@ export function planImport(rows: readonly CsvCard[], existing: readonly CsvCard[
   return { fresh, skipped: rows.length - fresh.length };
 }
 
-/** Stop on the first failed save. Both clients retain confirmed rows for a safe retry. */
+export type CsvImportOptions = {
+  /** Leave room for other requests under Appwrite's 120 writes/minute limit. */
+  intervalMs?: number;
+  /** Appwrite's client SDK does not expose rate-limit response headers here. */
+  rateLimitWaitMs?: number;
+  onRateLimit?: (waitSeconds: number) => void;
+};
+
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** Pace writes, retry rate limits, and retain confirmed rows after other failures. */
 export async function importCards<T>(
   rows: readonly CsvCard[],
   save: (row: CsvCard) => Promise<T>,
   progress: (completed: number) => void,
+  options: CsvImportOptions = {},
 ) {
   const saved: T[] = [];
+  const intervalMs = options.intervalMs ?? 650;
+  const rateLimitWaitMs = options.rateLimitWaitMs ?? 60_000;
+  let lastAttemptAt = 0;
   for (const row of rows) {
-    try {
-      saved.push(await save(row));
-    } catch (error) {
-      return { saved, error };
+    let retries = 0;
+    for (;;) {
+      await pause(Math.max(0, intervalMs - (Date.now() - lastAttemptAt)));
+      lastAttemptAt = Date.now();
+      try {
+        saved.push(await save(row));
+        break;
+      } catch (error) {
+        if (Number((error as { code?: unknown } | null)?.code) === 429 && retries < 3) {
+          retries += 1;
+          options.onRateLimit?.(Math.ceil(rateLimitWaitMs / 1000));
+          await pause(rateLimitWaitMs);
+          continue;
+        }
+        return { saved, error };
+      }
     }
     progress(saved.length);
   }
