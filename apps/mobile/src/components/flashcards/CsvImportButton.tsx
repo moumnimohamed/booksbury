@@ -1,5 +1,5 @@
 import { cardsInCollection } from '@booksbury/shared';
-import { CsvError, MAX_CSV_BYTES, csvTranslationLanguage, parseCardCsv, planImport, type CsvCard } from '@booksbury/shared/csv';
+import { CsvError, MAX_COLLECTION_CARDS, MAX_CSV_BYTES, csvTranslationLanguage, parseCardCsv, planImport, type CsvCard } from '@booksbury/shared/csv';
 import { File } from 'expo-file-system';
 import FileUp from 'lucide-react-native/icons/file-up';
 import { useState } from 'react';
@@ -50,9 +50,11 @@ export function CsvImportButton({ collectionId }: { collectionId: string }) {
   const name = useFlashcardStore((state) => state.collections.find((item) => item.id === collectionId)?.name);
   const rows = selectedFile?.rows;
   const csvLanguage = rows ? csvTranslationLanguage(rows, translateTo) : translateTo;
-  const preview = rows && planImport(rows, cardsInCollection(cards, collectionId).map((card) => ({
+  const collectionCards = cardsInCollection(cards, collectionId);
+  const preview = rows && planImport(rows, collectionCards.map((card) => ({
     text: card.text, translation: card.translations?.[csvLanguage] ?? '',
   })));
+  const overCollectionLimit = !!preview && collectionCards.length + preview.fresh.length > MAX_COLLECTION_CARDS;
 
   const choose = async () => {
     setReading(true);
@@ -68,6 +70,7 @@ export function CsvImportButton({ collectionId }: { collectionId: string }) {
 
   const confirm = async () => {
     if (!preview?.fresh.length || progress) return;
+    if (overCollectionLimit) { toast.error(t('flashcards.csvCollectionLimit')); return; }
     const total = preview.fresh.length;
     setSelectedFile(null);
     setProgress({ done: 0, total });
@@ -81,6 +84,8 @@ export function CsvImportButton({ collectionId }: { collectionId: string }) {
           description: result.error instanceof Error ? result.error.message : t('flashcards.tryLater'),
         });
       } else toast.success(t('flashcards.csvSaved', { total: result.saved.length }));
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : t('flashcards.csvRead'));
     } finally {
       setProgress(null);
       setRateLimitWait(null);
@@ -102,6 +107,8 @@ export function CsvImportButton({ collectionId }: { collectionId: string }) {
               <Text variant="title">{t('flashcards.csvDestination', { name: name ?? t('flashcards.defaultCollection') })}</Text>
               <Text variant="caption" color="inkMuted">{selectedFile?.name}</Text>
               <Text>{t('flashcards.csvSummary', { total: preview.fresh.length, skipped: preview.skipped })}</Text>
+              <Text variant="caption" color="inkMuted">{t('flashcards.csvCollectionCount', { count: collectionCards.length })}</Text>
+              {overCollectionLimit && <Text color="danger">{t('flashcards.csvCollectionLimit')}</Text>}
               <Text variant="label" color="inkMuted">{t('flashcards.translationLabel', { language: languageName(csvLanguage) })}</Text>
               <Text variant="caption" color="inkMuted">{t('flashcards.csvPreviewHint')}</Text>
               {preview.fresh.slice(previewPage * 20, (previewPage + 1) * 20).map((row, index) => (
@@ -115,7 +122,7 @@ export function CsvImportButton({ collectionId }: { collectionId: string }) {
                 <Button label={t('flashcards.csvPrevious')} disabled={previewPage === 0} onPress={() => setPreviewPage((page) => page - 1)} />
                 <Button label={t('flashcards.csvNext')} disabled={(previewPage + 1) * 20 >= preview.fresh.length} onPress={() => setPreviewPage((page) => page + 1)} />
               </Box>}
-              <Button variant="primary" label={t('flashcards.csvSave', { total: preview.fresh.length })} disabled={!preview.fresh.length} onPress={() => void confirm()} />
+              <Button variant="primary" label={t('flashcards.csvSave', { total: preview.fresh.length })} disabled={!preview.fresh.length || overCollectionLimit} onPress={() => void confirm()} />
               <Button label={t('common.cancel')} onPress={() => setSelectedFile(null)} />
             </Box>
           </SheetScrollView>

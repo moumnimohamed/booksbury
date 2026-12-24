@@ -167,7 +167,7 @@ Bonjour,Hello
 "Merci, mon ami","Thank you, my friend"
 ```
 
-Review the destination, language, and paginated card preview before selecting Save. Arabic translations are detected from the CSV; otherwise mobile uses your Profile translation language and web lets you choose it during import. The limit is 2,000 cards, 1 MB per file and 2,000 characters per field. Parsing happens on the device. Only confirmed cards are sent to Appwrite. Saves are paced to stay under Appwrite's client rate limit; a 429 pauses and retries automatically. Keep the app open for large files. Duplicate front and back pairs in the destination are skipped. If saving stops partway through, run the import again to finish.
+Review the destination, language, and paginated card preview before selecting Save. Arabic translations are detected from the CSV; otherwise mobile uses your Profile translation language and web lets you choose it during import. The limit is 250 cards and 1 MB per file, 250 cards per destination collection, and 2,000 characters per field. Parsing happens on the device. Only confirmed cards are sent to Appwrite. Web saves CSV cards in Function batches; mobile paces its writes under Appwrite's client rate limit. A 429 pauses and retries automatically. Keep the app open until saving finishes. Duplicate front and back pairs in the destination are skipped. If saving stops partway through, run the import again to finish.
 
 ### Appwrite setup (once)
 

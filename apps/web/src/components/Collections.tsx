@@ -4,7 +4,7 @@ import {
   DEFAULT_COLLECTION_ID, MAX_COLLECTION_NAME, cardsInCollection, cleanCollectionName,
   nameTaken, type CardCollection,
 } from '@booksbury/shared';
-import { CsvError, MAX_CSV_BYTES, csvTranslationLanguage, parseCardCsv, planImport, type CsvCard } from '@booksbury/shared/csv';
+import { CsvError, MAX_COLLECTION_CARDS, MAX_CSV_BYTES, csvTranslationLanguage, parseCardCsv, planImport, type CsvCard } from '@booksbury/shared/csv';
 import { createCollection, importRemoteCards, isAppwriteConfigured, loadRemoteCards } from '@/lib/appwrite';
 import { loadCards } from '@/lib/storage';
 import type { Flashcard } from '@/lib/types';
@@ -59,7 +59,7 @@ function describeCsvError(error: unknown) {
   if (!(error instanceof CsvError)) return 'Could not read this file. Choose a UTF-8 CSV file.';
   switch (error.issue) {
     case 'empty': return 'This CSV has no cards.';
-    case 'limit': return 'Choose a file up to 1 MB with at most 2,000 cards.';
+    case 'limit': return 'Choose a file up to 1 MB with at most 250 cards.';
     case 'missing': return `Row ${error.row} is missing the card text.`;
     case 'length': return `Row ${error.row} exceeds 2,000 characters in a field.`;
     case 'format': return `Check row ${error.row}. Use text/translation or front/back columns and quote fields containing commas.`;
@@ -87,6 +87,7 @@ function ImportDialog({ uid, choices, cards, selected, language, close, finish }
     text: card.text,
     translation: card.translations?.[translateTo] ?? (card.translations ? '' : card.translation),
   })));
+  const overCollectionLimit = destinationCards.length + fresh.length > MAX_COLLECTION_CARDS;
 
   useEffect(() => {
     if (destination === selected) { setDestinationCards(cards); setDestinationStatus('ready'); return; }
@@ -125,6 +126,7 @@ function ImportDialog({ uid, choices, cards, selected, language, close, finish }
 
   async function confirm() {
     if (busy || destinationStatus !== 'ready' || !fresh.length) return;
+    if (overCollectionLimit) { setError('A collection can hold up to 250 cards. Remove cards or choose another collection.'); return; }
     setDone(0);
     if (isAppwriteConfigured) {
       const cardsToSave: Flashcard[] = fresh.map((row) => ({ ...row,
@@ -166,7 +168,7 @@ function ImportDialog({ uid, choices, cards, selected, language, close, finish }
           <input type="file" accept=".csv,text/csv" disabled={reading} onChange={(event) => void preview(event.target.files?.[0])} />
         </label>
         <p className="muted">
-          Use <b>text/translation</b> or <b>front/back</b> columns. Extra columns are ignored. Up to 2,000 cards or 1 MB.{' '}
+          Use <b>text/translation</b> or <b>front/back</b> columns. Extra columns are ignored. Up to 250 cards or 1 MB.{' '}
           <a href="/flashcards.csv" download>Download example</a>
         </p>
       </fieldset>
@@ -177,6 +179,8 @@ function ImportDialog({ uid, choices, cards, selected, language, close, finish }
       {rows.length > 0 && destinationStatus === 'ready' && (
         <div aria-live="polite">
           <strong>{fileName}: {fresh.length} to save · {skipped} duplicates skipped</strong>
+          <p className="muted">{destinationCards.length} / {MAX_COLLECTION_CARDS} cards in this collection.</p>
+          {overCollectionLimit && <p className={styles.error} role="alert">A collection can hold up to 250 cards. Remove cards or choose another collection.</p>}
           <p className="muted">Previewing {translationLanguages[translateTo as keyof typeof translationLanguages] ?? translateTo} translations. Nothing is saved until you click Save cards.</p>
           <div className={styles.previewList}>
           {fresh.slice(previewPage * 20, (previewPage + 1) * 20).map((row, index) => (
@@ -194,7 +198,7 @@ function ImportDialog({ uid, choices, cards, selected, language, close, finish }
       )}
       <div className="modal-footer">
         <button type="button" className="secondary-btn" disabled={busy} onClick={close}>Cancel</button>
-        <button type="button" className="primary-btn" disabled={busy || reading || destinationStatus !== 'ready' || !fresh.length} onClick={confirm}>
+        <button type="button" className="primary-btn" disabled={busy || reading || destinationStatus !== 'ready' || !fresh.length || overCollectionLimit} onClick={confirm}>
           {busy ? `Saving ${done} / ${fresh.length}` : `Save ${fresh.length} cards`}
         </button>
       </div>
@@ -290,7 +294,9 @@ export function CollectionBar({ uid, cards, counts, cardsLoading, choices, selec
         <ImportDialog uid={uid} cards={cards} choices={choices} selected={selected} language={language} close={close}
           finish={(id, added, failure) => {
             onImport(id, added, !!failure);
-            setNotice(failure ? `Imported ${added.length} before the upload stopped. Check your connection and retry the file. Already saved cards will be skipped.`
+            setNotice(failure ? (String((failure as { message?: string })?.message ?? failure).includes('250 cards')
+              ? `Imported ${added.length}. This collection has reached the 250-card limit.`
+              : `Imported ${added.length} before the upload stopped. Check your connection and retry the file. Already saved cards will be skipped.`)
               : `Imported ${added.length} into ${choices.find((item) => item.id === id)?.name}.`);
             close();
           }} />

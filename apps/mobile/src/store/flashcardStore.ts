@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { DEFAULT_COLLECTION_ID, type CardCollection } from '@booksbury/shared';
-import { importCards, type CsvCard } from '@booksbury/shared/csv';
+import { DEFAULT_COLLECTION_ID, cardsInCollection, type CardCollection } from '@booksbury/shared';
+import { importCards, MAX_COLLECTION_CARDS, type CsvCard } from '@booksbury/shared/csv';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { toast } from 'sonner-native';
@@ -150,6 +150,8 @@ export const useFlashcardStore = create<FlashcardState & FlashcardActions>()(
       },
       importCsv: async (rows, collectionId, translateTo, progress, onRateLimit) => {
         const uid = useAuthStore.getState().user?.uid;
+        if (cardsInCollection(get().cards, collectionId).length + rows.length > MAX_COLLECTION_CARDS)
+          throw new Error(i18n.t('flashcards.csvCollectionLimit'));
         const pending = new WeakMap<CsvCard, Flashcard>();
         const result = await importCards(rows, async (row) => {
           if (!uid || useAuthStore.getState().user?.uid !== uid) throw new Error(i18n.t('library.signInToAddFlashcards'));

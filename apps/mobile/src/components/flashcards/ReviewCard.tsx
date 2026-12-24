@@ -36,11 +36,12 @@ const styles = StyleSheet.create({
   source: { height: SOURCE_HEIGHT, maxWidth: '100%' },
   sourceText: { flexShrink: 1 },
   face: { flex: 1, gap: space[4] },
+  photo: { flex: 7, minHeight: 0 },
+  termWithPhoto: { flex: 3, minHeight: 0 },
   aiTag: { position: 'absolute', left: space[2], bottom: space[2] },
 });
 
 const FLIP_MS = 180;
-const PHOTO_ASPECT_RATIO = 16 / 10;
 
 /** A word or short phrase gets the big `cardTerm` style. Sentences step down so they fit. */
 const SHORT_TEXT_MAX = 40;
@@ -167,8 +168,8 @@ export const ReviewCard = ({ card, isFlipped, onFlip }: ReviewCardProps) => {
           ) : (
             <>
               {!!card.image && (
-                <View>
-                  <Cover uri={coverService.imageUri(card.image)} aspectRatio={PHOTO_ASPECT_RATIO} />
+                <View style={styles.photo}>
+                  <Cover uri={coverService.imageUri(card.image)} height="100%" fill="blur" />
                   {/* Photos picked from the phone are saved with seed 0. Generated pictures always have one. */}
                   {card.image.seed > 0 && (
                     <View style={styles.aiTag}>
@@ -177,7 +178,7 @@ export const ReviewCard = ({ card, isFlipped, onFlip }: ReviewCardProps) => {
                   )}
                 </View>
               )}
-              <Box flex center>
+              <Box flex center style={card.image ? styles.termWithPhoto : undefined}>
                 <Text variant={variantFor(card.text)} align="center" numberOfLines={frontLineCount} adjustsFontSizeToFit minimumFontScale={0.6}>
                   {card.text}
                 </Text>

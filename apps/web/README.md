@@ -23,6 +23,8 @@ The web loads the collection list first, then fetches cards only for the collect
 
 The library shows full images and the same seven-day Known/To Remember chart as mobile. Study uses the mobile progress rows: a card becomes Known after three remembered sessions, and a "Not yet" swipe resets that streak. CSV preview sends arrays of up to 40 cards to the existing authenticated `review-stats` Function. The Function checks the learner and saves private rows with its temporary Appwrite key, so the web does not need a server API key at runtime.
 
+CSV files and destination collections can contain up to 250 cards. In the library and study deck, a photo uses 70% of its card and fits without cropping.
+
 ### Web weekly reminders
 
 Web reminders use the same weekday and time in Appwrite `user_settings` as mobile. They need a public HTTPS deployment; on iPhone, open the deployed site in Safari and add it to the Home Screen before enabling notifications in web Settings. The Appwrite Free plan checks reminders hourly, so delivery can be up to about an hour after the selected time. A reminder opens the weekly review deck; if no cards are marked for weekly review, no notification is sent.

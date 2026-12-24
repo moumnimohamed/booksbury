@@ -2,7 +2,8 @@ import { parse } from 'csv-parse/browser/esm/sync';
 import { MAX_CARD_TEXT } from './schema.ts';
 
 export const MAX_CSV_BYTES = 1024 * 1024;
-export const MAX_CSV_CARDS = 2000;
+export const MAX_COLLECTION_CARDS = 250;
+export const MAX_CSV_CARDS = MAX_COLLECTION_CARDS;
 export type CsvCard = { text: string; translation: string };
 export type CsvIssue = 'empty' | 'format' | 'length' | 'limit' | 'missing';
 

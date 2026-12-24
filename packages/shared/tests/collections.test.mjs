@@ -54,10 +54,10 @@ test('handles semicolon exports, headers, no headers, blank lines and optional t
   assert.deepEqual(parseCardCsv('term\tdefinition\ncat\tchat'), [row]);
 });
 
-test('previews front/back from a four-column English–Arabic export and permits 1,250 cards', () => {
-  const input = 'front,back,sentence,words\n' + 'Hello,مرحبا,Hello there,hello | there\n'.repeat(1250);
+test('previews front/back from a four-column English–Arabic export and permits 250 cards', () => {
+  const input = 'front,back,sentence,words\n' + 'Hello,مرحبا,Hello there,hello | there\n'.repeat(250);
   const cards = parseCardCsv(input);
-  assert.equal(cards.length, 1250);
+  assert.equal(cards.length, 250);
   assert.deepEqual(cards[0], { text: 'Hello', translation: 'مرحبا' });
   assert.equal(csvTranslationLanguage(cards, 'fr'), 'ar');
   assert.equal(csvTranslationLanguage([{ text: 'Hello', translation: 'Bonjour' }], 'fr'), 'fr');

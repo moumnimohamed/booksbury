@@ -1,8 +1,9 @@
-import { Account, AppwriteException, Client, Permission, Role, TablesDB } from 'node-appwrite';
+import { Account, AppwriteException, Client, Permission, Query, Role, TablesDB } from 'node-appwrite';
 
 const DATABASE_ID = 'dunkey';
 const TABLE_ID = 'flashcards';
 const COLLECTIONS = 'flashcard_collections';
+const MAX_COLLECTION_CARDS = 250;
 const idPattern = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,35}$/;
 
 export function validCsvBatch(input) {
@@ -38,9 +39,23 @@ export async function importCsvBatch(req, tables) {
     catch { return { status: 403, body: { savedIds: [], error: 'This collection is unavailable to your account.' } }; }
   }
   const permissions = [Permission.read(Role.user(uid)), Permission.update(Role.user(uid)), Permission.delete(Role.user(uid))];
+  const userTables = new TablesDB(client);
   const savedIds = [];
   for (let offset = 0; offset < cards.length; offset += 8) {
-    const results = await Promise.all(cards.slice(offset, offset + 8).map(async (card) => {
+    const batch = cards.slice(offset, offset + 8);
+    const { total } = await userTables.listRows({ databaseId: DATABASE_ID, tableId: TABLE_ID,
+      queries: [collectionId ? Query.equal('collectionId', collectionId) : Query.isNull('collectionId'), Query.limit(1)] });
+    if (total + batch.length > MAX_COLLECTION_CARDS) {
+      const existing = await Promise.all(batch.map(async (card) => {
+        try {
+          const row = await userTables.getRow({ databaseId: DATABASE_ID, tableId: TABLE_ID, rowId: card.id });
+          return row.text === card.text.trim() && (row.collectionId || null) === collectionId;
+        } catch { return false; }
+      }));
+      if (total + existing.filter((found) => !found).length > MAX_COLLECTION_CARDS)
+        return { status: 200, body: { savedIds, error: 'A collection can hold up to 250 cards.' } };
+    }
+    const results = await Promise.all(batch.map(async (card) => {
       try {
         await tables.createRow({ databaseId: DATABASE_ID, tableId: TABLE_ID, rowId: card.id, permissions,
           data: { ...(collectionId && { collectionId }), text: card.text.trim(),
@@ -53,7 +68,7 @@ export async function importCsvBatch(req, tables) {
       } catch (error) {
         if (error instanceof AppwriteException && error.code === 409) {
           try {
-            const existing = await new TablesDB(client).getRow({ databaseId: DATABASE_ID, tableId: TABLE_ID, rowId: card.id });
+            const existing = await userTables.getRow({ databaseId: DATABASE_ID, tableId: TABLE_ID, rowId: card.id });
             if (existing.text === card.text.trim() && (existing.collectionId || null) === collectionId) return { id: card.id, error: null };
           } catch { /* A row owned by someone else must never count as imported. */ }
         }
