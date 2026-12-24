@@ -3,7 +3,7 @@ import 'intl-pluralrules';
 import { createInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
-import { DEFAULT_APP_LANGUAGE, type AppLanguage } from '@/utils/appLanguage';
+import { DEFAULT_APP_LANGUAGE, type AppLanguage } from '../utils/appLanguage';
 
 import { ar } from './locales/ar';
 import { en } from './locales/en';

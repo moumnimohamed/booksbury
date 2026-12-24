@@ -6,6 +6,8 @@ export type Flashcard = {
   translations?: Record<string, string>;
   bookTitle?: string;
   image?: string;
+  imageFileId?: string | null;
+  imageProvider?: string | null;
   createdAt: number;
   reviewedAt?: number;
   dueAt?: number;

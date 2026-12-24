@@ -1,7 +1,8 @@
 import { Account, AppwriteException, Client, ID, Permission, Query, Role, Storage, TablesDB, type Models } from 'appwrite';
-import { CARD_IMAGES_BUCKET_ID, COLLECTIONS_TABLE_ID, DATABASE_ID, FLASHCARDS_TABLE_ID, readCollections, type CardCollection, type RemoteCollection, type RemoteFlashcard } from '@booksbury/shared';
+import { CARD_IMAGES_BUCKET_ID, COLLECTIONS_TABLE_ID, DATABASE_ID, DEFAULT_COLLECTION_ID, FLASHCARDS_TABLE_ID, collectionIdOf, readCollections, type CardCollection, type RemoteCollection, type RemoteFlashcard } from '@booksbury/shared';
 import { parseTranslations } from '../../../mobile/src/utils/flashcardRemote';
 import type { Flashcard, User } from './types';
+import { deleteCollectionCards } from './deleteCollection';
 
 const endpoint = process.env.NEXT_PUBLIC_APPWRITE_ENDPOINT?.trim().replace(/\/+$/, '') ?? '';
 const projectId = process.env.NEXT_PUBLIC_APPWRITE_PROJECT_ID?.trim() ?? '';
@@ -16,6 +17,10 @@ const tables = new TablesDB(client);
 const storage = new Storage(client);
 const table = { databaseId: DATABASE_ID, tableId: FLASHCARDS_TABLE_ID };
 const collectionTable = { databaseId: DATABASE_ID, tableId: COLLECTIONS_TABLE_ID };
+const ownerPermissions = (uid: string) => {
+  const owner = Role.user(uid);
+  return [Permission.read(owner), Permission.update(owner), Permission.delete(owner)];
+};
 
 export const loadRemoteCollections = () => readCollections((limit, cursor) =>
   tables.listRows<Models.Row & RemoteCollection>({
@@ -54,6 +59,11 @@ export async function appwriteUser(): Promise<User | null> {
   }
 }
 
+export async function imageAuthToken(): Promise<string> {
+  if (!isAppwriteConfigured) throw new Error('Sign in with Appwrite to generate images.');
+  return (await account.createJWT()).jwt;
+}
+
 export async function login(email: string, password: string): Promise<User> {
   await account.createEmailPasswordSession({ email: email.trim(), password });
   return currentUser();
@@ -87,6 +97,8 @@ function fromRow(row: CardRow): Flashcard {
     image: row.imageFileId
       ? storage.getFileView({ bucketId: CARD_IMAGES_BUCKET_ID, fileId: row.imageFileId }).toString()
       : undefined,
+    imageFileId: row.imageFileId,
+    imageProvider: row.imageProvider,
     createdAt: row.createdAt,
     reviewedAt: row.reviewedAt ?? undefined,
     dueAt: row.dueAt ?? undefined,
@@ -108,51 +120,76 @@ export async function loadRemoteCards(): Promise<Flashcard[]> {
   }
 }
 
-export async function saveRemoteCard(card: Flashcard, previous?: Flashcard, translateTo = 'en') {
+export async function saveRemoteCard(card: Flashcard, previous?: Flashcard, translateTo = 'en', uid?: string) {
   const translations = { ...previous?.translations };
   const language = Object.keys(translations)[0] || translateTo;
   if (card.translation) translations[language] = card.translation;
   else delete translations[language];
   if (!isAppwriteConfigured) return { ...card, translations };
 
-  const updatedAt = Date.now();
-  if (previous) {
-    // Keep the phone's original source, picture, other translations and review data.
-    await tables.updateRow({
-      ...table,
-      rowId: card.id,
-      data: {
-        updatedAt,
-        ...(card.collectionId !== previous.collectionId && { collectionId: card.collectionId ?? null }),
-        ...(card.text !== previous.text && { text: card.text }),
-        ...(card.bookTitle !== previous.bookTitle && { bookTitle: card.bookTitle }),
-        ...(card.translation !== previous.translation && { translations: JSON.stringify(translations) }),
-      },
+  let newImageId: string | null = null;
+  if (card.image?.startsWith('data:image/')) {
+    if (!uid) throw new Error('Sign in before saving an image.');
+    const blob = await (await fetch(card.image)).blob();
+    if (!blob.type.startsWith('image/') || blob.size > 5 * 1024 * 1024) throw new Error('The generated image is too large.');
+    const extension = blob.type === 'image/png' ? 'png' : blob.type === 'image/webp' ? 'webp' : 'jpg';
+    const uploaded = await storage.createFile({
+      bucketId: CARD_IMAGES_BUCKET_ID, fileId: ID.unique(),
+      file: new File([blob], `card-${card.id}.${extension}`, { type: blob.type }),
+      permissions: ownerPermissions(uid),
     });
-  } else {
-    const data: RemoteFlashcard = {
-      ...(card.collectionId && { collectionId: card.collectionId }),
-      text: card.text,
-      translations: JSON.stringify(translations),
-      bookId: '',
-      bookTitle: card.bookTitle || '',
-      startSec: 0,
-      endSec: 0,
-      sourceUrl: null,
-      sourceTitle: null,
-      origin: 'form',
-      imageFileId: null,
-      imageProvider: null,
-      imageSeed: null,
-      intervalDays: null,
-      dueAt: null,
-      reviewedAt: null,
-      createdAt: card.createdAt,
-      updatedAt,
-    };
-    await tables.createRow({ ...table, rowId: card.id, data });
+    newImageId = uploaded.$id;
   }
-  return { ...card, translations };
+  const removeImage = !!previous?.imageFileId && !card.image;
+  const updatedAt = Date.now();
+  try {
+    if (previous) {
+      // Keep the phone's original source, other translations and review data.
+      await tables.updateRow({
+        ...table,
+        rowId: card.id,
+        data: {
+          updatedAt,
+          ...(card.collectionId !== previous.collectionId && { collectionId: card.collectionId ?? null }),
+          ...(card.text !== previous.text && { text: card.text }),
+          ...(card.bookTitle !== previous.bookTitle && { bookTitle: card.bookTitle }),
+          ...(card.translation !== previous.translation && { translations: JSON.stringify(translations) }),
+          ...(newImageId && { imageFileId: newImageId, imageProvider: card.imageProvider ?? null }),
+          ...(removeImage && { imageFileId: null, imageProvider: null }),
+        },
+      });
+    } else {
+      const data: RemoteFlashcard = {
+        ...(card.collectionId && { collectionId: card.collectionId }),
+        text: card.text,
+        translations: JSON.stringify(translations),
+        bookId: '',
+        bookTitle: card.bookTitle || '',
+        startSec: 0,
+        endSec: 0,
+        sourceUrl: null,
+        sourceTitle: null,
+        origin: 'form',
+        imageFileId: newImageId,
+        imageProvider: card.imageProvider ?? null,
+        imageSeed: null,
+        intervalDays: null,
+        dueAt: null,
+        reviewedAt: null,
+        createdAt: card.createdAt,
+        updatedAt,
+      };
+      await tables.createRow({ ...table, rowId: card.id, data, ...(uid && { permissions: ownerPermissions(uid) }) });
+    }
+  } catch (error) {
+    if (newImageId) await storage.deleteFile({ bucketId: CARD_IMAGES_BUCKET_ID, fileId: newImageId }).catch(() => undefined);
+    throw error;
+  }
+  if ((newImageId || removeImage) && previous?.imageFileId) {
+    void storage.deleteFile({ bucketId: CARD_IMAGES_BUCKET_ID, fileId: previous.imageFileId }).catch(() => undefined);
+  }
+  return { ...card, translations, imageFileId: newImageId ?? (removeImage ? null : previous?.imageFileId ?? null),
+    image: newImageId ? storage.getFileView({ bucketId: CARD_IMAGES_BUCKET_ID, fileId: newImageId }).toString() : card.image };
 }
 
 export async function saveReview(card: Flashcard) {
@@ -165,6 +202,17 @@ export async function saveReview(card: Flashcard) {
   });
 }
 
-export async function deleteRemoteCard(id: string) {
-  if (isAppwriteConfigured) await tables.deleteRow({ ...table, rowId: id });
+export async function deleteRemoteCard(id: string, imageFileId?: string | null) {
+  if (!isAppwriteConfigured) return;
+  await tables.deleteRow({ ...table, rowId: id });
+  if (imageFileId) await storage.deleteFile({ bucketId: CARD_IMAGES_BUCKET_ID, fileId: imageFileId }).catch(() => undefined);
+}
+
+/** Delete cards first, then the named collection. A failed write leaves it retryable. */
+export async function deleteRemoteCollection(id: string, onProgress: (done: number, total: number) => void) {
+  if (id === DEFAULT_COLLECTION_ID) throw new Error('The Default collection cannot be deleted.');
+  if (!isAppwriteConfigured) return;
+  const cards = (await loadRemoteCards()).filter((card) => collectionIdOf(card) === id);
+  await deleteCollectionCards(cards, (card) => deleteRemoteCard(card.id, card.imageFileId),
+    () => tables.deleteRow({ ...collectionTable, rowId: id }).then(() => undefined), onProgress);
 }

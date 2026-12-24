@@ -1,7 +1,7 @@
 import { Buffer } from 'buffer';
 import type { ParseKeys } from 'i18next';
 
-import { i18n } from '@/i18n/i18n';
+import { i18n } from '../../i18n/i18n';
 
 /**
  * What every image AI shares: the request and result shapes, the error they

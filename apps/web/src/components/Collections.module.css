@@ -13,6 +13,7 @@
 .choices { overflow-x: auto; padding: 4px 2px 8px; }
 .choices button {
   flex-shrink: 0;
+  min-height: 44px;
   padding: 10px 16px;
   background: var(--surface);
   color: var(--muted);
@@ -73,6 +74,8 @@
   cursor: pointer;
 }
 .notice { background: var(--sun-soft); border-radius: 12px; padding: 14px; margin: 8px 0 0; overflow-wrap: anywhere; }
+.deleteCollection { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 8px; color: #a43227; font-size: 13px; font-weight: 800; }
+.deleteCollection:hover { text-decoration: underline; }
 .previewList { max-height: 270px; overflow-y: auto; margin: 12px 0; }
 .previewPages { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 0; }
 .previewPages button { padding: 8px 12px; }
@@ -93,5 +96,8 @@
 @media (max-width: 700px) {
   .bar { padding: 24px 20px 0; }
   .actions button { flex: 1; padding-inline: 8px; white-space: nowrap; }
-  .dialog { padding: 20px; }
+  .dialog { padding: 20px; max-height: 90dvh; }
+  .preview { grid-template-columns: 1fr; gap: 3px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .previewPages button { flex: 0 1 auto; }
+  .deleteCollection { width: 100%; }
 }

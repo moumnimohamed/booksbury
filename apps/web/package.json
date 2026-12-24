@@ -6,7 +6,8 @@
     "dev": "next dev --hostname localhost",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "@booksbury/shared": "*",

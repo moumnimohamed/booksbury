@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Folder, FolderPlus, Upload, X } from 'lucide-react';
+import { Folder, FolderPlus, Trash2, Upload, X } from 'lucide-react';
 import {
   DEFAULT_COLLECTION_ID, MAX_COLLECTION_NAME, cardsInCollection, cleanCollectionName,
   collectionCounts, nameTaken, type CardCollection,
@@ -17,6 +17,7 @@ type Props = Selection & {
   language: string;
   onCreate: (item: CardCollection) => void;
   onImport: (id: string, cards: Flashcard[]) => void;
+  onDelete: (id: string, progress: (done: number, total: number) => void) => Promise<void>;
 };
 
 export function CollectionSelect({ choices, selected, choose }: Selection) {
@@ -62,7 +63,7 @@ function describeCsvError(error: unknown) {
   }
 }
 
-function ImportDialog({ choices, cards, selected, language, close, finish }: Pick<Props, 'choices' | 'cards' | 'selected' | 'language'> & {
+function ImportDialog({ uid, choices, cards, selected, language, close, finish }: Pick<Props, 'uid' | 'choices' | 'cards' | 'selected' | 'language'> & {
   close: () => void;
   finish: (id: string, added: Flashcard[], error: unknown) => void;
 }) {
@@ -117,7 +118,7 @@ function ImportDialog({ choices, cards, selected, language, close, finish }: Pic
         };
         pending.set(row, card);
       }
-      return saveRemoteCard(card, undefined, translateTo);
+      return saveRemoteCard(card, undefined, translateTo, uid);
     }, (completed) => { setDone(completed); setRateLimitWait(null); }, {
       onRateLimit: setRateLimitWait,
     });
@@ -173,12 +174,13 @@ function ImportDialog({ choices, cards, selected, language, close, finish }: Pic
   );
 }
 
-export function CollectionBar({ uid, cards, choices, selected, choose, language, onCreate, onImport }: Props) {
-  const [mode, setMode] = useState<'new' | 'csv' | null>(null);
+export function CollectionBar({ uid, cards, choices, selected, choose, language, onCreate, onImport, onDelete }: Props) {
+  const [mode, setMode] = useState<'new' | 'csv' | 'delete' | null>(null);
   const [name, setName] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [deleteProgress, setDeleteProgress] = useState<{ done: number; total: number } | null>(null);
   const counts = collectionCounts(cards);
   const clean = cleanCollectionName(name);
   const taken = nameTaken(choices, clean);
@@ -196,6 +198,24 @@ export function CollectionBar({ uid, cards, choices, selected, choose, language,
         : 'Could not create this collection. Check your connection and try again.');
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (selected === DEFAULT_COLLECTION_ID || busy) return;
+    const collectionName = choices.find((item) => item.id === selected)?.name ?? 'Collection';
+    const cardCount = counts.get(selected) ?? 0;
+    setBusy(true);
+    setError('');
+    try {
+      await onDelete(selected, (done, total) => setDeleteProgress({ done, total }));
+      setNotice(`Deleted ${collectionName} and ${cardCount} cards.`);
+      close();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not delete this collection. Try again.');
+    } finally {
+      setBusy(false);
+      setDeleteProgress(null);
     }
   }
 
@@ -218,6 +238,10 @@ export function CollectionBar({ uid, cards, choices, selected, choose, language,
           </button>
         ))}
       </div>
+      {selected !== DEFAULT_COLLECTION_ID && <button className={styles.deleteCollection} type="button"
+        onClick={() => { setError(''); setNotice(''); setDeleteProgress(null); setMode('delete'); }}>
+        <Trash2 size={16} /> Delete selected collection
+      </button>}
       {notice && <p className={styles.notice} role="status">{notice}</p>}
       {mode === 'new' && (
         <Dialog title="New collection" busy={busy} close={close}>
@@ -235,7 +259,7 @@ export function CollectionBar({ uid, cards, choices, selected, choose, language,
         </Dialog>
       )}
       {mode === 'csv' && (
-        <ImportDialog cards={cards} choices={choices} selected={selected} language={language} close={close}
+        <ImportDialog uid={uid} cards={cards} choices={choices} selected={selected} language={language} close={close}
           finish={(id, added, failure) => {
             onImport(id, added);
             setNotice(failure ? `Imported ${added.length} before the upload stopped. Check your connection and retry the file. Already saved cards will be skipped.`
@@ -243,6 +267,17 @@ export function CollectionBar({ uid, cards, choices, selected, choose, language,
             close();
           }} />
       )}
+      {mode === 'delete' && <Dialog title="Delete collection?" busy={busy} close={close}>
+        <p>Delete <strong>{choices.find((item) => item.id === selected)?.name}</strong> and all {counts.get(selected) ?? 0} cards in it? This cannot be undone.</p>
+        {deleteProgress && <p role="status">Deleting cards: {deleteProgress.done} / {deleteProgress.total}</p>}
+        {error && <p role="alert" className={styles.error}>{error}</p>}
+        <div className="modal-footer">
+          <button className="secondary-btn" type="button" disabled={busy} onClick={close}>Cancel</button>
+          <button className="primary-btn" type="button" disabled={busy} onClick={() => void remove()}>
+            <Trash2 size={16} /> {busy ? 'Deleting…' : 'Delete collection and cards'}
+          </button>
+        </div>
+      </Dialog>}
     </section>
   );
 }

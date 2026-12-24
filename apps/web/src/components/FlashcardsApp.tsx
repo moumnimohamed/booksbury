@@ -19,11 +19,15 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { loadCards, saveCards, loadCollections, saveCollections } from '@/lib/storage';
+import { loadCards, saveCards, loadCollections, saveCollections, loadPreferences, savePreferences } from '@/lib/storage';
+import { loadImageSettings, orderedProviders, saveImageSettings, type ImageProviderInfo, type ImageSettings } from '@/lib/imageSettings';
+import { ImageProvidersFailed, tryImageProviders } from '@/lib/imageFallback';
 import type { Flashcard, User } from '@/lib/types';
 import {
   appwriteUser,
+  imageAuthToken,
   deleteRemoteCard,
+  deleteRemoteCollection,
   isAppwriteConfigured,
   loadRemoteCards,
   loadRemoteCollections,
@@ -33,9 +37,10 @@ import {
 } from '@/lib/appwrite';
 import { AuthScreen } from './AuthScreen';
 import { CollectionBar, CollectionSelect, translationLanguages } from './Collections';
+import { ImageAiSettings } from './ImageAiSettings';
 
 type View = 'study' | 'cards' | 'settings';
-type FormState = { id?: string; collectionId: string; text: string; translation: string; bookTitle: string; image: string };
+type FormState = { id?: string; collectionId: string; text: string; translation: string; bookTitle: string; image: string; imageProvider?: string | null };
 const emptyForm: FormState = { collectionId: DEFAULT_COLLECTION_ID, text: '', translation: '', bookTitle: '', image: '' };
 
 export function FlashcardsApp() {
@@ -91,14 +96,31 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
   const [showForm, setShowForm] = useState(false);
   const [showMobileNav, setShowMobileNav] = useState(false);
   const [showTranslation, setShowTranslation] = useState(false);
-  const [settings, setSettings] = useState({
-    displayName: user.name,
-    language: 'en',
-    theme: 'Light',
-    kidsMode: false,
-  });
+  const [settings, setSettings] = useState(() => loadPreferences(user.uid, user.name));
+  const [systemDark, setSystemDark] = useState(false);
   const [studied, setStudied] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [generatingCards, setGeneratingCards] = useState<string[]>([]);
+  const [imageNotice, setImageNotice] = useState('');
+  const [providers, setProviders] = useState<ImageProviderInfo[]>([]);
+  const [providerError, setProviderError] = useState('');
+  const [imageSettings, setImageSettings] = useState<ImageSettings>(() => loadImageSettings(user.uid));
+
+  useEffect(() => { saveImageSettings(user.uid, imageSettings); }, [user.uid, imageSettings]);
+  useEffect(() => { savePreferences(user.uid, settings); }, [user.uid, settings]);
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const update = () => setSystemDark(media.matches);
+    update(); media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+  useEffect(() => {
+    void fetch('/api/image').then(async (response) => {
+      if (!response.ok) throw new Error('Could not load image AIs.');
+      setProviders(await response.json() as ImageProviderInfo[]);
+    }).catch(() => setProviderError('Could not load image AIs. Refresh to retry.'));
+  }, []);
 
   useEffect(() => {
     if (status !== 'loading') return;
@@ -151,6 +173,13 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
     };
   }, [status]);
 
+  useEffect(() => {
+    if (!showMobileNav) return;
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setShowMobileNav(false); };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [showMobileNav]);
+
   if (status !== 'ready') {
     return (
       <main className="content">
@@ -174,15 +203,18 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
     setSelected(id);
     setStudied([]);
     setShowTranslation(false);
+    setImageNotice('');
   };
   const visible = cardsInCollection(cards, selected);
   const dueCards = visible.filter((card) => !studied.includes(card.id) && (!card.dueAt || card.dueAt <= Date.now()));
   const current = dueCards[0];
   const openNew = () => {
     setForm({ ...emptyForm, collectionId: selected });
+    setImageNotice('');
     setShowForm(true);
   };
   const openEdit = (card: Flashcard) => {
+    setImageNotice('');
     setForm({
       id: card.id,
       collectionId: collectionIdOf(card),
@@ -190,6 +222,7 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
       translation: card.translation,
       bookTitle: card.bookTitle ?? '',
       image: card.image ?? '',
+      imageProvider: card.imageProvider,
     });
     setShowForm(true);
   };
@@ -204,11 +237,12 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
       translation: form.translation.trim(),
       bookTitle: form.bookTitle.trim(),
       image: form.image.trim() || undefined,
+      imageProvider: form.imageProvider,
       createdAt: previous?.createdAt ?? Date.now(),
     };
     setSaving(true);
     try {
-      const saved = await saveRemoteCard(card, previous, settings.language);
+      const saved = await saveRemoteCard(card, previous, settings.language, user.uid);
       setCards((items) => (previous ? items.map((item) => (item.id === saved.id ? saved : item)) : [saved, ...items]));
       if (form.collectionId !== selected) choose(form.collectionId);
       setView('cards');
@@ -222,7 +256,7 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
   const removeCard = async (id: string) => {
     if (!window.confirm('Delete this flashcard from your library?')) return;
     try {
-      await deleteRemoteCard(id);
+      await deleteRemoteCard(id, cards.find((card) => card.id === id)?.imageFileId);
       setCards((items) => items.filter((card) => card.id !== id));
     } catch {
       window.alert('Could not delete this card. Please try again.');
@@ -242,20 +276,72 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
     setShowTranslation(false);
     setStudied((ids) => [...ids, current.id]);
   };
-  const generateImage = () => {
-    const prompt = encodeURIComponent(`${form.text}, warm editorial flat illustration, no text`);
-    setForm((state) => ({
-      ...state,
-      image: `https://image.pollinations.ai/prompt/${prompt}?width=900&height=700&nologo=true`,
-    }));
+  const generateForText = async (text: string) => {
+    const available = providers.length ? providers : await fetch('/api/image').then(async (response) => {
+      if (!response.ok) throw new Error('Could not load image AIs.');
+      const found = await response.json() as ImageProviderInfo[];
+      setProviders(found);
+      return found;
+    });
+    const ordered = orderedProviders(available, imageSettings.order);
+    const eligible = ordered.filter((provider) => (!settings.kidsMode || provider.hasSafeFilter)
+      && (provider.group === 'free' || !!imageSettings.keys[provider.id]));
+    if (!eligible.length) throw new Error('No image AI is available. Connect a provider or turn off Kids mode.');
+    let jwt = await imageAuthToken();
+    try {
+      const { result, failures } = await tryImageProviders(eligible, async (provider) => {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 240_000);
+        try {
+          const send = () => fetch('/api/image', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Booksbury-JWT': jwt },
+            signal: controller.signal,
+            body: JSON.stringify({ text, isSafe: settings.kidsMode,
+              ordered: [{ id: provider.id, key: imageSettings.keys[provider.id] }] }),
+          });
+          let response = await send();
+          if (response.status === 401) { jwt = await imageAuthToken(); response = await send(); }
+          const result = await response.json() as { image?: string; provider?: string; error?: string };
+          if (!response.ok || !result.image) throw new Error(result.error || 'No image returned.');
+          return result;
+        } finally { clearTimeout(timeout); }
+      }, (provider, index, total) => setImageNotice(`Trying ${index} of ${total}: ${provider.name}…`));
+      setImageNotice(`Painted by ${result.provider}.${failures.length ? ` Earlier AIs failed: ${failures.slice(0, 3).map((failure) => `${failure.provider}: ${failure.message}`).join(' · ')}${failures.length > 3 ? ` and ${failures.length - 3} more` : ''}` : ''}`);
+      return result;
+    } catch (cause) {
+      if (cause instanceof ImageProvidersFailed) throw new Error(`${cause.message} ${cause.failures.slice(0, 3).map((failure) => `${failure.provider}: ${failure.message}`).join(' · ')}${cause.failures.length > 3 ? ` and ${cause.failures.length - 3} more` : ''}`);
+      throw cause;
+    }
+  };
+  const generateImage = async () => {
+    if (!form.text.trim() || generating) return;
+    setGenerating(true);
+    setImageNotice('');
+    try {
+      const result = await generateForText(form.text.trim());
+      setForm((state) => ({ ...state, image: result.image!, imageProvider: result.provider }));
+    } catch (cause) { setImageNotice(cause instanceof Error ? cause.message : 'Could not generate an image.'); }
+    finally { setGenerating(false); }
+  };
+  const generateCardImage = async (card: Flashcard) => {
+    if (generatingCards.includes(card.id)) return;
+    setGeneratingCards((ids) => [...ids, card.id]);
+    setImageNotice('');
+    try {
+      const result = await generateForText(card.text);
+      const saved = await saveRemoteCard({ ...card, image: result.image, imageProvider: result.provider }, card, settings.language, user.uid);
+      setCards((items) => items.map((item) => item.id === card.id ? saved : item));
+    } catch (cause) { setImageNotice(cause instanceof Error ? cause.message : 'Could not save the generated image.'); }
+    finally { setGeneratingCards((ids) => ids.filter((id) => id !== card.id)); }
   };
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-theme={settings.theme === 'Dark' || (settings.theme === 'System' && systemDark) ? 'dark' : 'light'}>
+      {showMobileNav && <button className="sidebar-scrim" aria-label="Close navigation" onClick={() => setShowMobileNav(false)} />}
       <aside className={showMobileNav ? 'sidebar open' : 'sidebar'}>
         <div className="brand">
           <img className="brand-logo" src="/booksbury-icon.png" alt="" />
           <span>booksbury</span>
+          <button className="icon-btn mobile-only nav-close" aria-label="Close menu" onClick={() => setShowMobileNav(false)}><X size={20} /></button>
         </div>
         <div className="profile-mini">
           <div className="avatar">{user.name[0].toUpperCase()}</div>
@@ -302,7 +388,7 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
       </aside>
       <main className="main">
         <header className="topbar">
-          <button className="icon-btn mobile-only" onClick={() => setShowMobileNav(true)}>
+          <button className="icon-btn mobile-only" aria-label="Open menu" onClick={() => setShowMobileNav(true)}>
             <Menu />
           </button>
           <div>
@@ -312,7 +398,7 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
             <h1>{view === 'study' ? 'Ready to learn?' : view === 'cards' ? 'My flashcards' : 'Settings'}</h1>
           </div>
           <div className="top-actions">
-            <button className="secondary-btn" onClick={openNew}>
+            <button className="secondary-btn" aria-label="New card" onClick={openNew}>
               <Plus size={17} /> New card
             </button>
             <div className="avatar">{user.name[0].toUpperCase()}</div>
@@ -336,6 +422,21 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
               choose(id);
               setView('cards');
             }}
+            onDelete={async (id, progress) => {
+              try {
+                await deleteRemoteCollection(id, progress);
+                setCards((items) => items.filter((item) => collectionIdOf(item) !== id));
+                setCollections((items) => items.filter((item) => item.id !== id));
+                choose(DEFAULT_COLLECTION_ID);
+              } catch (error) {
+                if (isAppwriteConfigured) {
+                  const [remoteCards, remoteCollections] = await Promise.all([loadRemoteCards(), loadRemoteCollections()]);
+                  setCards(remoteCards);
+                  setCollections(remoteCollections);
+                }
+                throw error;
+              }
+            }}
           />
         )}
         {view === 'study' && (
@@ -355,19 +456,23 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
         )}
         {view === 'cards' && (
           <CardsView cards={visible} openEdit={openEdit} removeCard={removeCard} openNew={openNew}
+            generateImage={generateCardImage} generatingCards={generatingCards} imageNotice={imageNotice}
             study={() => { choose(selected); setView('study'); }} />
         )}
-        {view === 'settings' && <SettingsView user={user} settings={settings} setSettings={setSettings} />}
+        {view === 'settings' && <SettingsView user={user} settings={settings} setSettings={setSettings}
+          providers={providers} providerError={providerError} imageSettings={imageSettings} setImageSettings={setImageSettings} />}
       </main>
       {showForm && (
         <CardModal
           choices={choices}
           saving={saving}
+          generating={generating}
+          imageNotice={imageNotice}
           form={form}
           setForm={setForm}
           onClose={() => setShowForm(false)}
           onSave={saveForm}
-          onGenerate={generateImage}
+          onGenerate={() => void generateImage()}
         />
       )}
     </div>
@@ -476,7 +581,7 @@ function StudyView({
                     {current.image && <span className="image-shade" />}
                     <span className="card-content">
                       <span className="card-label">{showTranslation ? 'MEANING' : 'WORD / PHRASE'}</span>
-                      <span className="card-term">
+                      <span className="card-term" dir="auto">
                         {showTranslation ? current.translation || 'No translation yet' : current.text}
                       </span>
                       {current.bookTitle && (
@@ -545,15 +650,28 @@ function CardsView({
   cards,
   openEdit,
   removeCard,
+  generateImage,
+  generatingCards,
+  imageNotice,
   openNew,
   study,
 }: {
   cards: Flashcard[];
   openEdit: (card: Flashcard) => void;
   removeCard: (id: string) => void;
+  generateImage: (card: Flashcard) => void;
+  generatingCards: string[];
+  imageNotice: string;
   openNew: () => void;
   study: () => void;
 }) {
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(0);
+  const matching = cards.filter((card) => `${card.text} ${card.translation} ${card.bookTitle ?? ''}`.toLocaleLowerCase().includes(query.toLocaleLowerCase().trim()));
+  const pageSize = 24;
+  const pages = Math.max(1, Math.ceil(matching.length / pageSize));
+  const currentPage = Math.min(page, pages - 1);
+  const shown = matching.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
   return (
     <div className="content">
       <div className="toolbar">
@@ -564,9 +682,17 @@ function CardsView({
           <Plus size={17} /> Add flashcard
         </button>
       </div>
+      {cards.length > 0 && <div className="card-search-row">
+        <label className="card-search">Search this collection
+          <input type="search" value={query} placeholder="Find a word or translation" onChange={(event) => { setQuery(event.target.value); setPage(0); }} />
+        </label>
+        <span>{matching.length} {matching.length === 1 ? 'card' : 'cards'}</span>
+      </div>}
+      {imageNotice && <p className="image-notice" role="status">{imageNotice}</p>}
       {cards.length ? (
+        matching.length ? <>
         <div className="card-grid">
-          {cards.map((card) => (
+          {shown.map((card) => (
             <article className="library-card" key={card.id}>
               {card.image ? (
                 <img src={card.image} alt="" />
@@ -580,16 +706,21 @@ function CardsView({
                 <div className="card-actions">
                   <span className="mini-tag">{card.bookTitle || 'Personal'}</span>
                   <div>
-                    <button className="small-icon" onClick={() => openEdit(card)}>
+                    <button className="small-icon" aria-label={`Generate image for ${card.text}`} title="Generate image with AI"
+                      disabled={generatingCards.includes(card.id)} onClick={() => generateImage(card)}>
+                      <Sparkles size={15} />
+                    </button>
+                    <button className="small-icon" aria-label={`Edit ${card.text}`} onClick={() => openEdit(card)}>
                       <Pencil size={15} />
                     </button>
-                    <button className="small-icon danger" onClick={() => removeCard(card.id)}>
+                    <button className="small-icon danger" aria-label={`Delete ${card.text}`} onClick={() => removeCard(card.id)}>
                       <Trash2 size={15} />
                     </button>
                   </div>
                 </div>
-                <h3>{card.text}</h3>
-                <p>{card.translation || 'No translation yet'}</p>
+                <h3 dir="auto">{card.text}</h3>
+                {generatingCards.includes(card.id) && <small role="status">Trying image AIs in order…</small>}
+                <p dir="auto">{card.translation || 'No translation yet'}</p>
                 <small>
                   <Clock3 size={13} />{' '}
                   {card.intervalDays ? `Next review in ${card.intervalDays} days` : 'Ready to study'}
@@ -598,6 +729,12 @@ function CardsView({
             </article>
           ))}
         </div>
+        {pages > 1 && <div className="card-pagination">
+          <button className="secondary-btn" type="button" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Previous</button>
+          <span>Page {currentPage + 1} of {pages}</span>
+          <button className="secondary-btn" type="button" disabled={currentPage >= pages - 1} onClick={() => setPage(currentPage + 1)}>Next</button>
+        </div>}
+        </> : <div className="empty-state"><h2>No matching cards</h2><p>Try another word or translation.</p></div>
       ) : (
         <div className="empty-state">
           <div className="empty-icon">📚</div>
@@ -616,12 +753,20 @@ function SettingsView({
   user,
   settings,
   setSettings,
+  providers,
+  providerError,
+  imageSettings,
+  setImageSettings,
 }: {
   user: User;
   settings: { displayName: string; language: string; theme: string; kidsMode: boolean };
   setSettings: React.Dispatch<
     React.SetStateAction<{ displayName: string; language: string; theme: string; kidsMode: boolean }>
   >;
+  providers: ImageProviderInfo[];
+  providerError: string;
+  imageSettings: ImageSettings;
+  setImageSettings: (next: ImageSettings) => void;
 }) {
   return (
     <div className="content settings-page">
@@ -688,21 +833,8 @@ function SettingsView({
           </button>
         </div>
       </section>
-      <section className="settings-card">
-        <div className="section-heading">
-          <div className="settings-symbol yellow">
-            <Sparkles size={20} />
-          </div>
-          <div>
-            <h2>AI images</h2>
-            <p className="muted">Generate an illustration for any flashcard from its meaning.</p>
-          </div>
-        </div>
-        <p className="settings-note">
-          Images are generated with the same visual prompt style as the mobile app. You can connect your preferred AI
-          provider in the mobile app settings.
-        </p>
-      </section>
+      <ImageAiSettings providers={providers} settings={imageSettings} onChange={setImageSettings}
+        loading={!providers.length && !providerError} error={providerError} />
     </div>
   );
 }
@@ -710,6 +842,8 @@ function SettingsView({
 function CardModal({
   choices,
   saving,
+  generating,
+  imageNotice,
   form,
   setForm,
   onClose,
@@ -718,21 +852,32 @@ function CardModal({
 }: {
   choices: CardCollection[];
   saving: boolean;
+  generating: boolean;
+  imageNotice: string;
   form: FormState;
   setForm: React.Dispatch<React.SetStateAction<FormState>>;
   onClose: () => void;
   onSave: () => void;
   onGenerate: () => void;
 }) {
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !saving && !generating) onClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => { document.body.style.overflow = previous; document.removeEventListener('keydown', onKeyDown); };
+  }, [onClose, saving, generating]);
   return (
-    <div className="modal-backdrop" onMouseDown={saving ? undefined : onClose}>
-      <div className="modal" onMouseDown={(e) => e.stopPropagation()}>
+    <div className="modal-backdrop" onMouseDown={saving || generating ? undefined : onClose}>
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="card-modal-title" onMouseDown={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div>
             <p className="eyebrow">FLASHCARD</p>
-            <h2>{form.id ? 'Edit card' : 'New card'}</h2>
+            <h2 id="card-modal-title">{form.id ? 'Edit card' : 'New card'}</h2>
           </div>
-          <button className="icon-btn" disabled={saving} onClick={onClose}>
+          <button className="icon-btn" aria-label="Close card editor" disabled={saving || generating} onClick={onClose}>
             <X />
           </button>
         </div>
@@ -740,6 +885,7 @@ function CardModal({
         <label>
           Word or phrase
           <textarea
+            autoFocus
             value={form.text}
             onChange={(e) => setForm((s) => ({ ...s, text: e.target.value }))}
             placeholder="What do you want to remember?"
@@ -777,16 +923,19 @@ function CardModal({
           <div>
             <strong>Make it memorable</strong>
             <p className="muted">Add a photo or let AI create an illustration.</p>
-            <button className="secondary-btn" onClick={onGenerate}>
-              <Sparkles size={16} /> Generate with AI
+            <button className="secondary-btn" type="button" disabled={saving || generating || !form.text.trim()} onClick={onGenerate}>
+              <Sparkles size={16} /> {generating ? 'Trying image AIs…' : 'Generate with AI'}
             </button>
+            {form.image && <button className="text-btn" type="button" disabled={saving || generating}
+              onClick={() => setForm((state) => ({ ...state, image: '', imageProvider: null }))}>Remove image</button>}
           </div>
         </div>
+        {imageNotice && <p className="image-notice" role="status">{imageNotice}</p>}
         <div className="modal-footer">
-          <button className="secondary-btn" disabled={saving} onClick={onClose}>
+          <button className="secondary-btn" disabled={saving || generating} onClick={onClose}>
             Cancel
           </button>
-          <button className="primary-btn" disabled={saving || !form.text.trim()} onClick={onSave}>
+          <button className="primary-btn" disabled={saving || generating || !form.text.trim()} onClick={onSave}>
             <Check size={17} /> {saving ? 'Saving…' : 'Save card'}
           </button>
         </div>

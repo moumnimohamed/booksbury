@@ -18,3 +18,16 @@ export const saveCards = (cards: Flashcard[]) => localStorage.setItem(demoKey, J
 const collectionKey = 'booksbury.web.demo.collections';
 export const loadCollections = () => read<CardCollection[]>(collectionKey, []);
 export const saveCollections = (items: CardCollection[]) => localStorage.setItem(collectionKey, JSON.stringify(items));
+
+export type WebPreferences = { displayName: string; language: string; theme: string; kidsMode: boolean };
+const preferencesKey = (uid: string) => `booksbury.web.preferences.${uid}`;
+export const loadPreferences = (uid: string, displayName: string): WebPreferences => {
+  const saved = read<Partial<WebPreferences>>(preferencesKey(uid), {});
+  return {
+    displayName: saved.displayName ?? displayName,
+    language: saved.language ?? 'en',
+    theme: saved.theme ?? 'Light',
+    kidsMode: saved.kidsMode ?? false,
+  };
+};
+export const savePreferences = (uid: string, settings: WebPreferences) => localStorage.setItem(preferencesKey(uid), JSON.stringify(settings));
