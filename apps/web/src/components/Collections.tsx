@@ -4,8 +4,8 @@ import {
   DEFAULT_COLLECTION_ID, MAX_COLLECTION_NAME, cardsInCollection, cleanCollectionName,
   nameTaken, type CardCollection,
 } from '@booksbury/shared';
-import { CsvError, MAX_CSV_BYTES, csvTranslationLanguage, importCards, parseCardCsv, planImport, type CsvCard } from '@booksbury/shared/csv';
-import { createCollection, isAppwriteConfigured, loadRemoteCards, saveRemoteCard } from '@/lib/appwrite';
+import { CsvError, MAX_CSV_BYTES, csvTranslationLanguage, parseCardCsv, planImport, type CsvCard } from '@booksbury/shared/csv';
+import { createCollection, importRemoteCards, isAppwriteConfigured, loadRemoteCards } from '@/lib/appwrite';
 import { loadCards } from '@/lib/storage';
 import type { Flashcard } from '@/lib/types';
 import styles from './Collections.module.css';
@@ -19,7 +19,7 @@ type Props = Selection & {
   cardsLoading: boolean;
   language: string;
   onCreate: (item: CardCollection) => void;
-  onImport: (id: string, cards: Flashcard[]) => void;
+  onImport: (id: string, cards: Flashcard[], failed: boolean) => void;
   onDelete: (id: string, progress: (done: number, total: number) => void) => Promise<void>;
 };
 
@@ -126,23 +126,24 @@ function ImportDialog({ uid, choices, cards, selected, language, close, finish }
   async function confirm() {
     if (busy || destinationStatus !== 'ready' || !fresh.length) return;
     setDone(0);
-    const pending = new WeakMap<CsvCard, Flashcard>();
-    const { saved, error: failure } = await importCards(fresh, (row) => {
-      let card = pending.get(row);
-      if (!card) {
-        card = {
-          ...row,
-          collectionId: destination === DEFAULT_COLLECTION_ID ? null : destination,
-          id: crypto.randomUUID(),
-          createdAt: Date.now(),
-        };
-        pending.set(row, card);
-      }
-      return saveRemoteCard(card, undefined, translateTo, uid);
-    }, (completed) => { setDone(completed); setRateLimitWait(null); }, {
-      onRateLimit: setRateLimitWait,
-    });
-    finish(destination, saved.reverse(), failure);
+    if (isAppwriteConfigured) {
+      const cardsToSave: Flashcard[] = fresh.map((row) => ({ ...row,
+        collectionId: destination === DEFAULT_COLLECTION_ID ? null : destination,
+        id: crypto.randomUUID(), createdAt: Date.now(),
+      }));
+      try {
+        const result = await importRemoteCards(cardsToSave, translateTo,
+          (completed) => { setDone(completed); setRateLimitWait(null); },
+          (seconds) => setRateLimitWait(seconds || null));
+        finish(destination, result.saved.reverse(), result.error);
+      } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not import cards.'); setDone(null); }
+      return;
+    }
+    const saved = fresh.map((row): Flashcard => ({ ...row,
+      collectionId: destination === DEFAULT_COLLECTION_ID ? null : destination,
+      id: crypto.randomUUID(), createdAt: Date.now(), translations: { [translateTo]: row.translation },
+    }));
+    finish(destination, saved.reverse(), null);
   }
 
   return (
@@ -288,7 +289,7 @@ export function CollectionBar({ uid, cards, counts, cardsLoading, choices, selec
       {mode === 'csv' && (
         <ImportDialog uid={uid} cards={cards} choices={choices} selected={selected} language={language} close={close}
           finish={(id, added, failure) => {
-            onImport(id, added);
+            onImport(id, added, !!failure);
             setNotice(failure ? `Imported ${added.length} before the upload stopped. Check your connection and retry the file. Already saved cards will be skipped.`
               : `Imported ${added.length} into ${choices.find((item) => item.id === id)?.name}.`);
             close();

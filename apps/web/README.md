@@ -20,3 +20,15 @@ In **Settings → Image AI order**, move the same image providers used by mobile
 Select a named collection and choose **Delete selected collection** to remove it and all its cards after confirmation. Default cannot be deleted. Large deletes and CSV imports may take several minutes; keep the page open until complete.
 
 The web loads the collection list first, then fetches cards only for the collection you open. Counts for unopened collections appear as a dash until you open them. The study deck, card search, CSV duplicate preview, and delete confirmation use the opened collection; choosing a different CSV destination loads that destination before enabling Save.
+
+The library shows full images and the same seven-day Known/To Remember chart as mobile. Study uses the mobile progress rows: a card becomes Known after three remembered sessions, and a "Not yet" swipe resets that streak. CSV preview sends arrays of up to 40 cards to the existing authenticated `review-stats` Function. The Function checks the learner and saves private rows with its temporary Appwrite key, so the web does not need a server API key at runtime.
+
+### Web weekly reminders
+
+Web reminders use the same weekday and time in Appwrite `user_settings` as mobile. They need a public HTTPS deployment; on iPhone, open the deployed site in Safari and add it to the Home Screen before enabling notifications in web Settings. The Appwrite Free plan checks reminders hourly, so delivery can be up to about an hour after the selected time. A reminder opens the weekly review deck; if no cards are marked for weekly review, no notification is sent.
+
+1. Run `WEB_PUSH_CONTACT=mailto:you@example.com npm run web:push-keys -- --write` once. It writes the keys to the ignored mobile and web `.env.local` files without printing the private key. Put `NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY` from the web file in the public site's build environment too. Keep the private key secret and reuse it for later deployments.
+2. Run `npm run appwrite:setup -- --deploy-function` to create the subscription table and update the existing `review-stats` Function with its hourly reminder check. The project owner's Appwrite setup key is required only for this migration.
+3. Deploy the Next.js workspace at a public HTTPS address, for example with Appwrite Sites. Add that hostname as an Appwrite Web platform. In web Settings, enable the weekly reminder and allow browser notifications.
+
+Notifications and chart history require the learning tables and `review-stats` Function created by `npm run appwrite:setup`. Local demo cards still work without them.

@@ -7,6 +7,8 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'Booksbury · Flashcards',
   icons: { icon: '/booksbury-icon.png' },
+  manifest: '/manifest.webmanifest',
+  appleWebApp: { capable: true, title: 'Booksbury' },
   description: 'Study your Booksbury flashcards on the web.',
 };
 

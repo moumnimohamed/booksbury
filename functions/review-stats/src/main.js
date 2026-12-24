@@ -9,6 +9,8 @@
 // The ids mirror packages/shared/src/schema.ts. Deployed by scripts/setup-appwrite.mjs.
 
 import { AppwriteException, Client, Permission, Query, Role, TablesDB } from 'node-appwrite';
+import { sendReminders } from './reminders.js';
+import { importCsvBatch } from './importCsv.js';
 
 const DATABASE_ID = 'dunkey';
 const DAILY_STATS_TABLE_ID = 'daily_stats';
@@ -17,6 +19,24 @@ const CARD_PROGRESS_TABLE_ID = 'card_progress';
 const isConflict = (error) => error instanceof AppwriteException && error.code === 409;
 
 export default async ({ req, res, log, error }) => {
+  if (req.headers['x-appwrite-trigger'] === 'schedule') {
+    const client = new Client().setEndpoint(process.env.APPWRITE_ENDPOINT || process.env.APPWRITE_FUNCTION_API_ENDPOINT)
+      .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID).setKey(req.headers['x-appwrite-key'] ?? '');
+    try { return res.json(await sendReminders(new TablesDB(client), Date.now(), error)); }
+    catch (failure) { error(`reminder schedule failed: ${failure instanceof Error ? failure.message : String(failure)}`); return res.json({ ok: false }, 500); }
+  }
+  if (req.headers['x-appwrite-trigger'] !== 'event' && req.bodyJson?.kind === 'csv-import') {
+    const client = new Client().setEndpoint(process.env.APPWRITE_ENDPOINT || process.env.APPWRITE_FUNCTION_API_ENDPOINT)
+      .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID).setKey(req.headers['x-appwrite-key'] ?? '');
+    try {
+      const result = await importCsvBatch(req, new TablesDB(client));
+      return res.json(result.body, result.status);
+    } catch (failure) {
+      error(`csv import failed: ${failure instanceof Error ? failure.message : String(failure)}`);
+      return res.json({ savedIds: [], error: 'Could not import cards.' }, 500);
+    }
+  }
+  if (req.headers['x-appwrite-trigger'] !== 'event') return res.json({ error: 'Unsupported execution.' }, 403);
   const event = req.bodyJson ?? {};
   const { userId, day, result, becameKnown } = event;
   if (typeof userId !== 'string' || typeof day !== 'string' || typeof result !== 'string') {

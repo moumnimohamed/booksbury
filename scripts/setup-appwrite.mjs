@@ -32,6 +32,7 @@ const CARD_PROGRESS_TABLE_ID = 'card_progress';
 const REVIEW_EVENTS_TABLE_ID = 'review_events';
 const DAILY_STATS_TABLE_ID = 'daily_stats';
 const USER_SETTINGS_TABLE_ID = 'user_settings';
+const WEB_PUSH_SUBSCRIPTIONS_TABLE_ID = 'web_push_subscriptions';
 const MAX_CARD_TEXT = 2000;
 const MAX_TITLE = 300;
 const MAX_URL = 2000;
@@ -318,6 +319,17 @@ await ensureColumn(USER_SETTINGS_TABLE_ID, 'reminderPromptShown', boolean(true))
 await ensureColumn(USER_SETTINGS_TABLE_ID, 'updatedAt', bigint(true));
 await waitForColumns(USER_SETTINGS_TABLE_ID);
 
+await ensureTable(WEB_PUSH_SUBSCRIPTIONS_TABLE_ID, 'Web push subscriptions', [Permission.create(Role.users())]);
+await ensureColumn(WEB_PUSH_SUBSCRIPTIONS_TABLE_ID, 'userId', varchar(MAX_ID, true));
+await ensureColumn(WEB_PUSH_SUBSCRIPTIONS_TABLE_ID, 'endpoint', varchar(MAX_URL, true));
+await ensureColumn(WEB_PUSH_SUBSCRIPTIONS_TABLE_ID, 'p256dh', varchar(255, true));
+await ensureColumn(WEB_PUSH_SUBSCRIPTIONS_TABLE_ID, 'auth', varchar(255, true));
+await ensureColumn(WEB_PUSH_SUBSCRIPTIONS_TABLE_ID, 'locale', varchar(16, true));
+await ensureColumn(WEB_PUSH_SUBSCRIPTIONS_TABLE_ID, 'lastSentOccurrence', varchar(32));
+await ensureColumn(WEB_PUSH_SUBSCRIPTIONS_TABLE_ID, 'updatedAt', bigint(true));
+await waitForColumns(WEB_PUSH_SUBSCRIPTIONS_TABLE_ID);
+await ensureIndex(WEB_PUSH_SUBSCRIPTIONS_TABLE_ID, 'by_user', TablesDBIndexType.Key, ['userId']);
+
 // ---------------------------------------------------------------- Functions
 // review-stats adds each saved swipe to the learner's daily totals.
 // delete-account deletes a learner's data and account, run by the learner.
@@ -328,8 +340,9 @@ await waitForColumns(USER_SETTINGS_TABLE_ID);
 const functions = new Functions(client);
 
 /** Creates the function if missing, sets its endpoint variable, and uploads its code when needed. */
-const deployFunction = async ({ functionId, name, folder, eventNames, execute, scopes }) => {
-  const settings = { functionId, name, runtime: Runtime.Node22, entrypoint: 'src/main.js', commands: 'npm install', execute, timeout: 30, scopes };
+const deployFunction = async ({ functionId, name, folder, eventNames, execute, scopes, interval }) => {
+  const settings = { functionId, name, runtime: Runtime.Node22, entrypoint: 'src/main.js', commands: 'npm install', execute,
+    timeout: interval ? 300 : 30, scopes, ...(interval && { interval }) };
 
   let current = null;
   try {
@@ -353,6 +366,9 @@ const deployFunction = async ({ functionId, name, folder, eventNames, execute, s
     if (!current) throw new Error(`Appwrite refused the events of ${functionId}. Check the event list in the console.`);
   }
 
+  if (current && ((interval && current.interval !== interval) || execute.some((permission) => !current.execute.includes(permission))))
+    await functions.update({ functionId, name, ...(interval && { interval }), execute, timeout: interval ? 300 : 30 });
+
   try {
     // Variable ids are unique in the whole project, so each function gets its own.
     await functions.createVariable({ functionId, variableId: `${functionId}-endpoint`, key: 'APPWRITE_ENDPOINT', value: APPWRITE_ENDPOINT });
@@ -363,6 +379,20 @@ const deployFunction = async ({ functionId, name, folder, eventNames, execute, s
     const { variables } = await functions.listVariables({ functionId });
     const existing = variables.find((variable) => variable.key === 'APPWRITE_ENDPOINT');
     if (existing) await functions.updateVariable({ functionId, variableId: existing.$id, value: APPWRITE_ENDPOINT });
+  }
+
+  if (functionId === 'review-stats') {
+    for (const [key, value] of Object.entries({
+      WEB_PUSH_PUBLIC_KEY: process.env.WEB_PUSH_PUBLIC_KEY,
+      WEB_PUSH_PRIVATE_KEY: process.env.WEB_PUSH_PRIVATE_KEY,
+      WEB_PUSH_CONTACT: process.env.WEB_PUSH_CONTACT,
+    })) {
+      if (!value) continue;
+      const { variables } = await functions.listVariables({ functionId });
+      const existing = variables.find((variable) => variable.key === key);
+      if (existing) await functions.updateVariable({ functionId, variableId: existing.$id, value, secret: key === 'WEB_PUSH_PRIVATE_KEY' });
+      else await functions.createVariable({ functionId, variableId: `review-stats-${key.toLowerCase().replaceAll('_', '-')}`, key, value, secret: key === 'WEB_PUSH_PRIVATE_KEY' });
+    }
   }
 
   if (current.deploymentId && !process.argv.includes('--deploy-function')) {
@@ -384,9 +414,10 @@ const FUNCTIONS = [
     name: 'Review stats',
     folder: 'review-stats',
     eventNames: [`databases.${DATABASE_ID}.tables.${REVIEW_EVENTS_TABLE_ID}.rows.*.create`, `tablesdb.${DATABASE_ID}.tables.${REVIEW_EVENTS_TABLE_ID}.rows.*.create`],
-    // Only triggered by events, never called from outside.
-    execute: [],
+    // Signed-in learners also call it with bounded CSV batches.
+    execute: [Role.users()],
     scopes: [ProjectKeyScopes.RowsRead, ProjectKeyScopes.RowsWrite],
+    interval: 60,
   },
   {
     functionId: 'delete-account',

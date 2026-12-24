@@ -92,6 +92,17 @@ export const CARD_PROGRESS_TABLE_ID = 'card_progress';
 export const REVIEW_EVENTS_TABLE_ID = 'review_events';
 export const DAILY_STATS_TABLE_ID = 'daily_stats';
 export const USER_SETTINGS_TABLE_ID = 'user_settings';
+export const WEB_PUSH_SUBSCRIPTIONS_TABLE_ID = 'web_push_subscriptions';
+
+export type RemoteWebPushSubscription = {
+  userId: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  locale: string;
+  lastSentOccurrence: string | null;
+  updatedAt: number;
+};
 
 /** `new` is never stored: it is a card with no progress row yet. */
 export type CardStatus = 'new' | 'learning' | 'to_review' | 'known';

@@ -1,7 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { DEFAULT_COLLECTION_ID, cardsInCollection, collectionChoices, collectionIdOf, type CardCollection } from '@booksbury/shared';
+import { DEFAULT_COLLECTION_ID, cardsInCollection, collectionChoices, collectionIdOf, type CardCollection, type RemoteDailyStats } from '@booksbury/shared';
+import { buildDeck, statusOf, type CardProgress } from '../../../mobile/src/utils/learning';
+import { dayKey } from '../../../mobile/src/utils/rewards';
+import { addDays } from '../../../mobile/src/utils/statsSeries';
 import { motion, useMotionValue, useTransform } from 'framer-motion';
 import {
   BookOpen,
@@ -20,6 +23,7 @@ import {
 } from 'lucide-react';
 import { loadCards, saveCards, loadCollections, saveCollections, loadPreferences, savePreferences } from '@/lib/storage';
 import { loadImageSettings, orderedProviders, saveImageSettings, type ImageProviderInfo, type ImageSettings } from '@/lib/imageSettings';
+import { flushLearning, forgetProgress, loadLearning, mergeProgress, recordSwipe } from '@/lib/webLearning';
 import { ImageProvidersFailed, tryImageProviders } from '@/lib/imageFallback';
 import type { Flashcard, User } from '@/lib/types';
 import {
@@ -30,13 +34,18 @@ import {
   isAppwriteConfigured,
   loadRemoteCards,
   loadRemoteCollections,
+  loadRemoteDailyStats,
+  loadRemoteProgress,
+  loadRemoteWeeklyCards,
   logout,
   saveRemoteCard,
-  saveReview,
 } from '@/lib/appwrite';
 import { AuthScreen } from './AuthScreen';
 import { CollectionBar, CollectionSelect, translationLanguages } from './Collections';
 import { ImageAiSettings } from './ImageAiSettings';
+import { WeekChart } from './WeekChart';
+import { ReminderSettings } from './ReminderSettings';
+import { disableWebPush } from '@/lib/webPush';
 
 type View = 'study' | 'cards' | 'settings';
 type FormState = { id?: string; collectionId: string; text: string; translation: string; bookTitle: string; image: string; imageProvider?: string | null };
@@ -74,6 +83,7 @@ export function FlashcardsApp() {
 
   async function signOut() {
     try {
+      await disableWebPush().catch(() => undefined);
       await logout();
       setSessionError('');
       setUser(null);
@@ -101,6 +111,15 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
   const [settings, setSettings] = useState(() => loadPreferences(user.uid, user.name));
   const [systemDark, setSystemDark] = useState(false);
   const [studied, setStudied] = useState<string[]>([]);
+  const [progress, setProgress] = useState<Record<string, CardProgress>>(() => loadLearning(user.uid).progress);
+  const [progressStatus, setProgressStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [progressRevision, setProgressRevision] = useState(0);
+  const [dailyStats, setDailyStats] = useState<RemoteDailyStats[]>([]);
+  const [statsError, setStatsError] = useState('');
+  const [sessionDeck, setSessionDeck] = useState<string[]>([]);
+  const [sessionCards, setSessionCards] = useState<Flashcard[]>([]);
+  const [sessionMode, setSessionMode] = useState<'all' | 'weekly'>('all');
+  const [sessionId, setSessionId] = useState('');
   const [saving, setSaving] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [generatingCards, setGeneratingCards] = useState<string[]>([]);
@@ -170,6 +189,54 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
   }, [collections, status]);
 
   useEffect(() => {
+    let active = true;
+    const refresh = async () => {
+      try {
+        const remote = await loadRemoteProgress(user.uid);
+        if (active) { setProgress(isAppwriteConfigured ? mergeProgress(user.uid, remote) : loadLearning(user.uid).progress); setProgressStatus('ready'); }
+        if (isAppwriteConfigured) void flushLearning(user.uid);
+      } catch { if (active) setProgressStatus('error'); }
+    };
+    void refresh();
+    const onVisible = () => { if (document.visibilityState === 'visible') void refresh(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { active = false; document.removeEventListener('visibilitychange', onVisible); };
+  }, [user.uid, progressRevision]);
+
+  useEffect(() => {
+    if (progressStatus !== 'ready') return;
+    let active = true;
+    const refresh = () => {
+      if (!isAppwriteConfigured) return;
+      void loadRemoteDailyStats(user.uid, addDays(dayKey(Date.now()), -30)).then((rows) => {
+        if (active) { setDailyStats(rows); setStatsError(''); }
+      }).catch(() => { if (active) setStatsError('Could not load your progress chart.'); });
+    };
+    refresh();
+    document.addEventListener('visibilitychange', refresh);
+    return () => { active = false; document.removeEventListener('visibilitychange', refresh); };
+  }, [user.uid, progressStatus, view]);
+
+  useEffect(() => {
+    if (status !== 'ready' || progressStatus !== 'ready') return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('study') !== 'weekly') return;
+    url.searchParams.delete('study');
+    window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+    let active = true;
+    void (isAppwriteConfigured ? loadRemoteWeeklyCards() : Promise.resolve(loadCards())).then((allCards) => {
+      if (!active) return;
+      setSessionCards(allCards);
+      setSessionDeck(buildDeck(allCards, progress, 'weekly'));
+      setSessionMode('weekly');
+      setSessionId(`s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`);
+      setStudied([]);
+      setView('study');
+    }).catch(() => { if (active) window.alert('Could not open the weekly review. Check your connection and try again.'); });
+    return () => { active = false; };
+  }, [status, progressStatus, user.uid]);
+
+  useEffect(() => {
     if (!isAppwriteConfigured || status !== 'ready') return;
     let active = true;
     const refresh = () => {
@@ -232,12 +299,23 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
     }
     setSelected(id);
     setStudied([]);
+    setSessionDeck([]);
+    setSessionCards([]);
     setShowTranslation(false);
     setImageNotice('');
   };
   const visible = cards;
-  const dueCards = visible.filter((card) => !studied.includes(card.id) && (!card.dueAt || card.dueAt <= Date.now()));
-  const current = dueCards[0];
+  const current = sessionCards.find((card) => card.id === sessionDeck[studied.length]);
+  const startStudy = () => {
+    if (cardsStatus !== 'ready' || progressStatus !== 'ready') return;
+    setSessionDeck(buildDeck(visible, progress, 'all'));
+    setSessionCards(visible);
+    setSessionMode('all');
+    setSessionId(`s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`);
+    setStudied([]);
+    setShowTranslation(false);
+    setView('study');
+  };
   const openNew = () => {
     setForm({ ...emptyForm, collectionId: selected });
     setImageNotice('');
@@ -292,6 +370,9 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
     if (!window.confirm('Delete this flashcard from your library?')) return;
     try {
       await deleteRemoteCard(id, cards.find((card) => card.id === id)?.imageFileId);
+      forgetProgress(user.uid, id);
+      setProgress((items) => { const next = { ...items }; delete next[id]; return next; });
+      if (isAppwriteConfigured) void flushLearning(user.uid);
       setCards((items) => items.filter((card) => card.id !== id));
     } catch {
       window.alert('Could not delete this card. Please try again.');
@@ -299,15 +380,10 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
   };
   const review = (remembered: boolean) => {
     if (!current) return;
-    const interval = remembered ? Math.max(3, (current.intervalDays ?? 0) * 2) : 0;
-    const reviewed = {
-      ...current,
-      reviewedAt: Date.now(),
-      intervalDays: interval,
-      dueAt: Date.now() + interval * 86400000,
-    };
-    setCards((items) => items.map((card) => (card.id === current.id ? reviewed : card)));
-    void saveReview(reviewed).catch(() => window.alert('This review could not be saved to your account.'));
+    const change = recordSwipe(user.uid, current.id, remembered ? 'right' : 'left', sessionId);
+    if (!change) return;
+    setProgress((items) => ({ ...items, [current.id]: change.progress }));
+    if (isAppwriteConfigured) void flushLearning(user.uid);
     setShowTranslation(false);
     setStudied((ids) => [...ids, current.id]);
   };
@@ -390,12 +466,7 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
             active={false}
             icon={<Zap size={18} />}
             label="Study deck"
-            onClick={() => {
-              setStudied([]);
-              setShowTranslation(false);
-              setView('study');
-              setShowMobileNav(false);
-            }}
+            onClick={() => { startStudy(); setShowMobileNav(false); }}
           />
           <NavButton
             active={view === 'cards'}
@@ -442,6 +513,12 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
           </div>
         </header>}
         {view === 'cards' && (
+          <WeekChart rows={dailyStats} progress={progress} language={settings.language} error={statsError} />
+        )}
+        {view === 'cards' && progressStatus === 'error' && <div className="learning-error" role="alert">
+          Could not load your study progress. <button className="secondary-btn" onClick={() => { setProgressStatus('loading'); setProgressRevision((value) => value + 1); }}>Try again</button>
+        </div>}
+        {view === 'cards' && (
           <CollectionBar
             uid={user.uid}
             cards={cards}
@@ -456,10 +533,12 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
               choose(collection.id);
               setView('cards');
             }}
-            onImport={(id, added) => {
+            onImport={(id, added, failed) => {
               if (!isAppwriteConfigured) saveCards([...added, ...loadCards()]);
-              if (id === selected) setCards((items) => [...added, ...items]);
-              else choose(id);
+              if (id === selected) {
+                setCards((items) => [...added, ...items]);
+                if (failed && isAppwriteConfigured) { setCardsStatus('loading'); setDeckRevision((revision) => revision + 1); }
+              } else choose(id);
               setStudied([]);
               setShowTranslation(false);
               setView('cards');
@@ -467,6 +546,9 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
             onDelete={async (id, progress) => {
               try {
                 await deleteRemoteCollection(id, progress);
+                for (const card of cards) forgetProgress(user.uid, card.id);
+                setProgress((items) => { const next = { ...items }; for (const card of cards) delete next[card.id]; return next; });
+                if (isAppwriteConfigured) void flushLearning(user.uid);
                 if (!isAppwriteConfigured) saveCards(loadCards().filter((item) => collectionIdOf(item) !== id));
                 setCounts((previous) => { const next = new Map(previous); next.delete(id); return next; });
                 setCollections((items) => items.filter((item) => item.id !== id));
@@ -489,7 +571,7 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
             {cardsStatus === 'error' && <button className="primary-btn" onClick={() => setDeckRevision((revision) => revision + 1)}>Try again</button>}
           </div>
         </div>}
-        {view === 'study' && cardsStatus !== 'ready' && <div className="study-screen">
+        {view === 'study' && sessionMode !== 'weekly' && cardsStatus !== 'ready' && <div className="study-screen">
           <div className="study-header">
             <span />
             <button className="study-close" type="button" aria-label="Close study session" title="Close study session" onClick={() => setView('cards')}><X size={22} /></button>
@@ -501,25 +583,29 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
             </div>
           </div>
         </div>}
-        {view === 'study' && cardsStatus === 'ready' && (
+        {view === 'study' && (sessionMode === 'weekly' || cardsStatus === 'ready') && (
           <StudyView
             current={current}
-            due={dueCards.length + studied.length}
+            due={sessionDeck.length}
             index={studied.length}
             showTranslation={showTranslation}
             setShowTranslation={setShowTranslation}
             review={review}
             close={() => { setView('cards'); setStudied([]); setShowTranslation(false); }}
             reset={() => {
-              setStudied([]);
-              setShowTranslation(false);
+              if (sessionMode === 'weekly') {
+                setSessionDeck(buildDeck(sessionCards, progress, 'weekly'));
+                setSessionId(`s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`);
+                setStudied([]);
+                setShowTranslation(false);
+              } else startStudy();
             }}
           />
         )}
         {view === 'cards' && cardsStatus === 'ready' && (
-          <CardsView cards={visible} openEdit={openEdit} removeCard={removeCard} openNew={openNew}
+          <CardsView cards={visible} progress={progress} openEdit={openEdit} removeCard={removeCard} openNew={openNew}
             generateImage={generateCardImage} generatingCards={generatingCards} imageNotice={imageNotice}
-            study={() => { choose(selected); setView('study'); }} />
+            study={startStudy} />
         )}
         {view === 'settings' && <SettingsView user={user} settings={settings} setSettings={setSettings}
           providers={providers} providerError={providerError} imageSettings={imageSettings} setImageSettings={setImageSettings} />}
@@ -669,6 +755,7 @@ function StudyView({
 
 function CardsView({
   cards,
+  progress,
   openEdit,
   removeCard,
   generateImage,
@@ -678,6 +765,7 @@ function CardsView({
   study,
 }: {
   cards: Flashcard[];
+  progress: Record<string, CardProgress>;
   openEdit: (card: Flashcard) => void;
   removeCard: (id: string) => void;
   generateImage: (card: Flashcard) => void;
@@ -744,7 +832,8 @@ function CardsView({
                 <p dir="auto">{card.translation || 'No translation yet'}</p>
                 <small>
                   <Clock3 size={13} />{' '}
-                  {card.intervalDays ? `Next review in ${card.intervalDays} days` : 'Ready to study'}
+                  {statusOf(progress[card.id]) === 'known' ? 'Known' : statusOf(progress[card.id]) === 'to_review' ? 'Weekly review'
+                    : progress[card.id] ? `${progress[card.id].correctStreak} / 3 sessions remembered` : 'Ready to study'}
                 </small>
               </div>
             </article>
@@ -856,6 +945,7 @@ function SettingsView({
       </section>
       <ImageAiSettings providers={providers} settings={imageSettings} onChange={setImageSettings}
         loading={!providers.length && !providerError} error={providerError} />
+      <ReminderSettings uid={user.uid} language={settings.language} />
     </div>
   );
 }
