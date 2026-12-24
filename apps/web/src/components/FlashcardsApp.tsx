@@ -41,6 +41,7 @@ import {
   saveRemoteCard,
 } from '@/lib/appwrite';
 import { AuthScreen } from './AuthScreen';
+import { StartupScreen } from './StartupScreen';
 import { CollectionBar, CollectionSelect, translationLanguages } from './Collections';
 import { ImageAiSettings } from './ImageAiSettings';
 import { WeekChart } from './WeekChart';
@@ -77,9 +78,8 @@ export function FlashcardsApp() {
     };
   }, []);
 
-  if (!user) {
-    return <AuthScreen checking={checking} sessionError={sessionError} onSignedIn={setUser} />;
-  }
+  if (checking) return <StartupScreen message="Checking your account…" />;
+  if (!user) return <AuthScreen sessionError={sessionError} onSignedIn={setUser} />;
 
   async function signOut() {
     try {
@@ -114,6 +114,7 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
   const [progress, setProgress] = useState<Record<string, CardProgress>>(() => loadLearning(user.uid).progress);
   const [progressStatus, setProgressStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [progressRevision, setProgressRevision] = useState(0);
+  const [initialDataLoaded, setInitialDataLoaded] = useState(false);
   const [dailyStats, setDailyStats] = useState<RemoteDailyStats[]>([]);
   const [statsError, setStatsError] = useState('');
   const [sessionDeck, setSessionDeck] = useState<string[]>([]);
@@ -187,6 +188,10 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
   useEffect(() => {
     if (!isAppwriteConfigured && status === 'ready') saveCollections(collections);
   }, [collections, status]);
+
+  useEffect(() => {
+    if (status === 'ready' && cardsStatus !== 'loading' && progressStatus !== 'loading') setInitialDataLoaded(true);
+  }, [status, cardsStatus, progressStatus]);
 
   useEffect(() => {
     let active = true;
@@ -273,15 +278,14 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
   }, [collections, selected, status]);
 
   if (status !== 'ready') {
+    if (status === 'loading') return <StartupScreen />;
     return (
       <main className="content">
         <div className="empty-state">
-          <h2 role="status">{status === 'loading' ? 'Loading your collections…' : 'Could not load your collections.'}</h2>
-          {status === 'error' && (
-            <button className="primary-btn" onClick={() => setStatus('loading')}>
-              Try again
-            </button>
-          )}
+          <h2 role="status">Could not load your collections.</h2>
+          <button className="primary-btn" onClick={() => setStatus('loading')}>
+            Try again
+          </button>
           <button className="secondary-btn" onClick={signOut}>
             Sign out
           </button>
@@ -289,6 +293,8 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
       </main>
     );
   }
+
+  if (!initialDataLoaded) return <StartupScreen />;
 
   const choices = collectionChoices(collections, 'Default');
   const choose = (id: string) => {

@@ -1022,6 +1022,23 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   outline-offset: 3px;
 }
 button:disabled { cursor: not-allowed; opacity: .55; }
+
+.startup-screen {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.startup-brand { display: flex; align-items: center; gap: 14px; font-size: 28px; font-weight: 800; }
+.startup-brand img { border-radius: 15px; }
+.startup-screen p { margin: 0; color: var(--muted); font-size: 14px; }
+.startup-spinner { width: 26px; height: 26px; border: 3px solid var(--line); border-top-color: var(--ink); border-radius: 50%; animation: startup-spin .8s linear infinite; }
+@keyframes startup-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .startup-spinner { animation: none; } }
 .sidebar-scrim { display: none; }
 .nav-close { margin-left: auto; }
 .image-notice { margin: 0 0 18px; padding: 12px 15px; border-radius: 12px; background: var(--sun-soft); line-height: 1.45; overflow-wrap: anywhere; }

@@ -5,17 +5,16 @@ import type { User } from '@/lib/types';
 import styles from './AuthScreen.module.css';
 
 type Props = {
-  checking: boolean;
   sessionError: string;
   onSignedIn: (user: User) => void;
 };
 
-export function AuthScreen({ checking, sessionError, onSignedIn }: Props) {
+export function AuthScreen({ sessionError, onSignedIn }: Props) {
   const [creating, setCreating] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
-  const busy = checking || pending;
+  const busy = pending;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
