@@ -51,7 +51,8 @@ export type FlashcardDraft = {
 type FlashcardActions = {
   selectCollection: (id: string) => void;
   addCollection: (name: string) => Promise<void>;
-  importCsv: (rows: CsvCard[], collectionId: string, translateTo: string, progress: (done: number) => void) =>
+  importCsv: (rows: CsvCard[], collectionId: string, translateTo: string, progress: (done: number) => void,
+    onRateLimit: (waitSeconds: number) => void) =>
     Promise<{ saved: Flashcard[]; error: unknown }>;
   add: (card: NewFlashcard) => Flashcard;
   /** Adds a card made by hand in the form. */
@@ -147,12 +148,18 @@ export const useFlashcardStore = create<FlashcardState & FlashcardActions>()(
           selectedCollectionId: item.id,
         }));
       },
-      importCsv: async (rows, collectionId, translateTo, progress) => {
+      importCsv: async (rows, collectionId, translateTo, progress, onRateLimit) => {
         const uid = useAuthStore.getState().user?.uid;
+        const pending = new WeakMap<CsvCard, Flashcard>();
         const result = await importCards(rows, async (row) => {
           if (!uid || useAuthStore.getState().user?.uid !== uid) throw new Error(i18n.t('library.signInToAddFlashcards'));
-          return saveCard(uid, cardFromDraft({ ...row, image: null, collectionId, translateTo }));
-        }, progress);
+          let card = pending.get(row);
+          if (!card) {
+            card = cardFromDraft({ ...row, image: null, collectionId, translateTo });
+            pending.set(row, card);
+          }
+          return saveCard(uid, card);
+        }, progress, { onRateLimit });
         if (uid && uid === useAuthStore.getState().user?.uid) {
           // Realtime may already have delivered some or all of these rows.
           const ids = new Set(get().cards.map((card) => card.id));

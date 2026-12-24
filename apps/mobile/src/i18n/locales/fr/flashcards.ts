@@ -21,6 +21,7 @@ export const flashcards: LocaleOf<typeof source> = {
   csvDestination: 'Importer dans {{name}}',
   csvSaved: 'Cartes importées · {{total}}',
   csvPartial: '{{total}} enregistrées avant l’arrêt. Réimporte le fichier pour terminer.',
+  csvRateLimitWait: '{{done}} / {{total}} enregistrées. Appwrite est occupé ; nouvelle tentative dans environ {{seconds}} secondes.',
   csvHint: 'Choisis un CSV avec les colonnes text/translation ou front/back.',
   csvPreviewHint: 'Vérifie les cartes avant de les enregistrer. Les autres colonnes sont ignorées.',
   csvPrevious: '20 précédentes',

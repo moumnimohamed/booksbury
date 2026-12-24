@@ -81,8 +81,25 @@ test('skips duplicates within the target and the file, retains different answers
   const result = await importCards(fresh, async (row) => {
     if (row.translation === 'deuxième') throw new Error('offline');
     return row;
-  }, (count) => progress.push(count));
+  }, (count) => progress.push(count), { intervalMs: 0 });
   assert.deepEqual(progress, [1]);
   assert.equal(result.error.message, 'offline');
   assert.deepEqual(planImport(rows, [rows[0], ...result.saved]).fresh, rows.slice(3));
+});
+
+test('waits and retries Appwrite 429 for the same card without resetting progress', async () => {
+  const rows = [{ text: 'one', translation: 'واحد' }, { text: 'two', translation: 'اثنان' }];
+  const attempts = [];
+  const progress = [];
+  const waits = [];
+  const result = await importCards(rows, async (row) => {
+    attempts.push(row);
+    if (row === rows[1] && attempts.filter((item) => item === row).length === 1) throw { code: 429 };
+    return row;
+  }, (count) => progress.push(count), { intervalMs: 0, rateLimitWaitMs: 0, onRateLimit: (seconds) => waits.push(seconds) });
+  assert.equal(result.error, null);
+  assert.deepEqual(result.saved, rows);
+  assert.deepEqual(attempts, [rows[0], rows[1], rows[1]]);
+  assert.deepEqual(progress, [1, 2]);
+  assert.deepEqual(waits, [0]);
 });

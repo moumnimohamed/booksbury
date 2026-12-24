@@ -42,6 +42,7 @@ export function CsvImportButton({ collectionId }: { collectionId: string }) {
   const [selectedFile, setSelectedFile] = useState<{ name: string; rows: CsvCard[] } | null>(null);
   const [previewPage, setPreviewPage] = useState(0);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [rateLimitWait, setRateLimitWait] = useState<number | null>(null);
   const [reading, setReading] = useState(false);
   const translateTo = useSettingsStore((state) => state.translateTo);
   const importCsv = useFlashcardStore((state) => state.importCsv);
@@ -71,7 +72,10 @@ export function CsvImportButton({ collectionId }: { collectionId: string }) {
     setSelectedFile(null);
     setProgress({ done: 0, total });
     try {
-      const result = await importCsv(preview.fresh, collectionId, csvLanguage, (done) => setProgress({ done, total }));
+      const result = await importCsv(preview.fresh, collectionId, csvLanguage, (done) => {
+        setProgress({ done, total });
+        setRateLimitWait(null);
+      }, setRateLimitWait);
       if (result.error) {
         toast.error(t('flashcards.csvPartial', { total: result.saved.length }), {
           description: result.error instanceof Error ? result.error.message : t('flashcards.tryLater'),
@@ -79,6 +83,7 @@ export function CsvImportButton({ collectionId }: { collectionId: string }) {
       } else toast.success(t('flashcards.csvSaved', { total: result.saved.length }));
     } finally {
       setProgress(null);
+      setRateLimitWait(null);
     }
   };
 
@@ -87,7 +92,8 @@ export function CsvImportButton({ collectionId }: { collectionId: string }) {
       <Button label={t('flashcards.importCsv')} icon={FileUp} loading={reading} disabled={!!progress}
         onPress={() => requireAccount(t('library.signInToAddFlashcards'), () => void choose())} />
       <Text variant="caption" color="inkMuted" align="center">
-        {progress ? `${progress.done} / ${progress.total}` : t('flashcards.csvHint')}
+        {progress ? (rateLimitWait === null ? `${progress.done} / ${progress.total}`
+          : t('flashcards.csvRateLimitWait', { seconds: rateLimitWait, done: progress.done, total: progress.total })) : t('flashcards.csvHint')}
       </Text>
       <Sheet isOpen={!!preview} onClose={() => setSelectedFile(null)}>
         {preview && (

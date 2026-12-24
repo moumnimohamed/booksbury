@@ -21,6 +21,7 @@ export const flashcards: LocaleOf<typeof source> = {
   csvDestination: 'استيراد إلى {{name}}',
   csvSaved: 'تم استيراد {{total}} بطاقة',
   csvPartial: 'تم حفظ {{total}} قبل التوقف. أعد استيراد الملف لإكمال العملية.',
+  csvRateLimitWait: 'تم حفظ {{done}} / {{total}}. Appwrite مشغول؛ سنحاول مجددًا بعد نحو {{seconds}} ثانية.',
   csvHint: 'اختر ملف CSV بعمودي text/translation أو front/back.',
   csvPreviewHint: 'راجع البطاقات قبل حفظها. يتم تجاهل الأعمدة الإضافية.',
   csvPrevious: '٢٠ السابقة',

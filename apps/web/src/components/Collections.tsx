@@ -74,6 +74,7 @@ function ImportDialog({ choices, cards, selected, language, close, finish }: Pic
   const [error, setError] = useState('');
   const [reading, setReading] = useState(false);
   const [done, setDone] = useState<number | null>(null);
+  const [rateLimitWait, setRateLimitWait] = useState<number | null>(null);
   const busy = done !== null;
   const { fresh, skipped } = planImport(rows, cardsInCollection(cards, destination).map((card) => ({
     text: card.text,
@@ -104,12 +105,22 @@ function ImportDialog({ choices, cards, selected, language, close, finish }: Pic
   async function confirm() {
     if (busy || !fresh.length) return;
     setDone(0);
-    const { saved, error: failure } = await importCards(fresh, (row) => saveRemoteCard({
-      ...row,
-      collectionId: destination === DEFAULT_COLLECTION_ID ? null : destination,
-      id: crypto.randomUUID(),
-      createdAt: Date.now(),
-    }, undefined, translateTo), setDone);
+    const pending = new WeakMap<CsvCard, Flashcard>();
+    const { saved, error: failure } = await importCards(fresh, (row) => {
+      let card = pending.get(row);
+      if (!card) {
+        card = {
+          ...row,
+          collectionId: destination === DEFAULT_COLLECTION_ID ? null : destination,
+          id: crypto.randomUUID(),
+          createdAt: Date.now(),
+        };
+        pending.set(row, card);
+      }
+      return saveRemoteCard(card, undefined, translateTo);
+    }, (completed) => { setDone(completed); setRateLimitWait(null); }, {
+      onRateLimit: setRateLimitWait,
+    });
     finish(destination, saved.reverse(), failure);
   }
 
@@ -133,6 +144,7 @@ function ImportDialog({ choices, cards, selected, language, close, finish }: Pic
         </p>
       </fieldset>
       {error && <p className={styles.error} role="alert">{error}</p>}
+      {rateLimitWait !== null && <p role="status">Appwrite is busy. Waiting about {rateLimitWait} seconds, then saving will continue.</p>}
       {rows.length > 0 && (
         <div aria-live="polite">
           <strong>{fileName}: {fresh.length} to save · {skipped} duplicates skipped</strong>

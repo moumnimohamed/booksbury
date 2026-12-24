@@ -18,6 +18,7 @@ export const flashcards = {
   csvDestination: 'Import into {{name}}',
   csvSaved: 'Cards imported · {{total}}',
   csvPartial: 'Saved {{total}} before the import stopped. Retry the file to finish.',
+  csvRateLimitWait: '{{done}} / {{total}} saved. Appwrite is busy; retrying in about {{seconds}} seconds.',
   csvHint: 'Choose a CSV with text/translation or front/back columns.',
   csvPreviewHint: 'Preview your cards before saving. Extra columns are ignored.',
   csvPrevious: 'Previous 20',
