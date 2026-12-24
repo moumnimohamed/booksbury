@@ -91,6 +91,9 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
   const [collections, setCollections] = useState<CardCollection[]>([]);
   const [selected, setSelected] = useState(DEFAULT_COLLECTION_ID);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [cardsStatus, setCardsStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [deckRevision, setDeckRevision] = useState(0);
+  const [counts, setCounts] = useState<Map<string, number>>(() => new Map());
   const [view, setView] = useState<View>('cards');
   const [form, setForm] = useState<FormState>(emptyForm);
   const [showForm, setShowForm] = useState(false);
@@ -126,12 +129,11 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
     if (status !== 'loading') return;
     let active = true;
     const request = isAppwriteConfigured
-      ? Promise.all([loadRemoteCards(), loadRemoteCollections()])
-      : Promise.resolve([loadCards(), loadCollections()] as const);
+      ? loadRemoteCollections()
+      : Promise.resolve(loadCollections());
     request
-      .then(([items, groups]) => {
+      .then((groups) => {
         if (!active) return;
-        setCards(items);
         setCollections(groups);
         setStatus('ready');
       })
@@ -144,8 +146,25 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
   }, [status]);
 
   useEffect(() => {
-    if (!isAppwriteConfigured && status === 'ready') saveCards(cards);
-  }, [cards, status]);
+    if (status !== 'ready') return;
+    let active = true;
+    setCardsStatus('loading');
+    const request = isAppwriteConfigured
+      ? loadRemoteCards(selected)
+      : Promise.resolve(cardsInCollection(loadCards(), selected));
+    request.then((items) => {
+      if (!active) return;
+      setCards(items);
+      setCardsStatus('ready');
+    }).catch(() => { if (active) setCardsStatus('error'); });
+    return () => { active = false; };
+  }, [selected, status, deckRevision]);
+
+  useEffect(() => {
+    if (cardsStatus !== 'ready') return;
+    setCounts((previous) => new Map(previous).set(selected, cards.length));
+    if (!isAppwriteConfigured) saveCards([...loadCards().filter((card) => collectionIdOf(card) !== selected), ...cards]);
+  }, [cards, cardsStatus, selected]);
 
   useEffect(() => {
     if (!isAppwriteConfigured && status === 'ready') saveCollections(collections);
@@ -156,7 +175,7 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
     let active = true;
     const refresh = () => {
       if (document.visibilityState !== 'visible') return;
-      void Promise.all([loadRemoteCards(), loadRemoteCollections()])
+      void Promise.all([loadRemoteCards(selected), loadRemoteCollections()])
         .then(([remoteCards, remoteCollections]) => {
           if (!active) return;
           setCards(remoteCards);
@@ -171,7 +190,7 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
       active = false;
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [status]);
+  }, [status, selected]);
 
   useEffect(() => {
     if (!showMobileNav) return;
@@ -180,11 +199,18 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
     return () => document.removeEventListener('keydown', closeOnEscape);
   }, [showMobileNav]);
 
+  useEffect(() => {
+    if (status !== 'ready' || selected === DEFAULT_COLLECTION_ID || collections.some((item) => item.id === selected)) return;
+    setCardsStatus('loading');
+    setCards([]);
+    setSelected(DEFAULT_COLLECTION_ID);
+  }, [collections, selected, status]);
+
   if (status !== 'ready') {
     return (
       <main className="content">
         <div className="empty-state">
-          <h2 role="status">{status === 'loading' ? 'Loading your flashcards…' : 'Could not load your flashcards.'}</h2>
+          <h2 role="status">{status === 'loading' ? 'Loading your collections…' : 'Could not load your collections.'}</h2>
           {status === 'error' && (
             <button className="primary-btn" onClick={() => setStatus('loading')}>
               Try again
@@ -200,12 +226,17 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
 
   const choices = collectionChoices(collections, 'Default');
   const choose = (id: string) => {
+    if (id !== selected) {
+      setCardsStatus('loading');
+      setCards([]);
+      setCounts((previous) => { const next = new Map(previous); next.delete(id); return next; });
+    }
     setSelected(id);
     setStudied([]);
     setShowTranslation(false);
     setImageNotice('');
   };
-  const visible = cardsInCollection(cards, selected);
+  const visible = cards;
   const dueCards = visible.filter((card) => !studied.includes(card.id) && (!card.dueAt || card.dueAt <= Date.now()));
   const current = dueCards[0];
   const openNew = () => {
@@ -243,8 +274,13 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
     setSaving(true);
     try {
       const saved = await saveRemoteCard(card, previous, settings.language, user.uid);
-      setCards((items) => (previous ? items.map((item) => (item.id === saved.id ? saved : item)) : [saved, ...items]));
-      if (form.collectionId !== selected) choose(form.collectionId);
+      if (!isAppwriteConfigured) saveCards([saved, ...loadCards().filter((item) => item.id !== saved.id)]);
+      if (form.collectionId === selected) {
+        setCards((items) => (previous ? items.map((item) => (item.id === saved.id ? saved : item)) : [saved, ...items]));
+      } else {
+        setCounts((current) => new Map(current).set(selected, Math.max(0, cards.length - (previous ? 1 : 0))));
+        choose(form.collectionId);
+      }
       setView('cards');
       setShowForm(false);
     } catch (cause) {
@@ -368,7 +404,7 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
               setView('cards');
               setShowMobileNav(false);
             }}
-            badge={cards.length}
+            badge={cardsStatus === 'ready' ? cards.length : undefined}
           />
           <NavButton
             active={view === 'settings'}
@@ -398,7 +434,7 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
             <h1>{view === 'study' ? 'Ready to learn?' : view === 'cards' ? 'My flashcards' : 'Settings'}</h1>
           </div>
           <div className="top-actions">
-            <button className="secondary-btn" aria-label="New card" onClick={openNew}>
+            <button className="secondary-btn" aria-label="New card" disabled={cardsStatus !== 'ready'} onClick={openNew}>
               <Plus size={17} /> New card
             </button>
             <div className="avatar">{user.name[0].toUpperCase()}</div>
@@ -408,6 +444,8 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
           <CollectionBar
             uid={user.uid}
             cards={cards}
+            counts={counts}
+            cardsLoading={cardsStatus !== 'ready'}
             choices={choices}
             selected={selected}
             choose={choose}
@@ -418,20 +456,25 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
               setView('cards');
             }}
             onImport={(id, added) => {
-              setCards((items) => [...added, ...items]);
-              choose(id);
+              if (!isAppwriteConfigured) saveCards([...added, ...loadCards()]);
+              if (id === selected) setCards((items) => [...added, ...items]);
+              else choose(id);
+              setStudied([]);
+              setShowTranslation(false);
               setView('cards');
             }}
             onDelete={async (id, progress) => {
               try {
                 await deleteRemoteCollection(id, progress);
-                setCards((items) => items.filter((item) => collectionIdOf(item) !== id));
+                if (!isAppwriteConfigured) saveCards(loadCards().filter((item) => collectionIdOf(item) !== id));
+                setCounts((previous) => { const next = new Map(previous); next.delete(id); return next; });
                 setCollections((items) => items.filter((item) => item.id !== id));
                 choose(DEFAULT_COLLECTION_ID);
               } catch (error) {
                 if (isAppwriteConfigured) {
-                  const [remoteCards, remoteCollections] = await Promise.all([loadRemoteCards(), loadRemoteCollections()]);
+                  const [remoteCards, remoteCollections] = await Promise.all([loadRemoteCards(id), loadRemoteCollections()]);
                   setCards(remoteCards);
+                  setCardsStatus('ready');
                   setCollections(remoteCollections);
                 }
                 throw error;
@@ -439,7 +482,13 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
             }}
           />
         )}
-        {view === 'study' && (
+        {view !== 'settings' && cardsStatus !== 'ready' && <div className="content">
+          <div className="empty-state">
+            <h2 role="status">{cardsStatus === 'loading' ? 'Loading this collection…' : 'Could not load this collection.'}</h2>
+            {cardsStatus === 'error' && <button className="primary-btn" onClick={() => setDeckRevision((revision) => revision + 1)}>Try again</button>}
+          </div>
+        </div>}
+        {view === 'study' && cardsStatus === 'ready' && (
           <StudyView
             current={current}
             due={dueCards.length + studied.length}
@@ -454,7 +503,7 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
             }}
           />
         )}
-        {view === 'cards' && (
+        {view === 'cards' && cardsStatus === 'ready' && (
           <CardsView cards={visible} openEdit={openEdit} removeCard={removeCard} openNew={openNew}
             generateImage={generateCardImage} generatingCards={generatingCards} imageNotice={imageNotice}
             study={() => { choose(selected); setView('study'); }} />

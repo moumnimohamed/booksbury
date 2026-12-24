@@ -2,10 +2,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Folder, FolderPlus, Trash2, Upload, X } from 'lucide-react';
 import {
   DEFAULT_COLLECTION_ID, MAX_COLLECTION_NAME, cardsInCollection, cleanCollectionName,
-  collectionCounts, nameTaken, type CardCollection,
+  nameTaken, type CardCollection,
 } from '@booksbury/shared';
 import { CsvError, MAX_CSV_BYTES, csvTranslationLanguage, importCards, parseCardCsv, planImport, type CsvCard } from '@booksbury/shared/csv';
-import { createCollection, saveRemoteCard } from '@/lib/appwrite';
+import { createCollection, isAppwriteConfigured, loadRemoteCards, saveRemoteCard } from '@/lib/appwrite';
+import { loadCards } from '@/lib/storage';
 import type { Flashcard } from '@/lib/types';
 import styles from './Collections.module.css';
 
@@ -14,6 +15,8 @@ type Selection = { choices: CardCollection[]; selected: string; choose: (id: str
 type Props = Selection & {
   uid: string;
   cards: Flashcard[];
+  counts: ReadonlyMap<string, number>;
+  cardsLoading: boolean;
   language: string;
   onCreate: (item: CardCollection) => void;
   onImport: (id: string, cards: Flashcard[]) => void;
@@ -76,11 +79,28 @@ function ImportDialog({ uid, choices, cards, selected, language, close, finish }
   const [reading, setReading] = useState(false);
   const [done, setDone] = useState<number | null>(null);
   const [rateLimitWait, setRateLimitWait] = useState<number | null>(null);
+  const [destinationCards, setDestinationCards] = useState<Flashcard[]>(cards);
+  const [destinationStatus, setDestinationStatus] = useState<'loading' | 'ready' | 'error'>('ready');
+  const [destinationRevision, setDestinationRevision] = useState(0);
   const busy = done !== null;
-  const { fresh, skipped } = planImport(rows, cardsInCollection(cards, destination).map((card) => ({
+  const { fresh, skipped } = planImport(rows, destinationCards.map((card) => ({
     text: card.text,
     translation: card.translations?.[translateTo] ?? (card.translations ? '' : card.translation),
   })));
+
+  useEffect(() => {
+    if (destination === selected) { setDestinationCards(cards); setDestinationStatus('ready'); return; }
+    let active = true;
+    setDestinationStatus('loading');
+    const request = isAppwriteConfigured ? loadRemoteCards(destination) : Promise.resolve(cardsInCollection(loadCards(), destination));
+    request.then((items) => {
+      if (!active) return;
+      setDestinationCards(items);
+      setDestinationStatus('ready');
+      setPreviewPage(0);
+    }).catch(() => { if (active) setDestinationStatus('error'); });
+    return () => { active = false; };
+  }, [destination, selected, cards, destinationRevision]);
 
   async function preview(file?: File) {
     setError('');
@@ -104,7 +124,7 @@ function ImportDialog({ uid, choices, cards, selected, language, close, finish }
   }
 
   async function confirm() {
-    if (busy || !fresh.length) return;
+    if (busy || destinationStatus !== 'ready' || !fresh.length) return;
     setDone(0);
     const pending = new WeakMap<CsvCard, Flashcard>();
     const { saved, error: failure } = await importCards(fresh, (row) => {
@@ -128,7 +148,12 @@ function ImportDialog({ uid, choices, cards, selected, language, close, finish }
   return (
     <Dialog title="Import CSV" close={close} busy={busy}>
       <fieldset disabled={busy} className={styles.fields}>
-        <CollectionSelect choices={choices} selected={destination} choose={(id) => { setDestination(id); setPreviewPage(0); }} />
+        <CollectionSelect choices={choices} selected={destination} choose={(id) => {
+          setDestination(id);
+          setDestinationCards(id === selected ? cards : []);
+          setDestinationStatus(id === selected ? 'ready' : 'loading');
+          setPreviewPage(0);
+        }} />
         <label>
           Translation language
           <select className={styles.select} value={translateTo} onChange={(event) => { setTranslateTo(event.target.value); setPreviewPage(0); }}>
@@ -145,8 +170,10 @@ function ImportDialog({ uid, choices, cards, selected, language, close, finish }
         </p>
       </fieldset>
       {error && <p className={styles.error} role="alert">{error}</p>}
+      {destinationStatus === 'loading' && <p role="status">Loading cards in the destination collection…</p>}
+      {destinationStatus === 'error' && <p role="alert" className={styles.error}>Could not load destination cards. <button type="button" onClick={() => setDestinationRevision((revision) => revision + 1)}>Retry</button></p>}
       {rateLimitWait !== null && <p role="status">Appwrite is busy. Waiting about {rateLimitWait} seconds, then saving will continue.</p>}
-      {rows.length > 0 && (
+      {rows.length > 0 && destinationStatus === 'ready' && (
         <div aria-live="polite">
           <strong>{fileName}: {fresh.length} to save · {skipped} duplicates skipped</strong>
           <p className="muted">Previewing {translationLanguages[translateTo as keyof typeof translationLanguages] ?? translateTo} translations. Nothing is saved until you click Save cards.</p>
@@ -166,7 +193,7 @@ function ImportDialog({ uid, choices, cards, selected, language, close, finish }
       )}
       <div className="modal-footer">
         <button type="button" className="secondary-btn" disabled={busy} onClick={close}>Cancel</button>
-        <button type="button" className="primary-btn" disabled={busy || reading || !fresh.length} onClick={confirm}>
+        <button type="button" className="primary-btn" disabled={busy || reading || destinationStatus !== 'ready' || !fresh.length} onClick={confirm}>
           {busy ? `Saving ${done} / ${fresh.length}` : `Save ${fresh.length} cards`}
         </button>
       </div>
@@ -174,14 +201,13 @@ function ImportDialog({ uid, choices, cards, selected, language, close, finish }
   );
 }
 
-export function CollectionBar({ uid, cards, choices, selected, choose, language, onCreate, onImport, onDelete }: Props) {
+export function CollectionBar({ uid, cards, counts, cardsLoading, choices, selected, choose, language, onCreate, onImport, onDelete }: Props) {
   const [mode, setMode] = useState<'new' | 'csv' | 'delete' | null>(null);
   const [name, setName] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [deleteProgress, setDeleteProgress] = useState<{ done: number; total: number } | null>(null);
-  const counts = collectionCounts(cards);
   const clean = cleanCollectionName(name);
   const taken = nameTaken(choices, clean);
   const close = () => setMode(null);
@@ -202,7 +228,7 @@ export function CollectionBar({ uid, cards, choices, selected, choose, language,
   }
 
   async function remove() {
-    if (selected === DEFAULT_COLLECTION_ID || busy) return;
+    if (selected === DEFAULT_COLLECTION_ID || busy || cardsLoading) return;
     const collectionName = choices.find((item) => item.id === selected)?.name ?? 'Collection';
     const cardCount = counts.get(selected) ?? 0;
     setBusy(true);
@@ -226,19 +252,20 @@ export function CollectionBar({ uid, cards, choices, selected, choose, language,
         <button className="secondary-btn" onClick={() => { setName(''); setError(''); setNotice(''); setMode('new'); }}>
           <FolderPlus size={17} /> New collection
         </button>
-        <button className="secondary-btn" onClick={() => { setNotice(''); setMode('csv'); }}>
+        <button className="secondary-btn" disabled={cardsLoading} onClick={() => { setNotice(''); setMode('csv'); }}>
           <Upload size={17} /> Import CSV
         </button>
       </div>
       <div className={styles.choices}>
         {choices.map((item) => (
-          <button key={item.id} aria-pressed={selected === item.id} title={item.name}
+          <button key={item.id} aria-pressed={selected === item.id}
+            title={`${item.name}${counts.has(item.id) ? ` · ${counts.get(item.id)} cards` : ' · card count loads when opened'}`}
             onClick={() => { setNotice(''); if (selected !== item.id) choose(item.id); }}>
-            <Folder size={18} /><span>{item.name}</span><b>{counts.get(item.id) ?? 0}</b>
+            <Folder size={18} /><span>{item.name}</span><b>{counts.get(item.id) ?? '—'}</b>
           </button>
         ))}
       </div>
-      {selected !== DEFAULT_COLLECTION_ID && <button className={styles.deleteCollection} type="button"
+      {selected !== DEFAULT_COLLECTION_ID && <button className={styles.deleteCollection} type="button" disabled={cardsLoading}
         onClick={() => { setError(''); setNotice(''); setDeleteProgress(null); setMode('delete'); }}>
         <Trash2 size={16} /> Delete selected collection
       </button>}

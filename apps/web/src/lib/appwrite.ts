@@ -1,8 +1,9 @@
 import { Account, AppwriteException, Client, ID, Permission, Query, Role, Storage, TablesDB, type Models } from 'appwrite';
-import { CARD_IMAGES_BUCKET_ID, COLLECTIONS_TABLE_ID, DATABASE_ID, DEFAULT_COLLECTION_ID, FLASHCARDS_TABLE_ID, collectionIdOf, readCollections, type CardCollection, type RemoteCollection, type RemoteFlashcard } from '@booksbury/shared';
+import { CARD_IMAGES_BUCKET_ID, COLLECTIONS_TABLE_ID, DATABASE_ID, DEFAULT_COLLECTION_ID, FLASHCARDS_TABLE_ID, readCollections, type CardCollection, type RemoteCollection, type RemoteFlashcard } from '@booksbury/shared';
 import { parseTranslations } from '../../../mobile/src/utils/flashcardRemote';
 import type { Flashcard, User } from './types';
 import { deleteCollectionCards } from './deleteCollection';
+import { readCollectionRows } from './collectionRows';
 
 const endpoint = process.env.NEXT_PUBLIC_APPWRITE_ENDPOINT?.trim().replace(/\/+$/, '') ?? '';
 const projectId = process.env.NEXT_PUBLIC_APPWRITE_PROJECT_ID?.trim() ?? '';
@@ -106,18 +107,10 @@ function fromRow(row: CardRow): Flashcard {
   };
 }
 
-export async function loadRemoteCards(): Promise<Flashcard[]> {
-  const cards: Flashcard[] = [];
-  const limit = 100;
-  for (;;) {
-    const cursor = cards.at(-1)?.id;
-    const { rows } = await tables.listRows<CardRow>({
-      ...table,
-      queries: [Query.orderDesc('createdAt'), Query.limit(limit), ...(cursor ? [Query.cursorAfter(cursor)] : [])],
-    });
-    cards.push(...rows.map(fromRow));
-    if (rows.length < limit) return cards;
-  }
+export async function loadRemoteCards(collectionId: string): Promise<Flashcard[]> {
+  const rows = await readCollectionRows<CardRow>(collectionId, DEFAULT_COLLECTION_ID,
+    (queries) => tables.listRows<CardRow>({ ...table, queries }));
+  return rows.map(fromRow);
 }
 
 export async function saveRemoteCard(card: Flashcard, previous?: Flashcard, translateTo = 'en', uid?: string) {
@@ -212,7 +205,7 @@ export async function deleteRemoteCard(id: string, imageFileId?: string | null) 
 export async function deleteRemoteCollection(id: string, onProgress: (done: number, total: number) => void) {
   if (id === DEFAULT_COLLECTION_ID) throw new Error('The Default collection cannot be deleted.');
   if (!isAppwriteConfigured) return;
-  const cards = (await loadRemoteCards()).filter((card) => collectionIdOf(card) === id);
+  const cards = await loadRemoteCards(id);
   await deleteCollectionCards(cards, (card) => deleteRemoteCard(card.id, card.imageFileId),
     () => tables.deleteRow({ ...collectionTable, rowId: id }).then(() => undefined), onProgress);
 }
