@@ -809,14 +809,16 @@ function CardsView({
         <div className="card-grid">
           {shown.map((card) => (
             <article className="library-card" key={card.id}>
-              {card.image ? (
-                <img src={card.image} alt="" />
-              ) : (
-                <div className="image-placeholder">
-                  <Sparkles size={21} />
-                  <span>Add an illustration</span>
-                </div>
-              )}
+              <div className="library-image">
+                {card.image ? (
+                  <img src={card.image} alt="" />
+                ) : (
+                  <div className="image-placeholder">
+                    <Sparkles size={21} />
+                    <span>Add an illustration</span>
+                  </div>
+                )}
+              </div>
               <div className="library-body">
                 <div className="card-actions">
                   <span className="mini-tag">{card.bookTitle || 'Personal'}</span>
@@ -833,9 +835,11 @@ function CardsView({
                     </button>
                   </div>
                 </div>
-                <h3 dir="auto">{card.text}</h3>
-                {generatingCards.includes(card.id) && <small role="status">Trying image AIs in order…</small>}
-                <p dir="auto">{card.translation || 'No translation yet'}</p>
+                <div className="library-copy" tabIndex={0} aria-label={`Text and translation for ${card.text}`}>
+                  <h3 dir="auto">{card.text}</h3>
+                  {generatingCards.includes(card.id) && <small role="status">Trying image AIs in order…</small>}
+                  <p dir="auto">{card.translation || 'No translation yet'}</p>
+                </div>
                 <small>
                   <Clock3 size={13} />{' '}
                   {statusOf(progress[card.id]) === 'known' ? 'Known' : statusOf(progress[card.id]) === 'to_review' ? 'Weekly review'
