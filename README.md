@@ -151,6 +151,24 @@ The backend is [Appwrite](https://appwrite.io) (open source, BSD-3), on Appwrite
 - Row and file security: any signed-in user may create, and each card and picture gets read, update and delete permissions for its owner only. The bucket accepts images up to 5 MB.
 - The code is in `apps/mobile/src/services/appwrite/` (client, sign-in, sync), `apps/mobile/src/utils/flashcardRemote.ts` (the mapping, tested) and `apps/mobile/src/hooks/useAccountSync.ts`.
 
+### Flashcard collections and CSV imports
+
+Open **Library → Flashcards** on mobile or **My flashcards** on the web. Use the folder-plus button or **New collection** to create a collection. Pick a collection to add or import cards and study its deck. Edit a card to move it. The weekly reminder still covers every collection.
+
+Existing cards, reader selections and Chrome extension cards belong to **Default** whenever `collectionId` is absent or null. Each account has its own Default. No card rows, file IDs or learning history need to be rewritten. Named collections are private rows in `dunkey.flashcard_collections`, so empty collections are kept too.
+
+On an existing Appwrite installation, check that the public endpoint and project ID in `apps/mobile/.env.local` match the web project. Set the setup-only `APPWRITE_API_KEY` locally as described below and run `npm run appwrite:collections` once from the repository root. This adds only the optional column and the collection table. You can run it again safely. For a fresh project the regular setup already includes these changes. Keep the admin key out of public variables and remove it after setup.
+
+For **Import CSV**, choose a UTF-8 file with `text,translation` or `front,back` columns. The header is optional for two-column files. Files with headers can include extra columns such as `sentence` and `words`; these are ignored. Leave the second field blank if you have no translation, keeping the comma. Comma, semicolon and tab separators are supported. [Download the example](apps/web/public/flashcards.csv).
+
+```csv
+text,translation
+Bonjour,Hello
+"Merci, mon ami","Thank you, my friend"
+```
+
+Review the destination, language, and paginated card preview before selecting Save. Arabic translations are detected from the CSV; otherwise mobile uses your Profile translation language and web lets you choose it during import. The limit is 2,000 cards, 1 MB per file and 2,000 characters per field. Parsing happens on the device. Only confirmed cards are sent to Appwrite. Duplicate front and back pairs in the destination are skipped. If saving stops partway through, run the import again to finish.
+
 ### Appwrite setup (once)
 
 1. Appwrite console: create a project. Under Overview > Platforms, add an Android app (and later an Apple app), with the id `com.booksbury.app`.

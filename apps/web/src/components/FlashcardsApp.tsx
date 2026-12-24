@@ -129,6 +129,28 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
     if (!isAppwriteConfigured && status === 'ready') saveCollections(collections);
   }, [collections, status]);
 
+  useEffect(() => {
+    if (!isAppwriteConfigured || status !== 'ready') return;
+    let active = true;
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      void Promise.all([loadRemoteCards(), loadRemoteCollections()])
+        .then(([remoteCards, remoteCollections]) => {
+          if (!active) return;
+          setCards(remoteCards);
+          setCollections(remoteCollections);
+        })
+        .catch(() => {
+          // Keep the visible library when the network is temporarily unavailable.
+        });
+    };
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [status]);
+
   if (status !== 'ready') {
     return (
       <main className="content">

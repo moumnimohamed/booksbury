@@ -1,5 +1,5 @@
 import { cardsInCollection } from '@booksbury/shared';
-import { CsvError, MAX_CSV_BYTES, parseCardCsv, planImport, type CsvCard } from '@booksbury/shared/csv';
+import { CsvError, MAX_CSV_BYTES, csvTranslationLanguage, parseCardCsv, planImport, type CsvCard } from '@booksbury/shared/csv';
 import { File } from 'expo-file-system';
 import FileUp from 'lucide-react-native/icons/file-up';
 import { useState } from 'react';
@@ -30,7 +30,7 @@ async function pickCsv() {
   try {
     if (!/\.csv$/i.test(asset.name)) throw new CsvError('format');
     if ((asset.size ?? file.size) > MAX_CSV_BYTES) throw new CsvError('limit');
-    return parseCardCsv(await file.text());
+    return { name: asset.name, rows: parseCardCsv(await file.text()) };
   } finally {
     // The picker created this temporary copy specifically for the import.
     if (file.exists) file.delete();
@@ -39,21 +39,25 @@ async function pickCsv() {
 
 export function CsvImportButton({ collectionId }: { collectionId: string }) {
   const { t } = useTranslation();
-  const [rows, setRows] = useState<CsvCard[] | null>(null);
+  const [selectedFile, setSelectedFile] = useState<{ name: string; rows: CsvCard[] } | null>(null);
+  const [previewPage, setPreviewPage] = useState(0);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [reading, setReading] = useState(false);
   const translateTo = useSettingsStore((state) => state.translateTo);
   const importCsv = useFlashcardStore((state) => state.importCsv);
   const cards = useFlashcardStore((state) => state.cards);
   const name = useFlashcardStore((state) => state.collections.find((item) => item.id === collectionId)?.name);
+  const rows = selectedFile?.rows;
+  const csvLanguage = rows ? csvTranslationLanguage(rows, translateTo) : translateTo;
   const preview = rows && planImport(rows, cardsInCollection(cards, collectionId).map((card) => ({
-    text: card.text, translation: card.translations?.[translateTo] ?? '',
+    text: card.text, translation: card.translations?.[csvLanguage] ?? '',
   })));
 
   const choose = async () => {
     setReading(true);
     try {
-      setRows(await pickCsv());
+      setSelectedFile(await pickCsv());
+      setPreviewPage(0);
     } catch (cause) {
       toast.error(cause instanceof CsvError ? t(issues[cause.issue], { row: cause.row }) : t('flashcards.csvRead'));
     } finally {
@@ -64,10 +68,10 @@ export function CsvImportButton({ collectionId }: { collectionId: string }) {
   const confirm = async () => {
     if (!preview?.fresh.length || progress) return;
     const total = preview.fresh.length;
-    setRows(null);
+    setSelectedFile(null);
     setProgress({ done: 0, total });
     try {
-      const result = await importCsv(preview.fresh, collectionId, translateTo, (done) => setProgress({ done, total }));
+      const result = await importCsv(preview.fresh, collectionId, csvLanguage, (done) => setProgress({ done, total }));
       if (result.error) {
         toast.error(t('flashcards.csvPartial', { total: result.saved.length }), {
           description: result.error instanceof Error ? result.error.message : t('flashcards.tryLater'),
@@ -85,21 +89,28 @@ export function CsvImportButton({ collectionId }: { collectionId: string }) {
       <Text variant="caption" color="inkMuted" align="center">
         {progress ? `${progress.done} / ${progress.total}` : t('flashcards.csvHint')}
       </Text>
-      <Sheet isOpen={!!preview} onClose={() => setRows(null)}>
+      <Sheet isOpen={!!preview} onClose={() => setSelectedFile(null)}>
         {preview && (
           <SheetScrollView>
             <Box px={4} pb={5} gap={3}>
               <Text variant="title">{t('flashcards.csvDestination', { name: name ?? t('flashcards.defaultCollection') })}</Text>
+              <Text variant="caption" color="inkMuted">{selectedFile?.name}</Text>
               <Text>{t('flashcards.csvSummary', { total: preview.fresh.length, skipped: preview.skipped })}</Text>
-              <Text variant="label" color="inkMuted">{t('flashcards.translationLabel', { language: languageName(translateTo) })}</Text>
-              {preview.fresh.slice(0, 3).map((row, index) => (
+              <Text variant="label" color="inkMuted">{t('flashcards.translationLabel', { language: languageName(csvLanguage) })}</Text>
+              <Text variant="caption" color="inkMuted">{t('flashcards.csvPreviewHint')}</Text>
+              {preview.fresh.slice(previewPage * 20, (previewPage + 1) * 20).map((row, index) => (
                 <Box key={index} p={3} radius="md" bg="surface100">
-                  <Text numberOfLines={2}>{row.text}</Text>
-                  {!!row.translation && <Text numberOfLines={2} color="inkMuted">{row.translation}</Text>}
+                  <Text>{row.text}</Text>
+                  {!!row.translation && <Text color="inkMuted">{row.translation}</Text>}
                 </Box>
               ))}
-              <Button variant="primary" label={t('flashcards.importCsv')} disabled={!preview.fresh.length} onPress={() => void confirm()} />
-              <Button label={t('common.cancel')} onPress={() => setRows(null)} />
+              {preview.fresh.length > 20 && <Box gap={2}>
+                <Text variant="caption" align="center">{previewPage + 1} / {Math.ceil(preview.fresh.length / 20)}</Text>
+                <Button label={t('flashcards.csvPrevious')} disabled={previewPage === 0} onPress={() => setPreviewPage((page) => page - 1)} />
+                <Button label={t('flashcards.csvNext')} disabled={(previewPage + 1) * 20 >= preview.fresh.length} onPress={() => setPreviewPage((page) => page + 1)} />
+              </Box>}
+              <Button variant="primary" label={t('flashcards.csvSave', { total: preview.fresh.length })} disabled={!preview.fresh.length} onPress={() => void confirm()} />
+              <Button label={t('common.cancel')} onPress={() => setSelectedFile(null)} />
             </Box>
           </SheetScrollView>
         )}

@@ -48,6 +48,16 @@ test('toRemote stores the translations as a JSON string', () => {
   assert.equal(toRemote(card({ translations: { fr: 'Appelez-moi Ismaël.' } }), NOW).translations, '{"fr":"Appelez-moi Ismaël."}');
 });
 
+test('collection membership round-trips and an explicit null moves a card back to Default', () => {
+  const source = card({ collectionId: 'french', translations: { fr: 'bonjour' }, image: { remoteFileId: 'photo', seed: 8 } });
+  const row = toRemote(source, NOW);
+  assert.equal(row.collectionId, 'french');
+  const moved = toRemote({ ...fromRemote(source.id, row), collectionId: null }, NOW);
+  assert.deepEqual(moved, { ...row, collectionId: null });
+  assert.equal(fromRemote(source.id, moved).collectionId, undefined);
+  assert.ok(!('collectionId' in toRemote(card(), NOW)));
+});
+
 test('toRemote sends a picture only once it is uploaded', () => {
   const local = { url: 'https://ai.example/x.jpg', fileName: 'card_1_5.jpg', seed: 5, provider: 'AI Horde' };
   const notUploaded = toRemote(card({ image: local }), NOW);

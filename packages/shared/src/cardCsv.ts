@@ -2,7 +2,7 @@ import { parse } from 'csv-parse/browser/esm/sync';
 import { MAX_CARD_TEXT } from './schema.ts';
 
 export const MAX_CSV_BYTES = 1024 * 1024;
-export const MAX_CSV_CARDS = 500;
+export const MAX_CSV_CARDS = 2000;
 export type CsvCard = { text: string; translation: string };
 export type CsvIssue = 'empty' | 'format' | 'length' | 'limit' | 'missing';
 
@@ -39,13 +39,15 @@ export function parseCardCsv(input: string): CsvCard[] {
     throw new CsvError('format', (error as { lines?: number }).lines || 1);
   }
   const header = rows[0]?.map((field) => field.trim().toLowerCase()) ?? [];
-  const hasHeader = header.length === 2 && fronts.has(header[0]!) && backs.has(header[1]!);
+  const frontIndex = header.findIndex((field) => fronts.has(field));
+  const backIndex = header.findIndex((field) => backs.has(field));
+  const hasHeader = frontIndex !== -1 && backIndex !== -1 && frontIndex !== backIndex;
   const cards: CsvCard[] = [];
   for (let index = hasHeader ? 1 : 0; index < rows.length; index++) {
     const fields = rows[index]!;
-    if (fields.length !== 2) throw new CsvError('format', index + 1);
-    const text = fields[0]!.trim();
-    const translation = fields[1]!.trim();
+    if (fields.length !== (hasHeader ? header.length : 2)) throw new CsvError('format', index + 1);
+    const text = fields[hasHeader ? frontIndex : 0]!.trim();
+    const translation = fields[hasHeader ? backIndex : 1]!.trim();
     if (!text) throw new CsvError('missing', index + 1);
     if (Math.max(text.length, translation.length) > MAX_CARD_TEXT) throw new CsvError('length', index + 1);
     cards.push({ text, translation });
@@ -53,6 +55,12 @@ export function parseCardCsv(input: string): CsvCard[] {
   }
   if (!cards.length) throw new CsvError('empty');
   return cards;
+}
+
+/** Arabic backs should be stored under Arabic even when app preferences differ. */
+export function csvTranslationLanguage(rows: readonly CsvCard[], preferred: string): string {
+  const sample = rows.slice(0, 20).map((row) => row.translation).join('');
+  return /[\u0600-\u06ff]/u.test(sample) ? 'ar' : preferred;
 }
 
 /** Only count duplicates in the destination collection and chosen translation language. */

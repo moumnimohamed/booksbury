@@ -4,7 +4,7 @@ import {
   DEFAULT_COLLECTION_ID, MAX_COLLECTION_NAME, cardsInCollection, cleanCollectionName,
   collectionCounts, nameTaken, type CardCollection,
 } from '@booksbury/shared';
-import { CsvError, MAX_CSV_BYTES, importCards, parseCardCsv, planImport, type CsvCard } from '@booksbury/shared/csv';
+import { CsvError, MAX_CSV_BYTES, csvTranslationLanguage, importCards, parseCardCsv, planImport, type CsvCard } from '@booksbury/shared/csv';
 import { createCollection, saveRemoteCard } from '@/lib/appwrite';
 import type { Flashcard } from '@/lib/types';
 import styles from './Collections.module.css';
@@ -55,10 +55,10 @@ function describeCsvError(error: unknown) {
   if (!(error instanceof CsvError)) return 'Could not read this file. Choose a UTF-8 CSV file.';
   switch (error.issue) {
     case 'empty': return 'This CSV has no cards.';
-    case 'limit': return 'Choose a file up to 1 MB with at most 500 cards.';
+    case 'limit': return 'Choose a file up to 1 MB with at most 2,000 cards.';
     case 'missing': return `Row ${error.row} is missing the card text.`;
     case 'length': return `Row ${error.row} exceeds 2,000 characters in a field.`;
-    case 'format': return `Check row ${error.row}. Use two columns and put quotes around text that contains commas.`;
+    case 'format': return `Check row ${error.row}. Use text/translation or front/back columns and quote fields containing commas.`;
   }
 }
 
@@ -69,6 +69,8 @@ function ImportDialog({ choices, cards, selected, language, close, finish }: Pic
   const [destination, setDestination] = useState(selected);
   const [translateTo, setTranslateTo] = useState(language);
   const [rows, setRows] = useState<CsvCard[]>([]);
+  const [fileName, setFileName] = useState('');
+  const [previewPage, setPreviewPage] = useState(0);
   const [error, setError] = useState('');
   const [reading, setReading] = useState(false);
   const [done, setDone] = useState<number | null>(null);
@@ -81,12 +83,17 @@ function ImportDialog({ choices, cards, selected, language, close, finish }: Pic
   async function preview(file?: File) {
     setError('');
     setRows([]);
+    setFileName('');
+    setPreviewPage(0);
     if (!file) return;
     setReading(true);
     try {
       if (!/\.csv$/i.test(file.name)) throw new Error();
       if (file.size > MAX_CSV_BYTES) throw new CsvError('limit');
-      setRows(parseCardCsv(await file.text()));
+      const parsed = parseCardCsv(await file.text());
+      setRows(parsed);
+      setFileName(file.name);
+      setTranslateTo(csvTranslationLanguage(parsed, language));
     } catch (cause) {
       setError(describeCsvError(cause));
     } finally {
@@ -109,10 +116,10 @@ function ImportDialog({ choices, cards, selected, language, close, finish }: Pic
   return (
     <Dialog title="Import CSV" close={close} busy={busy}>
       <fieldset disabled={busy} className={styles.fields}>
-        <CollectionSelect choices={choices} selected={destination} choose={setDestination} />
+        <CollectionSelect choices={choices} selected={destination} choose={(id) => { setDestination(id); setPreviewPage(0); }} />
         <label>
           Translation language
-          <select className={styles.select} value={translateTo} onChange={(event) => setTranslateTo(event.target.value)}>
+          <select className={styles.select} value={translateTo} onChange={(event) => { setTranslateTo(event.target.value); setPreviewPage(0); }}>
             {Object.entries(translationLanguages).map(([code, name]) => <option value={code} key={code}>{name}</option>)}
           </select>
         </label>
@@ -121,25 +128,33 @@ function ImportDialog({ choices, cards, selected, language, close, finish }: Pic
           <input type="file" accept=".csv,text/csv" disabled={reading} onChange={(event) => void preview(event.target.files?.[0])} />
         </label>
         <p className="muted">
-          Use two columns, <b>text</b> and <b>translation</b>. Up to 500 cards or 1 MB.{' '}
+          Use <b>text/translation</b> or <b>front/back</b> columns. Extra columns are ignored. Up to 2,000 cards or 1 MB.{' '}
           <a href="/flashcards.csv" download>Download example</a>
         </p>
       </fieldset>
       {error && <p className={styles.error} role="alert">{error}</p>}
       {rows.length > 0 && (
         <div aria-live="polite">
-          <strong>{fresh.length} new · {skipped} duplicates skipped</strong>
-          {fresh.slice(0, 3).map((row, index) => (
-            <div key={index} className={styles.preview}>
+          <strong>{fileName}: {fresh.length} to save · {skipped} duplicates skipped</strong>
+          <p className="muted">Previewing {translationLanguages[translateTo as keyof typeof translationLanguages] ?? translateTo} translations. Nothing is saved until you click Save cards.</p>
+          <div className={styles.previewList}>
+          {fresh.slice(previewPage * 20, (previewPage + 1) * 20).map((row, index) => (
+            <div key={previewPage * 20 + index} className={styles.preview}>
               <span dir="auto">{row.text}</span><span dir="auto">{row.translation}</span>
             </div>
           ))}
+          </div>
+          {fresh.length > 20 && <div className={styles.previewPages}>
+            <button type="button" className="secondary-btn" disabled={previewPage === 0 || busy} onClick={() => setPreviewPage((page) => page - 1)}>Previous</button>
+            <span>{previewPage + 1} / {Math.ceil(fresh.length / 20)}</span>
+            <button type="button" className="secondary-btn" disabled={(previewPage + 1) * 20 >= fresh.length || busy} onClick={() => setPreviewPage((page) => page + 1)}>Next</button>
+          </div>}
         </div>
       )}
       <div className="modal-footer">
         <button type="button" className="secondary-btn" disabled={busy} onClick={close}>Cancel</button>
         <button type="button" className="primary-btn" disabled={busy || reading || !fresh.length} onClick={confirm}>
-          {busy ? `Importing ${done} / ${fresh.length}` : 'Import cards'}
+          {busy ? `Saving ${done} / ${fresh.length}` : `Save ${fresh.length} cards`}
         </button>
       </div>
     </Dialog>

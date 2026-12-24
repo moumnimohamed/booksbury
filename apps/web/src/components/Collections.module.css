@@ -73,6 +73,9 @@
   cursor: pointer;
 }
 .notice { background: var(--sun-soft); border-radius: 12px; padding: 14px; margin: 8px 0 0; overflow-wrap: anywhere; }
+.previewList { max-height: 270px; overflow-y: auto; margin: 12px 0; }
+.previewPages { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 0; }
+.previewPages button { padding: 8px 12px; }
 .preview {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -80,7 +83,7 @@
   margin: 12px 0;
   font-size: 14px;
 }
-.preview span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.preview span { overflow-wrap: anywhere; }
 .preview span:last-child { color: var(--muted); }
 .error { color: #b53d27; font-weight: 700; font-size: 14px; }
 @media (max-width: 900px) {
