@@ -24,7 +24,7 @@ import {
 import { loadCards, saveCards, loadCollections, saveCollections, loadPreferences, savePreferences } from '@/lib/storage';
 import { loadImageSettings, orderedProviders, saveImageSettings, type ImageProviderInfo, type ImageSettings } from '@/lib/imageSettings';
 import { flushLearning, forgetProgress, loadLearning, mergeProgress, recordSwipe } from '@/lib/webLearning';
-import { ImageProvidersFailed, tryImageProviders } from '@/lib/imageFallback';
+import { ImageProvidersFailed, tryImageProviders, type ImageFailure } from '@/lib/imageFallback';
 import { browserImageTools } from '@/lib/browserImageTools';
 import type { Flashcard, User } from '@/lib/types';
 import {
@@ -53,6 +53,7 @@ import { disableWebPush } from '@/lib/webPush';
 
 type View = 'study' | 'choose-study' | 'cards' | 'settings';
 type FormState = { id?: string; collectionId: string; text: string; translation: string; bookTitle: string; image: string; imageProvider?: string | null };
+type CardImageStatus = { phase: 'trying' | 'saving' | 'done' | 'error'; provider?: string; attempt?: number; total?: number; message?: string; failures: ImageFailure[] };
 const emptyForm: FormState = { collectionId: DEFAULT_COLLECTION_ID, text: '', translation: '', bookTitle: '', image: '' };
 
 export function FlashcardsApp() {
@@ -131,6 +132,7 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
   const [saving, setSaving] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [generatingCards, setGeneratingCards] = useState<string[]>([]);
+  const [cardImageStatus, setCardImageStatus] = useState<Record<string, CardImageStatus>>({});
   const [imageNotice, setImageNotice] = useState('');
   const [providers, setProviders] = useState<ImageProviderInfo[]>([]);
   const [providerError, setProviderError] = useState('');
@@ -407,7 +409,10 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
     setShowTranslation(false);
     setStudied((ids) => [...ids, current.id]);
   };
-  const generateForText = async (text: string) => {
+  const generateForText = async (text: string, onProgress?: {
+    attempt: (provider: ImageProviderInfo, index: number, total: number) => void;
+    failure: (failure: ImageFailure) => void;
+  }) => {
     const available = providers.length ? providers : await fetch('/api/image').then(async (response) => {
       if (!response.ok) throw new Error('Could not load image AIs.');
       const found = await response.json() as ImageProviderInfo[];
@@ -435,11 +440,14 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
           if (!response.ok || !result.image) throw new Error(result.error || 'No image returned.');
           return result;
         } finally { clearTimeout(timeout); }
-      }, (provider, index, total) => setImageNotice(`Trying ${index} of ${total}: ${provider.name}…`));
-      setImageNotice(`Painted by ${result.provider}.${failures.length ? ` Earlier AIs failed: ${failures.slice(0, 3).map((failure) => `${failure.provider}: ${failure.message}`).join(' · ')}${failures.length > 3 ? ` and ${failures.length - 3} more` : ''}` : ''}`);
-      return result;
+      }, (provider, index, total) => {
+        if (onProgress) onProgress.attempt(provider, index, total);
+        else setImageNotice(`Trying ${index} of ${total}: ${provider.name}…`);
+      }, onProgress?.failure);
+      if (!onProgress) setImageNotice(`Painted by ${result.provider}.${failures.length ? ` Earlier AIs failed: ${failures.slice(0, 3).map((failure) => `${failure.provider}: ${failure.message}`).join(' · ')}${failures.length > 3 ? ` and ${failures.length - 3} more` : ''}` : ''}`);
+      return { ...result, failures };
     } catch (cause) {
-      if (cause instanceof ImageProvidersFailed) throw new Error(`${cause.message} ${cause.failures.slice(0, 3).map((failure) => `${failure.provider}: ${failure.message}`).join(' · ')}${cause.failures.length > 3 ? ` and ${cause.failures.length - 3} more` : ''}`);
+      if (cause instanceof ImageProvidersFailed && !onProgress) throw new Error(`${cause.message} ${cause.failures.slice(0, 3).map((failure) => `${failure.provider}: ${failure.message}`).join(' · ')}${cause.failures.length > 3 ? ` and ${cause.failures.length - 3} more` : ''}`);
       throw cause;
     }
   };
@@ -475,12 +483,28 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
   const generateCardImage = async (card: Flashcard) => {
     if (generatingCards.includes(card.id)) return;
     setGeneratingCards((ids) => [...ids, card.id]);
-    setImageNotice('');
+    setCardImageStatus((items) => ({ ...items, [card.id]: { phase: 'trying', failures: [] } }));
     try {
-      const result = await generateForText(card.text);
+      const result = await generateForText(card.text, {
+        attempt: (provider, attempt, total) => setCardImageStatus((items) => ({ ...items,
+          [card.id]: { ...items[card.id]!, phase: 'trying', provider: provider.name, attempt, total },
+        })),
+        failure: (failure) => setCardImageStatus((items) => ({ ...items,
+          [card.id]: { ...items[card.id]!, failures: [...(items[card.id]?.failures ?? []), failure] },
+        })),
+      });
+      setCardImageStatus((items) => ({ ...items,
+        [card.id]: { phase: 'saving', provider: result.provider, failures: result.failures },
+      }));
       const saved = await saveRemoteCard({ ...card, image: result.image, imageProvider: result.provider }, card, settings.language, user.uid);
       setCards((items) => items.map((item) => item.id === card.id ? saved : item));
-    } catch (cause) { setImageNotice(cause instanceof Error ? cause.message : 'Could not save the generated image.'); }
+      setCardImageStatus((items) => ({ ...items, [card.id]: { phase: 'done', provider: result.provider, failures: result.failures } }));
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : 'Could not save the generated image.';
+      setCardImageStatus((items) => ({ ...items,
+        [card.id]: { ...items[card.id]!, phase: 'error', message },
+      }));
+    }
     finally { setGeneratingCards((ids) => ids.filter((id) => id !== card.id)); }
   };
 
@@ -649,7 +673,7 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
         )}
         {view === 'cards' && cardsStatus === 'ready' && (
           <CardsView cards={visible} progress={progress} openEdit={openEdit} removeCard={removeCard} openNew={openNew}
-            generateImage={generateCardImage} generatingCards={generatingCards} imageNotice={imageNotice}
+            generateImage={generateCardImage} generatingCards={generatingCards} cardImageStatus={cardImageStatus}
             study={() => startStudy('cards')} />
         )}
         {view === 'settings' && <SettingsView user={user} settings={settings} setSettings={setSettings}
@@ -761,6 +785,7 @@ function StudyView({
           {current ? (
             <>
               <div className="card-stack">
+                <div className="card-shadow third" />
                 <div className="card-shadow second" />
                 <SwipeCard key={current.id} review={review} flip={() => setShowTranslation(!showTranslation)}>
                   <span className={current.image ? 'study-card with-image' : 'study-card'}>
@@ -806,7 +831,7 @@ function CardsView({
   removeCard,
   generateImage,
   generatingCards,
-  imageNotice,
+  cardImageStatus,
   openNew,
   study,
 }: {
@@ -816,7 +841,7 @@ function CardsView({
   removeCard: (id: string) => void;
   generateImage: (card: Flashcard) => void;
   generatingCards: string[];
-  imageNotice: string;
+  cardImageStatus: Record<string, CardImageStatus>;
   openNew: () => void;
   study: () => void;
 }) {
@@ -843,11 +868,12 @@ function CardsView({
         </label>
         <span>{matching.length} {matching.length === 1 ? 'card' : 'cards'}</span>
       </div>}
-      {imageNotice && <p className="image-notice" role="status">{imageNotice}</p>}
       {cards.length ? (
         matching.length ? <>
         <div className="card-grid">
-          {shown.map((card) => (
+          {shown.map((card) => {
+            const imageStatus = cardImageStatus[card.id];
+            return (
             <article className="library-card" key={card.id}>
               <div className="library-image">
                 {card.image ? (
@@ -856,6 +882,20 @@ function CardsView({
                   <div className="image-placeholder">
                     <Sparkles size={21} />
                     <span>Add an illustration</span>
+                  </div>
+                )}
+                {card.imageProvider && <span className="card-provider-badge"><Sparkles size={12} /> {card.imageProvider}</span>}
+                {imageStatus && (imageStatus.phase !== 'done' || imageStatus.failures.length > 0) && (
+                  <div className={`card-ai-feedback ${imageStatus.phase}`} role={imageStatus.phase === 'error' ? 'alert' : 'status'}>
+                    <strong>{imageStatus.phase === 'trying'
+                      ? `Trying ${imageStatus.provider ?? 'image AI'}${imageStatus.attempt ? ` · ${imageStatus.attempt}/${imageStatus.total}` : ''}`
+                      : imageStatus.phase === 'saving' ? `Saving image from ${imageStatus.provider}…`
+                        : imageStatus.phase === 'done' ? `Made with ${imageStatus.provider}` : 'Image generation failed'}</strong>
+                    {imageStatus.phase === 'error' && <small>{imageStatus.message}</small>}
+                    {imageStatus.failures.length > 0 && <details>
+                      <summary>{imageStatus.failures.length} {imageStatus.failures.length === 1 ? 'AI failed' : 'AIs failed'} · details</summary>
+                      <ul>{imageStatus.failures.map((failure, index) => <li key={`${failure.provider}-${index}`}><b>{failure.provider}:</b> {failure.message}</li>)}</ul>
+                    </details>}
                   </div>
                 )}
               </div>
@@ -877,7 +917,6 @@ function CardsView({
                 </div>
                 <div className="library-copy" tabIndex={0} aria-label={`Text and translation for ${card.text}`}>
                   <h3 dir="auto">{card.text}</h3>
-                  {generatingCards.includes(card.id) && <small role="status">Trying image AIs in order…</small>}
                   <p dir="auto">{card.translation || 'No translation yet'}</p>
                 </div>
                 <small>
@@ -887,7 +926,7 @@ function CardsView({
                 </small>
               </div>
             </article>
-          ))}
+          ); })}
         </div>
         {pages > 1 && <div className="card-pagination">
           <button className="secondary-btn" type="button" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Previous</button>

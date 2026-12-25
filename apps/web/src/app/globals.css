@@ -1312,3 +1312,98 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .study-picker-meter span { display: block; height: 100%; border-radius: inherit; background: var(--yellow); }
 .study-picker-breakdown { margin: 10px 0 20px; color: var(--muted); font-size: 13px; }
 @media (max-width: 700px) { .study-picker-choices { grid-template-columns: 1fr; } .study-picker-results { padding: 18px; } .study-picker-stats { gap: 8px; } .study-picker-stats div { padding: 12px; } .study-picker-stats span { font-size: 11px; } }
+
+/* Image generation belongs to the card being painted. */
+.library-image { position: relative; }
+.card-provider-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: calc(100% - 20px);
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 2px 10px rgb(20 18 14 / 9%);
+  font-size: 11px;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card-ai-feedback {
+  position: absolute;
+  z-index: 2;
+  right: 10px;
+  bottom: 10px;
+  left: 10px;
+  max-height: 60%;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 5px 18px rgb(20 18 14 / 14%);
+  font-size: 12px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.card-ai-feedback strong, .card-ai-feedback small { display: block; }
+.card-ai-feedback.error { border-color: #d58779; }
+.card-ai-feedback.error strong { color: #a43227; }
+.card-ai-feedback small { margin-top: 3px; color: var(--muted); }
+.card-ai-feedback details { margin-top: 6px; }
+.card-ai-feedback summary { cursor: pointer; font-weight: 800; }
+.card-ai-feedback ul { margin: 6px 0 0; padding-left: 16px; }
+.card-ai-feedback li + li { margin-top: 4px; }
+.app-shell[data-theme='dark'] .card-ai-feedback.error strong { color: #ffac99; }
+
+/* Portrait study card with room for the word and the full image. */
+.study-screen { overflow-y: auto; }
+.study-screen .study-deck { width: min(100%, 540px); }
+.study-screen .card-stack { height: clamp(480px, 68dvh, 620px); }
+.study-screen .card-shadow.second { inset: 7px -4px -9px 4px; transform: rotate(1.4deg); background: var(--line); }
+.study-screen .card-shadow.third { inset: 10px 3px -13px -3px; transform: rotate(-1.4deg); background: var(--paper); border: 1px solid var(--line); }
+.study-screen .study-card { border-radius: 26px; box-shadow: 0 18px 40px rgb(20 18 14 / 13%); }
+.study-screen .study-card.with-image { grid-template-rows: minmax(0, 68fr) minmax(170px, 32fr); }
+.study-screen .study-image { background: var(--surface); }
+.study-screen .study-image img { padding: 10px; object-fit: contain; }
+.study-screen .study-card.with-image .card-content {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  justify-items: center;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 20px 16px;
+  border-top: 1px solid var(--line);
+  overflow: hidden;
+}
+.study-screen .card-label { color: var(--muted); font-size: 11px; letter-spacing: 1.3px; opacity: 1; }
+.study-screen .study-card.with-image .card-term {
+  width: 100%;
+  max-height: 100%;
+  margin: 0;
+  overflow: auto;
+  font-size: clamp(24px, 3.6vw, 38px);
+  line-height: 1.15;
+  text-align: center;
+}
+.study-screen .flip-hint { margin: 0; color: var(--muted); font-size: 12px; opacity: 1; }
+.study-screen .study-card:not(:has(img)) .card-content { justify-content: center; gap: 10px; }
+.study-screen .study-card:not(:has(img)) .card-term { margin: 0; max-height: min(55%, 300px); overflow: auto; }
+.study-screen .study-buttons { width: 100%; margin-top: 22px; }
+.study-screen .study-action { flex: 1; min-height: 56px; font-size: 14px; }
+@media (max-width: 700px) {
+  .study-screen { padding-inline: 18px; }
+  .study-screen .card-stack { height: clamp(420px, 68dvh, 560px); }
+  .study-screen .study-card.with-image .card-content { padding: 12px 14px 14px; }
+  .study-screen .study-card.with-image .card-term { font-size: clamp(23px, 6vw, 32px); }
+  .study-screen .study-buttons { margin-top: 20px; gap: 10px; }
+  .study-screen .study-action { min-height: 52px; }
+}
