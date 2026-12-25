@@ -10,6 +10,17 @@ const endpoint = process.env.NEXT_PUBLIC_APPWRITE_ENDPOINT?.trim().replace(/\/+$
 const projectId = process.env.NEXT_PUBLIC_APPWRITE_PROJECT_ID?.trim() ?? '';
 export const isAppwriteConfigured = Boolean(endpoint && projectId && projectId !== 'your_project_id');
 
+export function appwriteConnectionHelp(): string {
+  const hostname = typeof window === 'undefined' ? 'this site' : window.location.hostname;
+  let endpointHost = 'the configured endpoint';
+  try {
+    endpointHost = new URL(endpoint).hostname;
+  } catch {
+    // Keep the message useful when the configured URL is malformed.
+  }
+  return `Could not reach Appwrite at ${endpointHost} from ${hostname}. Check the regional Appwrite endpoint and project ID in Vercel, and add ${hostname} as an Appwrite Web platform. Redeploy after changing Vercel variables.`;
+}
+
 const client = new Client();
 // The browser supplies its origin. Register the hostname in the Appwrite console.
 if (isAppwriteConfigured) client.setEndpoint(endpoint).setProject(projectId);

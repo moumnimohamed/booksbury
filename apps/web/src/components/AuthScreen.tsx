@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, Sparkle, UserRound } from 'lucide-react';
-import { isAppwriteConfigured, login, signup } from '@/lib/appwrite';
+import { appwriteConnectionHelp, isAppwriteConfigured, login, signup } from '@/lib/appwrite';
 import type { User } from '@/lib/types';
 import styles from './AuthScreen.module.css';
 
@@ -30,7 +30,7 @@ export function AuthScreen({ sessionError, onSignedIn }: Props) {
     } catch (cause) {
       setError(
         cause instanceof TypeError
-          ? 'Could not reach Appwrite. Check your connection and make sure this hostname is registered as a Web platform.'
+          ? appwriteConnectionHelp()
           : cause instanceof Error
             ? cause.message
             : 'Unable to sign in. Please try again.',

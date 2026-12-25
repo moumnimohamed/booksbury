@@ -28,6 +28,7 @@ import { ImageProvidersFailed, tryImageProviders } from '@/lib/imageFallback';
 import type { Flashcard, User } from '@/lib/types';
 import {
   appwriteUser,
+  appwriteConnectionHelp,
   imageAuthToken,
   deleteRemoteCard,
   deleteRemoteCollection,
@@ -65,11 +66,13 @@ export function FlashcardsApp() {
       .then((account) => {
         if (active) setUser(account);
       })
-      .catch(() => {
-        if (active)
-          setSessionError(
-            'Could not check your session. Check your connection and the Appwrite web platform for this hostname.',
-          );
+      .catch((cause) => {
+        if (!active) return;
+        setSessionError(cause instanceof TypeError
+          ? appwriteConnectionHelp()
+          : cause instanceof Error
+            ? cause.message
+            : 'Could not check your session. Please try again.');
       })
       .finally(() => {
         if (active) setChecking(false);

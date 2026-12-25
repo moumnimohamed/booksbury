@@ -11,6 +11,12 @@ npm run web:dev
 
 Create `apps/web/.env.local` using `apps/web/.env.example`. Set the endpoint and project ID to the same public values used by mobile. Register `localhost` as a Web platform for this project in Appwrite, then restart the dev server. No API key is required.
 
+### Vercel login setup
+
+In the Vercel project, set **Root Directory** to `apps/web`. Under **Settings → Environment Variables**, set `NEXT_PUBLIC_APPWRITE_ENDPOINT` to the mobile app's exact regional endpoint (this project's local endpoint is `https://nyc.cloud.appwrite.io/v1`) and `NEXT_PUBLIC_APPWRITE_PROJECT_ID` to the same project ID as mobile. Add both variables to every Vercel environment you use (Production and Preview). `.env.local` is ignored by Git, so Vercel needs its own values. Redeploy after saving them.
+
+In the Appwrite Console for that project, add a **Web platform** with the hostname shown in your browser's Vercel URL, without `https://` or a trailing path. Add a separate platform for a custom domain or preview hostname if you use one. If login shows a connection error, compare the browser's Network request URL with the regional endpoint and check the browser Console for a CORS error. [Appwrite's web setup](https://appwrite.io/docs/quick-starts/web) explains the hostname requirement; [Vercel's environment settings](https://vercel.com/docs/environment-variables) explain deployment scopes and rebuilds.
+
 Open `http://localhost:3000/` and sign in with your mobile email and password. Without project settings, the page offers a separate local demo that requires no credentials.
 
 See [Flashcard collections and CSV imports](../../README.md#flashcard-collections-and-csv-imports) for the one-time Appwrite update and [example CSV](public/flashcards.csv).
