@@ -23,6 +23,8 @@ See [Flashcard collections and CSV imports](../../README.md#flashcard-collection
 
 In **Settings → Image AI order**, move the same image providers used by mobile up or down. Connect paid services with your own keys. The web saves these keys only in this browser for your signed-in account; mobile keys remain in the phone's secure storage. The web server forwards a key to its provider only when you generate an image with that provider. Each failed provider advances to the next available one. Generated images are uploaded to the Appwrite card images bucket so they appear on mobile as well.
 
+The free browser tools in the Pexo guide (Microsoft Designer, Gemini, Adobe Firefly, Ideogram, Leonardo) have separate website allowances. Their browser accounts cannot be used as free API connections. Gemini, Ideogram, and Leonardo are already listed as API providers for users with API access. Settings links to all five websites; the card editor accepts a downloaded JPG, PNG, or WebP image up to 5 MB when automatic generation cannot produce one.
+
 Select a named collection and choose **Delete selected collection** to remove it and all its cards after confirmation. Default cannot be deleted. Large deletes and CSV imports may take several minutes; keep the page open until complete.
 
 The web loads the collection list first, then fetches cards only for the collection you open. Counts for unopened collections appear as a dash until you open them. **Study deck** opens a collection picker; selecting one loads its cards and shows Known, Still to learn, and weekly review counts before starting. Card search, CSV duplicate preview, and delete confirmation use the opened collection; choosing a different CSV destination loads that destination before enabling Save.

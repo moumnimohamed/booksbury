@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { ArrowDown, ArrowUp, ExternalLink, KeyRound, Sparkles, Trash2 } from 'lucide-react';
 import { orderedProviders, type ImageProviderInfo, type ImageSettings } from '@/lib/imageSettings';
+import { browserImageTools } from '@/lib/browserImageTools';
 import { imageAuthToken } from '@/lib/appwrite';
 
 type Props = {
@@ -98,6 +99,13 @@ export function ImageAiSettings({ providers, settings, onChange, loading, error 
           </li>;
         })}
       </ol>
+      <div className="browser-image-tools">
+        <h3>Generate on a website</h3>
+        <p className="muted">These sites have separate browser accounts and limits. Their free website access cannot join the automatic API fallback. Download an image there, then upload it in the card editor.</p>
+        <div className="browser-image-tools-links">
+          {browserImageTools.map((tool) => <a key={tool.name} href={tool.url} target="_blank" rel="noreferrer">{tool.name} <ExternalLink size={13} /></a>)}
+        </div>
+      </div>
     </section>
   );
 }

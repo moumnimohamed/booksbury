@@ -25,6 +25,7 @@ import { loadCards, saveCards, loadCollections, saveCollections, loadPreferences
 import { loadImageSettings, orderedProviders, saveImageSettings, type ImageProviderInfo, type ImageSettings } from '@/lib/imageSettings';
 import { flushLearning, forgetProgress, loadLearning, mergeProgress, recordSwipe } from '@/lib/webLearning';
 import { ImageProvidersFailed, tryImageProviders } from '@/lib/imageFallback';
+import { browserImageTools } from '@/lib/browserImageTools';
 import type { Flashcard, User } from '@/lib/types';
 import {
   appwriteUser,
@@ -452,6 +453,25 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
     } catch (cause) { setImageNotice(cause instanceof Error ? cause.message : 'Could not generate an image.'); }
     finally { setGenerating(false); }
   };
+  const uploadImage = (file: File) => {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setImageNotice('Choose a JPG, PNG, or WebP image.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setImageNotice('The image must be 5 MB or smaller.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const image = reader.result;
+      if (typeof image !== 'string') { setImageNotice('Could not read this image.'); return; }
+      setForm((state) => ({ ...state, image, imageProvider: null }));
+      setImageNotice('Image ready. Save the card to upload it.');
+    };
+    reader.onerror = () => setImageNotice('Could not read this image.');
+    reader.readAsDataURL(file);
+  };
   const generateCardImage = async (card: Flashcard) => {
     if (generatingCards.includes(card.id)) return;
     setGeneratingCards((ids) => [...ids, card.id]);
@@ -646,6 +666,7 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
           onClose={() => setShowForm(false)}
           onSave={saveForm}
           onGenerate={() => void generateImage()}
+          onUpload={uploadImage}
         />
       )}
     </div>
@@ -989,6 +1010,7 @@ function CardModal({
   onClose,
   onSave,
   onGenerate,
+  onUpload,
 }: {
   choices: CardCollection[];
   saving: boolean;
@@ -999,6 +1021,7 @@ function CardModal({
   onClose: () => void;
   onSave: () => void;
   onGenerate: () => void;
+  onUpload: (file: File) => void;
 }) {
   useEffect(() => {
     const previous = document.body.style.overflow;
@@ -1066,10 +1089,22 @@ function CardModal({
             <button className="secondary-btn" type="button" disabled={saving || generating || !form.text.trim()} onClick={onGenerate}>
               <Sparkles size={16} /> {generating ? 'Trying image AIs…' : 'Generate with AI'}
             </button>
+            <label className="image-upload-button">
+              Upload image
+              <input type="file" accept="image/jpeg,image/png,image/webp" disabled={saving || generating}
+                onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) onUpload(file); }} />
+            </label>
             {form.image && <button className="text-btn" type="button" disabled={saving || generating}
               onClick={() => setForm((state) => ({ ...state, image: '', imageProvider: null }))}>Remove image</button>}
           </div>
         </div>
+        <details className="browser-image-tools card-browser-tools">
+          <summary>Use a generator website</summary>
+          <p className="muted">If the connected AIs fail, make an image on one of these sites, download it, and upload it above. Website quotas do not work through the app&apos;s automatic fallback.</p>
+          <div className="browser-image-tools-links">
+            {browserImageTools.map((tool) => <a key={tool.name} href={tool.url} target="_blank" rel="noreferrer">{tool.name}</a>)}
+          </div>
+        </details>
         {imageNotice && <p className="image-notice" role="status">{imageNotice}</p>}
         <div className="modal-footer">
           <button className="secondary-btn" disabled={saving || generating} onClick={onClose}>
