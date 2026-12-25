@@ -789,7 +789,10 @@ function StudyView({
                 <div className="card-shadow second" />
                 <SwipeCard key={current.id} review={review} flip={() => setShowTranslation(!showTranslation)}>
                   <span className={current.image ? 'study-card with-image' : 'study-card'}>
-                    {current.image && <span className="study-image"><img draggable={false} src={current.image} alt="" /></span>}
+                    {current.image && <span className="study-image">
+                      <img className="study-image-backdrop" draggable={false} src={current.image} alt="" aria-hidden="true" />
+                      <img className="study-image-full" draggable={false} src={current.image} alt="" />
+                    </span>}
                     <span className="card-content">
                       <span className="card-label">{showTranslation ? 'MEANING' : 'WORD / PHRASE'}</span>
                       <span className="card-term" dir="auto">
