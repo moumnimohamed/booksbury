@@ -46,9 +46,10 @@ import { CollectionBar, CollectionSelect, translationLanguages } from './Collect
 import { ImageAiSettings } from './ImageAiSettings';
 import { WeekChart } from './WeekChart';
 import { ReminderSettings } from './ReminderSettings';
+import { StudyPicker } from './StudyPicker';
 import { disableWebPush } from '@/lib/webPush';
 
-type View = 'study' | 'cards' | 'settings';
+type View = 'study' | 'choose-study' | 'cards' | 'settings';
 type FormState = { id?: string; collectionId: string; text: string; translation: string; bookTitle: string; image: string; imageProvider?: string | null };
 const emptyForm: FormState = { collectionId: DEFAULT_COLLECTION_ID, text: '', translation: '', bookTitle: '', image: '' };
 
@@ -104,6 +105,8 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
   const [deckRevision, setDeckRevision] = useState(0);
   const [counts, setCounts] = useState<Map<string, number>>(() => new Map());
   const [view, setView] = useState<View>('cards');
+  const [studySelection, setStudySelection] = useState<string | null>(null);
+  const [studyReturnView, setStudyReturnView] = useState<'cards' | 'choose-study'>('cards');
   const [form, setForm] = useState<FormState>(emptyForm);
   const [showForm, setShowForm] = useState(false);
   const [showMobileNav, setShowMobileNav] = useState(false);
@@ -234,6 +237,7 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
       setSessionCards(allCards);
       setSessionDeck(buildDeck(allCards, progress, 'weekly'));
       setSessionMode('weekly');
+      setStudyReturnView('cards');
       setSessionId(`s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`);
       setStudied([]);
       setView('study');
@@ -277,6 +281,11 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
     setSelected(DEFAULT_COLLECTION_ID);
   }, [collections, selected, status]);
 
+  useEffect(() => {
+    if (studySelection && studySelection !== DEFAULT_COLLECTION_ID && status === 'ready'
+      && !collections.some((item) => item.id === studySelection)) setStudySelection(null);
+  }, [studySelection, collections, status]);
+
   if (status !== 'ready') {
     if (status === 'loading') return <StartupScreen />;
     return (
@@ -312,8 +321,9 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
   };
   const visible = cards;
   const current = sessionCards.find((card) => card.id === sessionDeck[studied.length]);
-  const startStudy = () => {
+  const startStudy = (returnView: 'cards' | 'choose-study') => {
     if (cardsStatus !== 'ready' || progressStatus !== 'ready') return;
+    setStudyReturnView(returnView);
     setSessionDeck(buildDeck(visible, progress, 'all'));
     setSessionCards(visible);
     setSessionMode('all');
@@ -469,10 +479,10 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
         </div>
         <nav>
           <NavButton
-            active={false}
+            active={view === 'choose-study'}
             icon={<Zap size={18} />}
             label="Study deck"
-            onClick={() => { startStudy(); setShowMobileNav(false); }}
+            onClick={() => { setStudySelection(null); setView('choose-study'); setShowMobileNav(false); }}
           />
           <NavButton
             active={view === 'cards'}
@@ -507,14 +517,14 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
           </button>
           <div>
             <p className="eyebrow">
-              {view === 'cards' ? 'YOUR LIBRARY' : 'YOUR ACCOUNT'}
+              {view === 'cards' ? 'YOUR LIBRARY' : view === 'choose-study' ? 'STUDY' : 'YOUR ACCOUNT'}
             </p>
-            <h1>{view === 'cards' ? 'My flashcards' : 'Settings'}</h1>
+            <h1>{view === 'cards' ? 'My flashcards' : view === 'choose-study' ? 'Study deck' : 'Settings'}</h1>
           </div>
           <div className="top-actions">
-            <button className="secondary-btn" aria-label="New card" disabled={cardsStatus !== 'ready'} onClick={openNew}>
+            {view === 'cards' && <button className="secondary-btn" aria-label="New card" disabled={cardsStatus !== 'ready'} onClick={openNew}>
               <Plus size={17} /> New card
-            </button>
+            </button>}
             <div className="avatar">{user.name[0].toUpperCase()}</div>
           </div>
         </header>}
@@ -577,10 +587,16 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
             {cardsStatus === 'error' && <button className="primary-btn" onClick={() => setDeckRevision((revision) => revision + 1)}>Try again</button>}
           </div>
         </div>}
+        {view === 'choose-study' && <StudyPicker choices={choices} selectedId={studySelection} cards={cards}
+          cardsStatus={cardsStatus} progress={progress} progressStatus={progressStatus}
+          onSelect={(id) => { setStudySelection(id); choose(id); }}
+          onStart={() => startStudy('choose-study')}
+          onRetryCards={() => setDeckRevision((revision) => revision + 1)}
+          onRetryProgress={() => { setProgressStatus('loading'); setProgressRevision((revision) => revision + 1); }} />}
         {view === 'study' && sessionMode !== 'weekly' && cardsStatus !== 'ready' && <div className="study-screen">
           <div className="study-header">
             <span />
-            <button className="study-close" type="button" aria-label="Close study session" title="Close study session" onClick={() => setView('cards')}><X size={22} /></button>
+            <button className="study-close" type="button" aria-label="Close study session" title="Close study session" onClick={() => setView(studyReturnView)}><X size={22} /></button>
           </div>
           <div className="study-stage">
             <div className="empty-state">
@@ -597,21 +613,21 @@ function Library({ user, signOut }: { user: User; signOut: () => Promise<void> }
             showTranslation={showTranslation}
             setShowTranslation={setShowTranslation}
             review={review}
-            close={() => { setView('cards'); setStudied([]); setShowTranslation(false); }}
+            close={() => { setView(studyReturnView); setStudied([]); setShowTranslation(false); }}
             reset={() => {
               if (sessionMode === 'weekly') {
                 setSessionDeck(buildDeck(sessionCards, progress, 'weekly'));
                 setSessionId(`s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`);
                 setStudied([]);
                 setShowTranslation(false);
-              } else startStudy();
+              } else startStudy(studyReturnView);
             }}
           />
         )}
         {view === 'cards' && cardsStatus === 'ready' && (
           <CardsView cards={visible} progress={progress} openEdit={openEdit} removeCard={removeCard} openNew={openNew}
             generateImage={generateCardImage} generatingCards={generatingCards} imageNotice={imageNotice}
-            study={startStudy} />
+            study={() => startStudy('cards')} />
         )}
         {view === 'settings' && <SettingsView user={user} settings={settings} setSettings={setSettings}
           providers={providers} providerError={providerError} imageSettings={imageSettings} setImageSettings={setImageSettings} />}

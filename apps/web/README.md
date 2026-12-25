@@ -19,7 +19,7 @@ In **Settings → Image AI order**, move the same image providers used by mobile
 
 Select a named collection and choose **Delete selected collection** to remove it and all its cards after confirmation. Default cannot be deleted. Large deletes and CSV imports may take several minutes; keep the page open until complete.
 
-The web loads the collection list first, then fetches cards only for the collection you open. Counts for unopened collections appear as a dash until you open them. The study deck, card search, CSV duplicate preview, and delete confirmation use the opened collection; choosing a different CSV destination loads that destination before enabling Save.
+The web loads the collection list first, then fetches cards only for the collection you open. Counts for unopened collections appear as a dash until you open them. **Study deck** opens a collection picker; selecting one loads its cards and shows Known, Still to learn, and weekly review counts before starting. Card search, CSV duplicate preview, and delete confirmation use the opened collection; choosing a different CSV destination loads that destination before enabling Save.
 
 The library shows full images and the same seven-day Known/To Remember chart as mobile. Study uses the mobile progress rows: a card becomes Known after three remembered sessions, and a "Not yet" swipe resets that streak. CSV preview sends arrays of up to 40 cards to the existing authenticated `review-stats` Function. The Function checks the learner and saves private rows with its temporary Appwrite key, so the web does not need a server API key at runtime.
 

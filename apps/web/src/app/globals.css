@@ -1270,3 +1270,22 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .chart-key-line { height: 3px !important; background: var(--ink); }
 @media (max-width: 700px) { .week-chart { margin: 14px 16px 0; padding: 16px; } .week-chart-heading { align-items: flex-start; flex-direction: column; gap: 2px; } }
 .learning-error { max-width: 1092px; margin: 12px auto; padding: 12px 20px; color: #a43227; display: flex; gap: 12px; align-items: center; }
+
+.study-picker { max-width: 1050px; }
+.study-picker-intro h2 { margin: 0 0 6px; font-size: 24px; }
+.study-picker-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 24px; }
+.study-picker-choices button { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 72px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); text-align: left; font-weight: 800; }
+.study-picker-choices button:hover { border-color: var(--ink); }
+.study-picker-choices button[aria-pressed='true'] { border-color: var(--ink); background: var(--sun-soft); }
+.study-picker-choices button span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.study-picker-results { margin-top: 26px; padding: 24px; border: 1px solid var(--line); border-radius: 18px; background: var(--paper); }
+.study-picker-results h3 { margin: 0 0 18px; font-size: 20px; overflow-wrap: anywhere; }
+.study-picker-results p[role='alert'] { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.study-picker-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.study-picker-stats div { display: flex; flex-direction: column; gap: 3px; padding: 18px; border-radius: 14px; background: var(--surface); }
+.study-picker-stats strong { font-size: clamp(26px, 3vw, 36px); line-height: 1; font-variant-numeric: tabular-nums; }
+.study-picker-stats span { color: var(--muted); font-size: 13px; font-weight: 700; }
+.study-picker-meter { height: 12px; margin-top: 20px; border-radius: 999px; overflow: hidden; background: var(--surface); }
+.study-picker-meter span { display: block; height: 100%; border-radius: inherit; background: var(--yellow); }
+.study-picker-breakdown { margin: 10px 0 20px; color: var(--muted); font-size: 13px; }
+@media (max-width: 700px) { .study-picker-choices { grid-template-columns: 1fr; } .study-picker-results { padding: 18px; } .study-picker-stats { gap: 8px; } .study-picker-stats div { padding: 12px; } .study-picker-stats span { font-size: 11px; } }
