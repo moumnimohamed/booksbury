@@ -232,7 +232,7 @@ const GEMINI_API = 'https://generativelanguage.googleapis.com/v1beta';
  */
 const gemini: ConnectedAi = {
   id: 'gemini',
-  name: 'Gemini',
+  name: 'Nano Banana 2.1 (Gemini)',
   company: 'Google',
   group: 'popular',
   keysPage: 'https://aistudio.google.com/apikey',
